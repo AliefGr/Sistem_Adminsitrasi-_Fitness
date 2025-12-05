@@ -1,0 +1,60 @@
+<?php
+
+use App\Http\Controllers\DailyVisitorController;
+use App\Http\Controllers\KasirController;
+use App\Http\Controllers\MemberCardController;
+use App\Http\Controllers\MemberController;
+use App\Http\Controllers\MemberRegistrationController;
+use App\Http\Controllers\MemberScanController;
+use App\Http\Controllers\MembershipPlanController;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use Laravel\Fortify\Features;
+
+Route::get('/', function () {
+    return Inertia::render('welcome', [
+        'canRegister' => Features::enabled(Features::registration()),
+    ]);
+})->name('home');
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('dashboard', function () {
+        return Inertia::render('dashboard');
+    })->name('dashboard');
+});
+
+Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(function () {
+
+    // Plan Member
+    Route::get('/membership-plans', [MembershipPlanController::class, 'index'])->name('membership-plans.index');
+    Route::get('/membership-plans/create', [MembershipPlanController::class, 'create'])->name('membership-plans.create');
+    Route::post('/membership-plans', [MembershipPlanController::class, 'store'])->name('membership-plans.store');
+    Route::get('/membership-plans/{membershipPlan}/edit', [MembershipPlanController::class, 'edit'])->name('membership-plans.edit');
+    Route::put('/membership-plans/{membershipPlan}', [MembershipPlanController::class, 'update'])->name('membership-plans.update');
+    Route::delete('/membership-plans/{membershipPlan}', [MembershipPlanController::class, 'destroy'])->name('membership-plans.destroy');
+
+    // Members
+    Route::get('/members', [MemberController::class, 'index'])->name('members.index');
+    Route::get('/members/create', [MemberController::class, 'create'])->name('members.create');
+    Route::post('/members', [MemberController::class, 'store'])->name('members.store');
+    Route::get('/members/{member}', [MemberController::class, 'show'])->name('members.show');
+    Route::get('/members/{member}/print-card', [MemberCardController::class, 'print'])->name('members.print-card');
+
+    // Kasir
+     // Kasir System
+    // Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
+    Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
+    
+    // Member Registration
+    Route::post('/members/register', [MemberRegistrationController::class, 'register']);
+
+    // Member Operations
+    Route::post('/members/scan', [MemberScanController::class, 'scan']);
+    Route::post('/members/{member}/check-in', [MemberScanController::class, 'checkIn']);
+    // Daily Visitors
+    Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn']);
+
+});
+
+
+require __DIR__.'/settings.php';
