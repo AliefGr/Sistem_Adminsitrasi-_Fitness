@@ -2,37 +2,57 @@
 
 namespace App\Models;
 
-// use BaconQrCode\Encoder\QrCode;
-
-use BaconQrCode\Encoder\QrCode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Endroid\QrCode\QrCode;
+use Endroid\QrCode\Writer\PngWriter;
+use Endroid\QrCode\Color\Color;
+use Endroid\QrCode\Encoding\Encoding;
+use Endroid\QrCode\ErrorCorrectionLevel;
+use Endroid\QrCode\RoundBlockSizeMode;
+use Endroid\QrCode\Builder\Builder;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class Member extends Model
 {
     use HasFactory;
-    //
-     protected $fillable = [
-        'member_code', 
-        'name', 'email', 'phone',  'gender',
-        'address', 'join_date', 'membership_expiry', 'status', 'member_type',
+
+    protected $fillable = [
+        'member_code', // DITAMBAHKAN
+        'name', 
+        'email', 
+        'phone',  
+        'gender',
+        'address', 
+        'join_date', 
+        'membership_expiry', 
+        'status', 
+        'member_type',
         'photo', 
-        'card_number', 'qr_code', 
-        'membership_plan_id', 
+        'card_number', // DITAMBAHKAN (jika mau pakai)
+        'qr_code_path', // DITAMBAHKAN untuk path QR code
+        'membership_plan_id',
+        'user_id', // DITAMBAHKAN jika terkait dengan user account
+        'birth_date', // DITAMBAHKAN jika perlu
+        'emergency_contact', // DITAMBAHKAN opsional
+        'card_printed_at', // DITAMBAHKAN untuk tracking
     ];
 
     protected $casts = [
-        // 'birth_date' => 'date',
+        'birth_date' => 'date',
         'join_date' => 'date',
         'membership_expiry' => 'date',
+        'card_printed_at' => 'datetime',
     ];
 
-      // Relationships
+    // Relationships
     public function membershipPlan()
     {
         return $this->belongsTo(MembershipPlan::class);
     }
 
+    // Relasi dengan user account (jika ada)
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -65,6 +85,13 @@ class Member extends Model
         return $query->where('membership_expiry', '<', now());
     }
 
+    public function scopeNeedsRenewal($query, $days = 7)
+    {
+        return $query->where('status', 'active')
+                    ->where('membership_expiry', '<=', now()->addDays($days))
+                    ->where('membership_expiry', '>=', now());
+    }
+
     // Methods
     public function isActive()
     {
@@ -76,78 +103,216 @@ class Member extends Model
         return now()->diffInDays($this->membership_expiry, false);
     }
 
+    /**
+     * Generate unique member code
+     */
     public function generateMemberCode()
     {
-        $prefix = 'FIT';
+        $prefix = 'BG'; // Bandy Gym
         $year = date('y');
         $month = date('m');
         
         do {
-            $random = str_pad(mt_rand(1, 999), 3, '0', STR_PAD_LEFT);
+            $random = str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
             $code = $prefix . $year . $month . $random;
         } while (self::where('member_code', $code)->exists());
         
         return $code;
     }
 
+    /**
+     * Generate card number (jika berbeda dengan member_code)
+     */
     public function generateCardNumber()
     {
-        $prefix = 'FIT';
+        $prefix = 'BG';
         $year = date('y');
-        $month = date('m');
         
         do {
-            $random = str_pad(mt_rand(1, 999), 3, '0', STR_PAD_LEFT);
-            $cardNumber = $prefix . $year . $month . $random;
+            $random = str_pad(mt_rand(1, 999999), 6, '0', STR_PAD_LEFT);
+            $cardNumber = $prefix . $year . $random;
         } while (self::where('card_number', $cardNumber)->exists());
         
         return $cardNumber;
     }
     
-    public function generateQRCode()
+    /**
+     * Generate QR code string (untuk disimpan di database)
+     */
+    public function generateQRCodeString()
     {
         do {
-            $qrCode = 'FIT' . uniqid();
+            $qrCode = 'BG' . uniqid() . bin2hex(random_bytes(4));
         } while (self::where('qr_code', $qrCode)->exists());
         
-        return $qrCode;
+        return strtoupper($qrCode);
     }
     
+    /**
+     * Generate and save QR code image (menggunakan Endroid QR Code)
+     */
     public function getQRCodeImage()
     {
-        // Generate QR code dengan data member
-        $qrData = json_encode([
-            'member_id' => $this->id,
-            'member_code' => $this->member_code,
-            'name' => $this->name,
-        ]);
-        
-        // Simpan QR code ke storage
-        $qrPath = "qrcodes/member-{$this->id}.png";
-        QrCode::format('png')
-              ->size(200)
-              ->generate($qrData, storage_path("app/public/{$qrPath}"));
-              
-        return $qrPath;
+        try {
+            $directory = storage_path('app/public/qrcodes');
+            if (!file_exists($directory)) {
+                mkdir($directory, 0777, true);
+            }
+            
+            $qrData = json_encode([
+                'member_id' => $this->id,
+                'member_code' => $this->member_code,
+                'name' => $this->name,
+                'type' => 'bandy_gym_member',
+                'timestamp' => time(),
+            ]);
+            
+            $builder = new Builder(
+                writer: new PngWriter(),
+                writerOptions: [],
+                validateResult: false,
+                data: $qrData,
+                encoding: new Encoding('UTF-8'),
+                errorCorrectionLevel: ErrorCorrectionLevel::Low,
+                size: 150,
+                margin: 2,
+                roundBlockSizeMode: RoundBlockSizeMode::Margin
+            );
+
+            $result = $builder->build();
+            
+            $filename = "member-{$this->id}-{$this->member_code}.png";
+            $path = "qrcodes/{$filename}";
+            
+            Storage::disk('public')->put($path, $result->getString());
+            
+            $this->update(['qr_code_path' => $path]);
+            
+            return $path;
+            
+        } catch (\Exception $e) {
+            Log::error('Failed to generate QR code for member ' . $this->id . ': ' . $e->getMessage());
+            return $this->createSimpleQRCode();
+        }
     }
     
+    /**
+     * Fallback QR code generation menggunakan GD library
+     */
+    private function createSimpleQRCode()
+    {
+        $size = 300;
+        $image = imagecreatetruecolor($size, $size);
+        
+        // White background
+        $white = imagecolorallocate($image, 255, 255, 255);
+        $black = imagecolorallocate($image, 0, 0, 0);
+        
+        imagefill($image, 0, 0, $white);
+        
+        // Create simple pattern (bukan QR sebenarnya, tapi placeholder)
+        for ($i = 0; $i < 10; $i++) {
+            $x1 = rand(0, $size);
+            $y1 = rand(0, $size);
+            $x2 = rand(0, $size);
+            $y2 = rand(0, $size);
+            imageline($image, $x1, $y1, $x2, $y2, $black);
+        }
+        
+        // Add text
+        $text = "BG-" . $this->member_code;
+        $fontSize = 5;
+        $textWidth = imagefontwidth($fontSize) * strlen($text);
+        $x = ($size - $textWidth) / 2;
+        $y = $size / 2;
+        
+        imagestring($image, $fontSize, $x, $y, $text, $black);
+        
+        // Save image
+        $directory = storage_path('app/public/qrcodes');
+        if (!file_exists($directory)) {
+            mkdir($directory, 0777, true);
+        }
+        
+        $filename = "member-{$this->id}-simple.png";
+        $path = "qrcodes/{$filename}";
+        $fullPath = storage_path("app/public/{$path}");
+        
+        imagepng($image, $fullPath);
+        imagedestroy($image);
+        
+        $this->update(['qr_code_path' => $path]);
+        
+        return $path;
+    }
+    
+    /**
+     * Get photo URL (helper untuk view)
+     */
+    public function getPhotoUrlAttribute()
+    {
+        if ($this->photo && Storage::exists('public/' . $this->photo)) {
+            return Storage::url($this->photo);
+        }
+        
+        // Return default avatar
+        return asset('images/default-avatar.png');
+    }
+    
+    /**
+     * Get QR code URL (helper untuk view)
+     */
+    public function getQrCodeUrlAttribute()
+    {
+        if ($this->qr_code_path && Storage::exists('public/' . $this->qr_code_path)) {
+            return Storage::url($this->qr_code_path);
+        }
+        
+        return null;
+    }
 
+    /**
+     * Boot method untuk auto-generate data
+     */
     protected static function boot()
     {
         parent::boot();
 
+        // Auto-generate member code saat create
         static::creating(function ($member) {
+            if (!$member->member_code) {
+                $member->member_code = $member->generateMemberCode();
+            }
+            
             if (!$member->card_number) {
                 $member->card_number = $member->generateCardNumber();
             }
-            if (!$member->qr_code) {
-                $member->qr_code = $member->generateQRCode();
+            
+            // Set default status jika tidak ada
+            if (!$member->status) {
+                $member->status = 'active';
+            }
+            
+            // Set join date jika tidak ada
+            if (!$member->join_date) {
+                $member->join_date = now();
             }
         });
         
+        // Generate QR code setelah member dibuat
         static::created(function ($member) {
-            // Generate QR code setelah member dibuat
-            $member->getQRCodeImage();
+            // QR code image generation disabled on create to avoid heavy memory usage
+        });
+        
+        // Update QR code jika member_code berubah
+        static::updated(function ($member) {
+            if ($member->isDirty('member_code')) {
+                try {
+                    $member->getQRCodeImage();
+                } catch (\Exception $e) {
+                    Log::error('Failed to update QR code: ' . $e->getMessage());
+                }
+            }
         });
     }
 }

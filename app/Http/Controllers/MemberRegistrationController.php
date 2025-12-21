@@ -24,10 +24,10 @@ public function register(Request $request)
     
     $validated = $request->validate([
         'name' => 'required|string|max:255',
-        'email' => 'required|email|unique:users,email',
-        'phone' => 'nullable|string|max:20',
-        'gender' => 'nullable|string|in:laki-laki,perempuan',
-        'address' => 'nullable|string|max:500',
+        'email' => 'required|email|unique:users,email|unique:members,email',
+        'phone' => 'required|string|max:20',
+        'gender' => 'required|string|in:laki-laki,perempuan',
+        'address' => 'required|string|max:500',
         'photo' => 'nullable|image|max:2048',
         'membership_plan_id' => 'required|exists:membership_plans,id',
         'payment_method' => 'required|in:cash,transfer,e_money',
@@ -90,9 +90,6 @@ public function register(Request $request)
         // ]);
 
         // 7. SEND WELCOME EMAIL
-        $this->sendWelcomeEmail($user, $randomPassword, $member, $membershipPlan);
-
-        // Di method register(), update bagian setelah commit:
         DB::commit();
 
         // Kirim email setelah commit berhasil
@@ -100,17 +97,16 @@ public function register(Request $request)
 
         return redirect()->back()->with([
             'success' => 'Member berhasil didaftarkan! ' . 
-                        ($emailSent ? 'Email welcome telah dikirim.' : 'Email gagal dikirim, tapi data tersimpan.'),
+                ($emailSent ? 'Email welcome telah dikirim.' : 'Email gagal dikirim, tapi data tersimpan.'),
         ]);
 
     } catch (\Exception $e) {
         DB::rollBack();
         Log::error('Registration error: ' . $e->getMessage());
         
-        // ✅ PAKAI INERTIA RESPONSE UNTUK ERROR JUGA
-        return redirect()->back()->with([
-            'error' => 'Registration failed: ' . $e->getMessage(),
-        ]);
+        return back()->withErrors([
+            'registration' => 'Registration failed: ' . $e->getMessage(),
+        ])->withInput();
     }
 }
 
