@@ -3,6 +3,8 @@
 namespace App\Models;
 
 // use BaconQrCode\Encoder\QrCode;
+
+use BaconQrCode\Encoder\QrCode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,11 +13,11 @@ class Member extends Model
     use HasFactory;
     //
      protected $fillable = [
-        // 'member_code', 
+        'member_code', 
         'name', 'email', 'phone',  'gender',
         'address', 'join_date', 'membership_expiry', 'status', 'member_type',
         'photo', 
-        // 'card_number', 'qr_code', 
+        'card_number', 'qr_code', 
         'membership_plan_id', 
     ];
 
@@ -29,6 +31,11 @@ class Member extends Model
     public function membershipPlan()
     {
         return $this->belongsTo(MembershipPlan::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 
     // public function trainer()
@@ -116,12 +123,12 @@ class Member extends Model
         ]);
         
         // Simpan QR code ke storage
-        // $qrPath = "qrcodes/member-{$this->id}.png";
-        // QrCode::format('png')
-        //       ->size(200)
-        //       ->generate($qrData, storage_path("app/public/{$qrPath}"));
+        $qrPath = "qrcodes/member-{$this->id}.png";
+        QrCode::format('png')
+              ->size(200)
+              ->generate($qrData, storage_path("app/public/{$qrPath}"));
               
-        // return $qrPath;
+        return $qrPath;
     }
     
 
@@ -129,18 +136,18 @@ class Member extends Model
     {
         parent::boot();
 
-        // static::creating(function ($member) {
-        //     if (!$member->card_number) {
-        //         $member->card_number = $member->generateCardNumber();
-        //     }
-        //     if (!$member->qr_code) {
-        //         $member->qr_code = $member->generateQRCode();
-        //     }
-        // });
+        static::creating(function ($member) {
+            if (!$member->card_number) {
+                $member->card_number = $member->generateCardNumber();
+            }
+            if (!$member->qr_code) {
+                $member->qr_code = $member->generateQRCode();
+            }
+        });
         
-        // static::created(function ($member) {
-        //     // Generate QR code setelah member dibuat
-        //     $member->getQRCodeImage();
-        // });
+        static::created(function ($member) {
+            // Generate QR code setelah member dibuat
+            $member->getQRCodeImage();
+        });
     }
 }

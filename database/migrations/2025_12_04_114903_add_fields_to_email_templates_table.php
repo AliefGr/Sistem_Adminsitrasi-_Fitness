@@ -27,17 +27,17 @@ return new class extends Migration
             // $table->string('subject'); // Email subject with variables: {member_name}, {expiry_date}
             // $table->text('body'); // HTML content
             // $table->json('variables')->nullable(); // Available variables: ["member_name", "expiry_date", ...]
-            $table->string('type')->default('system'); // system, custom, promotional
+            // $table->string('type')->default('system'); // system, custom, promotional
             // $table->boolean('is_active')->default(true);
-            $table->boolean('is_system')->default(false); // System templates can't be deleted
-            $table->foreignId('created_by')->nullable()->constrained('users');
-            $table->foreignId('updated_by')->nullable()->constrained('users');
-            $table->timestamps();
+            // $table->boolean('is_system')->default(false); // System templates can't be deleted
+            // $table->foreignId('created_by')->nullable()->constrained('users');
+            // $table->foreignId('updated_by')->nullable()->constrained('users');
+            // $table->timestamps();
             $table->softDeletes();
             $table->index(['slug', 'type', 'is_active']);
         });
         
-        Schema::table('email_template_versions', function (Blueprint $table) {
+        Schema::create('email_template_versions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('email_template_id')->constrained()->cascadeOnDelete();
             $table->integer('version')->default(1);

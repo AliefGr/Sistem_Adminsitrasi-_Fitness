@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\EmailTemplateController;
 use App\Http\Controllers\DailyVisitorController;
 use App\Http\Controllers\KasirController;
 use App\Http\Controllers\MemberCardController;
@@ -54,6 +55,16 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Daily Visitors
     Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn']);
 
+  // Email Templates Management
+   Route::resource('email-templates', \App\Http\Controllers\Admin\EmailTemplateController::class);
+    Route::get('email-templates/{emailTemplate}/preview', [EmailTemplateController::class, 'preview'])
+        ->name('admin.email-templates.preview');
+    Route::post('email-templates/{emailTemplate}/send-test', [EmailTemplateController::class, 'sendTest'])
+        ->name('admin.email-templates.send-test');
+    Route::get('email-templates/variables', [EmailTemplateController::class, 'variables'])
+        ->name('admin.email-templates.variables');
+    Route::post('email-templates/{emailTemplate}/restore/{versionId}', [EmailTemplateController::class, 'restoreVersion'])
+        ->name('admin.email-templates.restore');
 });
 
 

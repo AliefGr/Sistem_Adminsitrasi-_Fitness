@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\TestTemplateMail;
 use App\Models\EmailTemplate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 class EmailTemplateController extends Controller
 {
@@ -48,11 +51,10 @@ class EmailTemplateController extends Controller
             $templates = $query->get();
         }
         
-        return response()->json([
-            'success' => true,
-            'data' => $templates,
+        return Inertia::render('Admin/EmailTemplates/Index', [
+            'templates' => $templates,
+            'availableVariables' => EmailTemplate::select('variables')->distinct()->pluck('variables'),
             'meta' => [
-                'total' => $templates->count(),
                 'types' => EmailTemplate::select('type')->distinct()->pluck('type'),
             ]
         ]);
@@ -61,6 +63,16 @@ class EmailTemplateController extends Controller
     /**
      * Store a newly created resource in storage.
      */
+
+    public function create()
+    {
+        return Inertia::render('Admin/EmailTemplates/Create', [
+            'availableVariables' => EmailTemplate::select('variables')->distinct()->pluck('variables'),
+            'meta' => [
+                'types' => EmailTemplate::select('type')->distinct()->pluck('type'),
+            ],
+        ]);
+    }
     public function store(Request $request)
     {
         //
@@ -74,7 +86,7 @@ class EmailTemplateController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
+            return Inertia::render([
                 'success' => false,
                 'errors' => $validator->errors()
             ], 422);
@@ -107,11 +119,8 @@ class EmailTemplateController extends Controller
         // Create initial version
         $template->createVersion('Initial version');
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Email template created successfully',
-            'data' => $template
-        ], 201);
+         return redirect()->route('email-templates.index')
+        ->with('success', 'Email template created successfully');
     }
 
     /**
@@ -120,9 +129,18 @@ class EmailTemplateController extends Controller
     public function show(EmailTemplate $emailTemplate)
     {
         //
-        return response()->json([
+        return Inertia::render([
             'success' => true,
             'data' => $emailTemplate->load('versions')
+        ]);
+    }
+
+
+     public function edit(EmailTemplate $emailTemplate)
+    {
+        return Inertia::render('Admin/EmailTemplates/Edit', [
+            'template' => $emailTemplate,
+            'availableVariables' => $emailTemplate->variables ?? [],
         ]);
     }
 
@@ -152,11 +170,10 @@ class EmailTemplateController extends Controller
         }
 
         if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors()
-            ], 422);
-        }
+        return redirect()->back()
+            ->withErrors($validator)
+            ->withInput();
+}
 
         // Create version before update if subject or body changed
         $createVersion = $request->has('subject') || $request->has('body');
@@ -176,11 +193,9 @@ class EmailTemplateController extends Controller
             $emailTemplate->createVersion($changeNote);
         }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Email template updated successfully',
-            'data' => $emailTemplate->fresh()
-        ]);
+        return redirect()
+        ->route('email-templates.index')
+        ->with('success', 'Email template updated successfully');
     }
 
     /**
@@ -188,87 +203,96 @@ class EmailTemplateController extends Controller
      */
     public function preview(Request $request, EmailTemplate $emailTemplate)
     {
-        $sampleData = $request->sample_data ?? [];
-        
-        // Default sample data based on template variables
-        $defaultSampleData = [
-            'member_name' => 'Budi Santoso',
-            'member_code' => 'FIT2412001',
-            'email' => 'budi@example.com',
-            'password' => 'randomPassword123',
-            'expiry_date' => now()->addDays(30)->format('d F Y'),
-            'days_left' => 7,
-            'renewal_url' => url('/renew?member=FIT2412001'),
-            'login_url' => url('/login'),
-            'contact_phone' => '0812-3456-7890',
-            'amount' => '200,000',
-            'payment_method' => 'Bank Transfer',
-            'payment_date' => now()->format('d F Y'),
-            'new_expiry_date' => now()->addDays(30)->format('d F Y'),
-            'special_offer' => 'Free 1-week extension on your next renewal!',
-            'year' => date('Y'),
-        ];
+       $sampleData = $request->sample_data ?? [];
 
-        $data = array_merge($defaultSampleData, $sampleData);
-        $parsed = $emailTemplate->parseContent($data);
+    $defaultSampleData = [
+        'member_name' => 'Budi Santoso',
+        'member_code' => 'FIT2412001',
+        'email' => 'budi@example.com',
+        'password' => 'randomPassword123',
+        'expiry_date' => now()->addDays(30)->format('d F Y'),
+        'days_left' => 7,
+        'renewal_url' => url('/renew?member=FIT2412001'),
+        'login_url' => url('/login'),
+        'contact_phone' => '0812-3456-7890',
+        'amount' => '200,000',
+        'payment_method' => 'Bank Transfer',
+        'payment_date' => now()->format('d F Y'),
+        'new_expiry_date' => now()->addDays(30)->format('d F Y'),
+        'special_offer' => 'Free 1-week extension on your next renewal!',
+        'year' => date('Y'),
+    ];
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'subject' => $parsed['subject'],
-                'body' => $parsed['body'],
-                'html' => $parsed['body'], // For direct display
-                'variables_used' => array_keys($data),
-            ]
-        ]);
+    $data = array_merge($defaultSampleData, $sampleData);
+    $parsed = $emailTemplate->parseContent($data);
+
+    return Inertia::render('Admin/EmailTemplates/Preview', [
+        'template' => $emailTemplate,
+        'preview' => [
+            'subject' => $parsed['subject'],
+            'body' => $parsed['body'],
+            'html' => $parsed['body'],
+            'variables_used' => array_keys($data),
+        ],
+        'sampleData' => $data,
+    ]);
     }
 
      public function sendTest(Request $request, EmailTemplate $emailTemplate)
     {
-        $validator = Validator::make($request->all(), [
-            'test_email' => 'required|email',
-            'sample_data' => 'nullable|array',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors()
-            ], 422);
-        }
-
         try {
-            // Prepare sample data
-            $sampleData = $request->sample_data ?? [];
-            $defaultSampleData = [
+            $request->validate([
+                'test_email' => 'required|email',
+            ]);
+
+            Log::info('🔧 Sending test email for template: ' . $emailTemplate->name);
+            Log::info('📧 To: ' . $request->test_email);
+
+            // Simple test - kirim template content sebagai plain text dulu
+            $sampleData = [
                 'member_name' => 'Test User',
                 'member_code' => 'TEST001',
                 'email' => $request->test_email,
-                // ... other defaults
+                'password' => 'TestPassword123',
+                'expiry_date' => now()->addDays(30)->format('d F Y'),
+                'days_left' => 7,
+                'renewal_url' => url('/renew'),
+                'login_url' => url('/login'),
+                'contact_phone' => '0812-3456-7890',
+                'amount' => 'Rp 200,000',
+                'payment_method' => 'Bank Transfer',
+                'payment_date' => now()->format('d F Y'),
+                'new_expiry_date' => now()->addDays(30)->format('d F Y'),
+                'special_offer' => 'Free 1-week extension!',
+                'year' => date('Y'),
             ];
-            
-            $data = array_merge($defaultSampleData, $sampleData);
-            $parsed = $emailTemplate->parseContent($data);
 
-            // Send test email
-            Mail::to($request->test_email)->send(new TestTemplateMail(
-                $parsed['subject'],
-                $parsed['body']
-            ));
+            Log::info('Sample data:', $sampleData);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Test email sent successfully',
-                'data' => [
-                    'to' => $request->test_email,
-                    'subject' => $parsed['subject'],
-                ]
+            // Parse template
+            $parsed = $emailTemplate->parseContent($sampleData);
+            Log::info('Parsed subject: ' . $parsed['subject']);
+
+            // Kirim email dengan HTML content
+            Mail::send([], [], function ($message) use ($parsed, $request, $emailTemplate) {
+                $message->to($request->test_email)
+                        ->subject('[TEST] ' . $emailTemplate->name . ' - FitPro Gym')
+                        ->html($parsed['body']);
+            });
+
+            Log::info('✅ Test email sent successfully!');
+
+            return redirect()->back()->with([
+                'success' => 'Test email sent to: ' . $request->test_email,
             ]);
 
         } catch (\Exception $e) {
+            Log::error('❌ Test email failed: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to send test email: ' . $e->getMessage()
+                'message' => 'Failed to send test email. Error: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -296,7 +320,7 @@ class EmailTemplateController extends Controller
             'year' => 'Tahun sekarang',
         ];
 
-        return response()->json([
+        return Inertia::render([
             'success' => true,
             'data' => $variables
         ]);
@@ -319,7 +343,7 @@ class EmailTemplateController extends Controller
         // Create new version for this restoration
         $emailTemplate->createVersion("Restored from version {$version->version}");
 
-        return response()->json([
+        return Inertia::render([
             'success' => true,
             'message' => 'Template restored from version',
             'data' => $emailTemplate->fresh()
@@ -334,7 +358,7 @@ class EmailTemplateController extends Controller
         //
         // Prevent deleting system templates
         if ($emailTemplate->is_system) {
-            return response()->json([
+            return Inertia::render([
                 'success' => false,
                 'message' => 'System templates cannot be deleted'
             ], 403);
@@ -342,7 +366,7 @@ class EmailTemplateController extends Controller
 
         $emailTemplate->delete();
 
-        return response()->json([
+        return Inertia::render([
             'success' => true,
             'message' => 'Email template deleted successfully'
         ]);
