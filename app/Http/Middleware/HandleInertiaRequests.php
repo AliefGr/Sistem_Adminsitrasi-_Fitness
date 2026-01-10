@@ -57,6 +57,27 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+
+             // Daily Visitor
+                    'receipt_number' => $request->session()->get('receipt_number'),
+                    'visitor_name' => $request->session()->get('visitor_name'),
+                    'price_formatted' => $request->session()->get('price_formatted'),
+                    'visitor_type' => $request->session()->get('visitor_type'),
+                    'amount' => $request->session()->get('amount'),
+                    
+                    // Scan Member
+                    'scan_success' => $request->session()->get('scan_success'),
+                    'scan_error' => $request->session()->get('scan_error'),
+                    'member_info' => $request->session()->get('member_info'),
+                    'checkin_info' => $request->session()->get('checkin_info'),
+                    
+                    // Member Card
+                    'card_success' => $request->session()->get('card_success'),
+                    'card_error' => $request->session()->get('card_error'),
+                    
+                    // Renewal
+                    'renewal_success' => $request->session()->get('renewal_success'),
+                    'renewal_error' => $request->session()->get('renewal_error'),
         ];
     }
 }

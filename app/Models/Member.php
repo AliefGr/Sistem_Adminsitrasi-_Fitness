@@ -37,6 +37,7 @@ class Member extends Model
         'birth_date', // DITAMBAHKAN jika perlu
         'emergency_contact', // DITAMBAHKAN opsional
         'card_printed_at', // DITAMBAHKAN untuk tracking
+        'last_checkin',
     ];
 
     protected $casts = [
@@ -44,7 +45,11 @@ class Member extends Model
         'join_date' => 'date',
         'membership_expiry' => 'date',
         'card_printed_at' => 'datetime',
+        'membership_expiry' => 'datetime',
+        'last_checkin' => 'datetime',
+        'date_of_birth' => 'date',
     ];
+
 
     // Relationships
     public function membershipPlan()
@@ -56,6 +61,131 @@ class Member extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+        // ✅ TAMBAH INI: Relationship ke MemberCheckin
+    public function checkins()
+    {
+        return $this->hasMany(MemberCheckin::class);
+    }
+
+    public function canCheckIn(): bool
+    {
+        return $this->isActive() && !$this->isExpired();
+    }
+
+    public function hasCheckedInToday(): bool
+    {
+        return MemberCheckin::where('member_id', $this->id)
+            ->whereDate('check_in_time', today())
+            ->exists();
+    }
+
+    // public function todayCheckInCount(): int
+    // {
+    //     return MemberCheckin::where('member_id', $this->id)
+    //         ->whereDate('check_in_time', today())
+    //         ->count();
+    // }
+
+    // public function lastCheckinToday()
+    // {
+    //     return MemberCheckin::where('member_id', $this->id)
+    //         ->whereDate('check_in_time', today())
+    //         ->latest('check_in_time')
+    //         ->first();
+    // }
+
+     // ✅ TAMBAH Method untuk Inertia props
+    public function toInertiaArray()
+    {
+        return [
+            'id' => $this->id,
+            'member_code' => $this->member_code,
+            'name' => $this->name,
+            'email' => $this->email,
+            'phone' => $this->phone,
+            'photo_url' => $this->photo_url, // dari accessor
+            'status' => $this->status,
+            'membership_expiry' => $this->membership_expiry,
+            'membership_expiry_formatted' => $this->membership_expiry?->format('d M Y'),
+            'is_active' => $this->isActive(),
+            'is_expired' => $this->isExpired(),
+            'days_until_expiry' => $this->daysUntilExpiry(),
+            'membership_plan_name' => $this->membershipPlan?->name ?? 'No Plan',
+            'card_number' => $this->card_number,
+            'qr_code_url' => $this->qr_code_url,
+            'last_checkin' => $this->last_checkin,
+            'last_checkin_formatted' => $this->last_checkin?->format('d M Y H:i'),
+        ];
+    }
+
+    // ✅ TAMBAH Accessor untuk photo (pastikan ada)
+    public function getPhotoUrlAttribute()
+    {
+        if ($this->photo && Storage::exists('public/' . $this->photo)) {
+            return Storage::url($this->photo);
+        }
+        return asset('images/default-avatar.png');
+    }
+
+    // ✅ TAMBAH Accessor untuk qr code
+    public function getQrCodeUrlAttribute()
+    {
+        if ($this->qr_code_path && Storage::exists('public/' . $this->qr_code_path)) {
+            return Storage::url($this->qr_code_path);
+        }
+        return null;
+    }
+
+    // ✅ PERBAIKI isActive() method
+    public function isActive()
+    {
+        return $this->status === 'active' && !$this->isExpired();
+    }
+
+    // ✅ TAMBAH isExpired() method
+    public function isExpired()
+    {
+        if (!$this->membership_expiry) {
+            return false;
+        }
+        return \Carbon\Carbon::parse($this->membership_expiry)->isPast();
+    }
+
+    // ✅ TAMBAH canCheckIn() method
+    // public function canCheckIn()
+    // {
+    //     return $this->isActive() && !$this->isExpired();
+    // }
+
+    // ✅ TAMBAH daysUntilExpiry() method
+    public function todayCheckInCount(): int
+{
+    return MemberCheckin::where('member_id', $this->id)
+        ->whereDate('check_in_time', today())
+        ->count();
+}
+
+public function lastCheckinToday()
+{
+    return MemberCheckin::where('member_id', $this->id)
+        ->whereDate('check_in_time', today())
+        ->latest('check_in_time')
+        ->first();
+}
+    public function daysUntilExpiry()
+    {
+        if (!$this->membership_expiry) {
+            return null;
+        }
+        return now()->diffInDays(\Carbon\Carbon::parse($this->membership_expiry), false);
+    }
+
+    // ✅ TAMBAH: Latest checkin
+    public function latestCheckin()
+    {
+        return $this->hasOne(MemberCheckin::class)->latestOfMany();
     }
 
     // public function trainer()
@@ -92,16 +222,16 @@ class Member extends Model
                     ->where('membership_expiry', '>=', now());
     }
 
-    // Methods
-    public function isActive()
-    {
-        return $this->status === 'active' && $this->membership_expiry >= now();
-    }
+    // // Methods
+    // public function isActive()
+    // {
+    //     return $this->status === 'active' && $this->membership_expiry >= now();
+    // }
 
-    public function daysUntilExpiry()
-    {
-        return now()->diffInDays($this->membership_expiry, false);
-    }
+    // public function daysUntilExpiry()
+    // {
+    //     return now()->diffInDays($this->membership_expiry, false);
+    // }
 
     /**
      * Generate unique member code
@@ -249,27 +379,27 @@ class Member extends Model
     /**
      * Get photo URL (helper untuk view)
      */
-    public function getPhotoUrlAttribute()
-    {
-        if ($this->photo && Storage::exists('public/' . $this->photo)) {
-            return Storage::url($this->photo);
-        }
+    // public function getPhotoUrlAttribute()
+    // {
+    //     if ($this->photo && Storage::exists('public/' . $this->photo)) {
+    //         return Storage::url($this->photo);
+    //     }
         
-        // Return default avatar
-        return asset('images/default-avatar.png');
-    }
+    //     // Return default avatar
+    //     return asset('images/default-avatar.png');
+    // }
     
     /**
      * Get QR code URL (helper untuk view)
      */
-    public function getQrCodeUrlAttribute()
-    {
-        if ($this->qr_code_path && Storage::exists('public/' . $this->qr_code_path)) {
-            return Storage::url($this->qr_code_path);
-        }
+    // public function getQrCodeUrlAttribute()
+    // {
+    //     if ($this->qr_code_path && Storage::exists('public/' . $this->qr_code_path)) {
+    //         return Storage::url($this->qr_code_path);
+    //     }
         
-        return null;
-    }
+    //     return null;
+    // }
 
     /**
      * Boot method untuk auto-generate data

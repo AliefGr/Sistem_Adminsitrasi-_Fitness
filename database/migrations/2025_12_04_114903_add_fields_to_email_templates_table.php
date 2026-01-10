@@ -27,7 +27,7 @@ return new class extends Migration
             // $table->string('subject'); // Email subject with variables: {member_name}, {expiry_date}
             // $table->text('body'); // HTML content
             // $table->json('variables')->nullable(); // Available variables: ["member_name", "expiry_date", ...]
-            // $table->string('type')->default('system'); // system, custom, promotional
+            $table->string('type')->default('system'); // system, custom, promotional
             // $table->boolean('is_active')->default(true);
             // $table->boolean('is_system')->default(false); // System templates can't be deleted
             // $table->foreignId('created_by')->nullable()->constrained('users');

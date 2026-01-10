@@ -15,7 +15,7 @@ class UserTestingSeeder extends Seeder
     {
         //
           // Buat Admin
-        $admin = User::create([
+        $admin = User::updateOrCreate([
             'name' => 'Administrator',
             'email' => 'admin@fitpro.com',
             'password' => bcrypt('password123'),
@@ -23,7 +23,7 @@ class UserTestingSeeder extends Seeder
         $admin->assignRole('admin');
 
         // Buat Kasir
-        $kasir = User::create([
+        $kasir = User::updateOrCreate([
             'name' => 'Kasir Staff', 
             'email' => 'kasir@fitpro.com',
             'password' => bcrypt('password123'),
@@ -31,7 +31,7 @@ class UserTestingSeeder extends Seeder
         $kasir->assignRole('kasir');
 
         // Buat Member
-        $member = User::create([
+        $member = User::updateOrCreate([
             'name' => 'John Member',
             'email' => 'member@fitpro.com', 
             'password' => bcrypt('password123'),
@@ -39,7 +39,7 @@ class UserTestingSeeder extends Seeder
         $member->assignRole('member');
 
         // Buat Super Admin (jika perlu)
-        $superAdmin = User::create([
+        $superAdmin = User::updateOrCreate([
             'name' => 'Super Admin',
             'email' => 'super@fitpro.com',
             'password' => bcrypt('password123'),

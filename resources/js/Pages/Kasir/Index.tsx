@@ -43,7 +43,59 @@ interface Stats {
 
 export default function KasirIndex() {
     const [activeTab, setActiveTab] = useState('scan');
-    const { stats } = usePage<{ stats: Stats }>().props;
+    
+     const {
+         props: {
+             stats = {},
+             dailyPlans = [],
+             todayVisitors = [],
+             summary = {},
+             todayMemberCheckins = [],
+             membership_plans = [],
+
+             // ✅ SCAN MEMBER PROPS - INI YANG PENTING!
+             scan_warning,
+             checkin_count_today,
+             scan_success = '',
+             scan_error = '',
+             member_info = null,
+             checkin_info = null,
+
+             // Daily visitor props
+             success = '',
+             error = '',
+             receipt_number = '',
+             visitor_name = '',
+             price_formatted = '',
+             visitor_type = '',
+             amount = 0,
+         },
+     } = usePage<{
+         stats: Stats;
+         dailyPlans: any[];
+         todayVisitors: any[];
+         summary: any;
+         todayMemberCheckins: any[];
+         membership_plans: any[];
+
+         // Scan member props
+         scan_warning?: string;
+         checkin_count_today?: number;
+         scan_success?: string;
+         scan_error?: string;
+         member_info?: any;
+         checkin_info?: any;
+
+         // Daily visitor props
+         success?: string;
+         error?: string;
+         receipt_number?: string;
+         visitor_name?: string;
+         price_formatted?: string;
+         visitor_type?: string;
+         amount?: number;
+     }>();
+
 
     const tabs = [
         {
@@ -190,7 +242,65 @@ export default function KasirIndex() {
                             </TabsList>
 
                             <div className="p-6">
-                                {ActiveComponent && <ActiveComponent />}
+                                {ActiveComponent &&
+                                    (() => {
+                                        switch (activeTab) {
+                                            case 'daily':
+                                                return (
+                                                    <DailyVisitorTab
+                                                        dailyPlans={dailyPlans}
+                                                        todayVisitors={
+                                                            todayVisitors
+                                                        }
+                                                        summary={summary}
+                                                        flash={{
+                                                            success,
+                                                            error,
+                                                            receipt_number,
+                                                            visitor_name,
+                                                            price_formatted,
+                                                            visitor_type,
+                                                            amount,
+                                                            
+                                                        }}
+                                                    />
+                                                );
+
+                                            case 'scan':
+                                                return (
+                                                    <ScanMemberTab
+                                                        todayMemberCheckins={
+                                                            todayMemberCheckins
+                                                        }
+                                                        scan_success={
+                                                            scan_success
+                                                        }
+                                                        scan_error={scan_error}
+                                                        member_info={
+                                                            member_info
+                                                        } // ✅ PASS INI!
+                                                        checkin_info={
+                                                            checkin_info
+                                                        }
+                                                        scan_warning={
+                                                            scan_warning
+                                                        }
+                                                        checkin_count_today={
+                                                            checkin_count_today
+                                                        }
+                                                    />
+                                                );
+
+                                            case 'register':
+                                                return <RegisterMemberTab />;
+
+                                            case 'renew':
+                                                return <RenewMemberTab />;
+
+                                            default:
+                                                return null;
+                                        }
+                                    })()}
                             </div>
                         </Tabs>
                     </CardContent>

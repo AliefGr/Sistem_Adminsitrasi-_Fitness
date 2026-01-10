@@ -45,15 +45,26 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
      // Kasir System
     // Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
     Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
+    // Route::post('/members/scan', [MemberScanController::class, 'scan']);
+    Route::get('/scan', [MemberScanController::class, 'index'])->name('scan.index');
+    // Scan Member
+    // Route::get('/scan', [MemberScanController::class, 'index']);
+    Route::post('/scan/validate', [MemberScanController::class, 'validateCard'])->name('scan.validate');
+    Route::post('/scan/checkin', [MemberScanController::class, 'checkIn'])->name('scan.checkin');
+    Route::post('/scan/clear', [MemberScanController::class, 'clearScan'])->name('scan.clear');
     
     // Member Registration
     Route::post('/members/register', [MemberRegistrationController::class, 'register']);
 
-    // Member Operations
-    Route::post('/members/scan', [MemberScanController::class, 'scan']);
-    Route::post('/members/{member}/check-in', [MemberScanController::class, 'checkIn']);
+    // Route::post('/members/{member}/check-in', [MemberScanController::class, 'checkIn']);
     // Daily Visitors
-    Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn']);
+    // Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn']);
+    Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
+    ->name('daily-visitors.checkin');
+    Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
+    ->name('daily-visitors.checkin');
+    Route::get('/daily-visitors/statistics', [DailyVisitorController::class, 'statistics'])
+        ->name('daily-visitors.statistics');
 
   // Email Templates Management
    Route::resource('email-templates', \App\Http\Controllers\Admin\EmailTemplateController::class);
@@ -65,6 +76,9 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
         ->name('admin.email-templates.variables');
     Route::post('email-templates/{emailTemplate}/restore/{versionId}', [EmailTemplateController::class, 'restoreVersion'])
         ->name('admin.email-templates.restore');
+
+
+       
 });
 
 
