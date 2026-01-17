@@ -389,7 +389,7 @@ export default function DailyVisitorTab({
                     <div className="grid grid-cols-3 gap-4">
                         <div className="text-center">
                             <p className="text-2xl font-bold">
-                                {summary.total || 0}
+                                {summary.total ?? summary.total_visitors ?? 0}
                             </p>
                             <p className="text-sm text-gray-600">
                                 Total Pengunjung
@@ -398,18 +398,34 @@ export default function DailyVisitorTab({
                         <div className="text-center">
                             <p className="text-2xl font-bold">
                                 Rp{' '}
-                                {summary.revenue
-                                    ? summary.revenue.toLocaleString('id-ID')
-                                    : '0'}
+                                {summary.revenue_formatted ??
+                                    (typeof summary.revenue === 'number'
+                                        ? summary.revenue.toLocaleString('id-ID')
+                                        : '0')}
                             </p>
                             <p className="text-sm text-gray-600">
                                 Total Revenue
                             </p>
                         </div>
                         <div className="text-center text-sm">
-                            <p>Pelajar: {summary.by_type?.pelajar || 0}</p>
-                            <p>Umum: {summary.by_type?.umum || 0}</p>
-                            <p>Executive: {summary.by_type?.executive || 0}</p>
+                            <p>
+                                Pelajar:{' '}
+                                {summary.by_type?.pelajar?.count ??
+                                    summary.by_type?.pelajar ??
+                                    0}
+                            </p>
+                            <p>
+                                Umum:{' '}
+                                {summary.by_type?.umum?.count ??
+                                    summary.by_type?.umum ??
+                                    0}
+                            </p>
+                            <p>
+                                Executive:{' '}
+                                {summary.by_type?.executive?.count ??
+                                    summary.by_type?.executive ??
+                                    0}
+                            </p>
                         </div>
                     </div>
                 </CardContent>

@@ -8,6 +8,7 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberRegistrationController;
 use App\Http\Controllers\MemberScanController;
 use App\Http\Controllers\MembershipPlanController;
+use App\Http\Controllers\RenewalController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
@@ -65,6 +66,18 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     ->name('daily-visitors.checkin');
     Route::get('/daily-visitors/statistics', [DailyVisitorController::class, 'statistics'])
         ->name('daily-visitors.statistics');
+
+
+        // Renewal routes
+    Route::prefix('renewal')->group(function () {
+        Route::get('/plans', [RenewalController::class, 'getPlans'])->name('renewal.plans');
+        Route::post('/calculate', [RenewalController::class, 'calculate'])->name('renewal.calculate');
+        Route::post('/process', [RenewalController::class, 'renew'])->name('renewal.process');
+        Route::get('/member/{member}', [RenewalController::class, 'getMemberInfo'])->name('renewal.member-info');
+        Route::post('/search', [RenewalController::class, 'search'])->name('renewal.search');
+    });
+
+    Route::post('/renewal/process', [RenewalController::class, 'renew'])->name('renewal.process');
 
   // Email Templates Management
    Route::resource('email-templates', \App\Http\Controllers\Admin\EmailTemplateController::class);

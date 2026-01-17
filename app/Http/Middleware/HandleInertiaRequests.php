@@ -78,6 +78,7 @@ class HandleInertiaRequests extends Middleware
                     // Renewal
                     'renewal_success' => $request->session()->get('renewal_success'),
                     'renewal_error' => $request->session()->get('renewal_error'),
+                    'renewal_search_results' => $request->session()->get('renewal_search_results'),
         ];
     }
 }

@@ -34,6 +34,13 @@ export default defineConfig({
     esbuild: {
         jsx: 'automatic',
     },
+    // server: {
+    //     https: true,
+    //     host: 'si-bg.test',
+    //     hmr: {
+    //         host: 'si-bg.test',
+    //     },
+    // },
     // resolve: {
     //     alias: {
     //         '@': path.resolve(__dirname, 'resources/js'),

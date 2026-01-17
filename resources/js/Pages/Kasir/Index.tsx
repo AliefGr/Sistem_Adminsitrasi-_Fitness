@@ -43,59 +43,64 @@ interface Stats {
 
 export default function KasirIndex() {
     const [activeTab, setActiveTab] = useState('scan');
-    
-     const {
-         props: {
-             stats = {},
-             dailyPlans = [],
-             todayVisitors = [],
-             summary = {},
-             todayMemberCheckins = [],
-             membership_plans = [],
 
-             // ✅ SCAN MEMBER PROPS - INI YANG PENTING!
-             scan_warning,
-             checkin_count_today,
-             scan_success = '',
-             scan_error = '',
-             member_info = null,
-             checkin_info = null,
+    const { props } = usePage<{
+        stats: Stats;
+        dailyPlans: any[];
+        todayVisitors: any[];
+        summary: any;
+        todayMemberCheckins: any[];
+        membership_plans: any[];
 
-             // Daily visitor props
-             success = '',
-             error = '',
-             receipt_number = '',
-             visitor_name = '',
-             price_formatted = '',
-             visitor_type = '',
-             amount = 0,
-         },
-     } = usePage<{
-         stats: Stats;
-         dailyPlans: any[];
-         todayVisitors: any[];
-         summary: any;
-         todayMemberCheckins: any[];
-         membership_plans: any[];
+        // Flash messages
+        success?: string;
+        error?: string;
+        receipt_number?: string;
+        visitor_name?: string;
+        price_formatted?: string;
+        visitor_type?: string;
+        amount?: number;
 
-         // Scan member props
-         scan_warning?: string;
-         checkin_count_today?: number;
-         scan_success?: string;
-         scan_error?: string;
-         member_info?: any;
-         checkin_info?: any;
+        // Scan member props
+        scan_success?: string;
+        scan_error?: string;
+        scan_warning?: string;
+        checkin_count_today?: number;
+        member_info?: any;
+        checkin_info?: any;
+    }>();
 
-         // Daily visitor props
-         success?: string;
-         error?: string;
-         receipt_number?: string;
-         visitor_name?: string;
-         price_formatted?: string;
-         visitor_type?: string;
-         amount?: number;
-     }>();
+    // Destructure with defaults untuk menghindari undefined
+    const {
+        stats = {
+            today_member_checkins: 0,
+            today_daily_visitors: 0,
+            today_revenue: 0,
+            expired_members: 0,
+        },
+        dailyPlans = [],
+        todayVisitors = [],
+        summary = {},
+        todayMemberCheckins = [],
+        membership_plans = [],
 
+        // Flash messages
+        success = '',
+        error = '',
+        receipt_number = '',
+        visitor_name = '',
+        price_formatted = '',
+        visitor_type = '',
+        amount = 0,
+
+        // Scan member props
+        scan_success = '',
+        scan_error = '',
+        scan_warning = '',
+        checkin_count_today = 0,
+        member_info = null,
+        checkin_info = null,
+    } = props;
 
     const tabs = [
         {
@@ -154,7 +159,7 @@ export default function KasirIndex() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">
-                                {/* {stats.today_member_checkins} */}
+                                {stats.today_member_checkins}
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 Today
@@ -171,7 +176,7 @@ export default function KasirIndex() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">
-                                {/* {stats.today_daily_visitors} */}
+                                {stats.today_daily_visitors}
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 Today
@@ -188,7 +193,8 @@ export default function KasirIndex() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">
-                                {/* Rp {stats.today_revenue?.toLocaleString()} */}
+                                Rp{' '}
+                                {stats.today_revenue?.toLocaleString('id-ID')}
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 Total today
@@ -205,7 +211,7 @@ export default function KasirIndex() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">
-                                {/* {stats.expired_members} */}
+                                {stats.expired_members}
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 Need renewal
@@ -242,65 +248,50 @@ export default function KasirIndex() {
                             </TabsList>
 
                             <div className="p-6">
-                                {ActiveComponent &&
-                                    (() => {
-                                        switch (activeTab) {
-                                            case 'daily':
-                                                return (
-                                                    <DailyVisitorTab
-                                                        dailyPlans={dailyPlans}
-                                                        todayVisitors={
-                                                            todayVisitors
-                                                        }
-                                                        summary={summary}
-                                                        flash={{
-                                                            success,
-                                                            error,
-                                                            receipt_number,
-                                                            visitor_name,
-                                                            price_formatted,
-                                                            visitor_type,
-                                                            amount,
-                                                            
-                                                        }}
-                                                    />
-                                                );
-
-                                            case 'scan':
-                                                return (
-                                                    <ScanMemberTab
-                                                        todayMemberCheckins={
-                                                            todayMemberCheckins
-                                                        }
-                                                        scan_success={
-                                                            scan_success
-                                                        }
-                                                        scan_error={scan_error}
-                                                        member_info={
-                                                            member_info
-                                                        } // ✅ PASS INI!
-                                                        checkin_info={
-                                                            checkin_info
-                                                        }
-                                                        scan_warning={
-                                                            scan_warning
-                                                        }
-                                                        checkin_count_today={
-                                                            checkin_count_today
-                                                        }
-                                                    />
-                                                );
-
-                                            case 'register':
-                                                return <RegisterMemberTab />;
-
-                                            case 'renew':
-                                                return <RenewMemberTab />;
-
-                                            default:
-                                                return null;
+                                {activeTab === 'scan' && (
+                                    <ScanMemberTab
+                                        todayMemberCheckins={
+                                            todayMemberCheckins
                                         }
-                                    })()}
+                                        scan_success={scan_success}
+                                        scan_error={scan_error}
+                                        scan_warning={scan_warning}
+                                        checkin_count_today={
+                                            checkin_count_today
+                                        }
+                                        member_info={member_info}
+                                        checkin_info={checkin_info}
+                                    />
+                                )}
+
+                                {activeTab === 'daily' && (
+                                    <DailyVisitorTab
+                                        dailyPlans={dailyPlans}
+                                        todayVisitors={todayVisitors}
+                                        summary={summary}
+                                        flash={{
+                                            success,
+                                            error,
+                                            receipt_number,
+                                            visitor_name,
+                                            price_formatted,
+                                            visitor_type,
+                                            amount,
+                                        }}
+                                    />
+                                )}
+
+                                {activeTab === 'register' && (
+                                    <RegisterMemberTab
+                                        membership_plans={membership_plans}
+                                    />
+                                )}
+
+                                {activeTab === 'renew' && (
+                                    <RenewMemberTab
+                                        membership_plans={membership_plans}
+                                    />
+                                )}
                             </div>
                         </Tabs>
                     </CardContent>
@@ -317,7 +308,12 @@ export default function KasirIndex() {
                                 </span>
                                 <span>
                                     Today:{' '}
-                                    {new Date().toLocaleDateString('id-ID')}
+                                    {new Date().toLocaleDateString('id-ID', {
+                                        weekday: 'long',
+                                        year: 'numeric',
+                                        month: 'long',
+                                        day: 'numeric',
+                                    })}
                                 </span>
                             </div>
                             <div className="flex gap-2">
