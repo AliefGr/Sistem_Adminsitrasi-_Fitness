@@ -1,5 +1,6 @@
 // resources/js/components/kasir/RenewalTab.tsx
 import { router, useForm, usePage } from '@inertiajs/react';
+import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -31,21 +32,25 @@ import {
     AlertTriangle,
     ArrowRight,
     Banknote,
+    Calendar,
     CheckCircle,
+    Clock,
     Copy,
     CreditCard,
-    Download,
+    DollarSign,
     Gem,
     Loader2,
+    Mail,
     Printer,
     QrCode,
     Receipt,
     RefreshCw,
     Scan,
     Search,
-    Smartphone,
     SmartphoneCharging,
     Sparkles,
+    TrendingUp,
+    User,
     Zap,
 } from 'lucide-react';
 
@@ -54,52 +59,72 @@ const BRAND_COLOR = '#d3d622';
 
 interface PageProps {
     membership_plans?: any[];
-    renewal_success?: string;
-    renewal_error?: string;
-    invoice_data?: any;
-    member_info?: any;
-    scan_success?: string;
-    scan_error?: string;
-    scan_warning?: string;
-    checkin_count_today?: number;
     flash?: any;
+    auth?: any;
 }
 
 interface MemberInfo {
     id: number;
     name: string;
+    email: string;
+    phone: string;
     member_code: string;
     card_number: string;
+    member_type: string;
+    photo_url?: string;
+    status: string;
+    is_active: boolean;
+    current_plan: string;
     current_expiry: string | null;
     current_expiry_formatted: string;
-    current_plan: string;
-    status: string;
     is_expired: boolean;
     days_until_expiry: number;
-    is_active: boolean;
-    photo_url?: string;
+    days_until_expiry_formatted: string;
+}
+
+interface PlanInfo {
+    id: number;
+    name: string;
+    description: string;
+    duration_days: number;
+    duration_formatted: string;
+    price: number;
+    price_formatted: string;
 }
 
 interface CalculationResult {
-    plan: {
-        name: string;
-        price: number;
-        price_formatted: string;
-        duration_days: number;
-        duration_formatted: string;
-    };
-    member: {
-        name: string;
-        current_expiry: string;
+    member: MemberInfo;
+    plan: PlanInfo;
+    dates: {
+        current_expiry: string | null;
+        current_expiry_formatted: string;
+        start_date: string;
         new_expiry: string;
+        new_expiry_formatted: string;
         days_added: number;
     };
-    calculation: {
+    pricing: {
         subtotal: number;
+        subtotal_formatted: string;
         tax: number;
+        tax_formatted: string;
+        discount: number;
+        discount_formatted: string;
+        discount_reason: string;
         total: number;
         total_formatted: string;
     };
+}
+
+interface RecentRenewal {
+    id: number;
+    invoice_number: string;
+    member_name: string;
+    plan_name: string;
+    amount_formatted: string;
+    payment_method: string;
+    date: string;
+    staff_name: string;
 }
 
 export default function RenewalTab() {
@@ -113,24 +138,29 @@ export default function RenewalTab() {
     );
     const [memberInfo, setMemberInfo] = useState<MemberInfo | null>(null);
     const [searchResults, setSearchResults] = useState<MemberInfo[]>([]);
-    const [selectedPlan, setSelectedPlan] = useState<any | null>(null);
+    const [selectedPlan, setSelectedPlan] = useState<PlanInfo | null>(null);
     const [calculation, setCalculation] = useState<CalculationResult | null>(
         null,
     );
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState({
+        search: false,
+        calculate: false,
+        renew: false,
+        recent: false,
+    });
     const [paymentMethod, setPaymentMethod] = useState<
-        'cash' | 'qris' | 'transfer'
+        'cash' | 'qris' | 'transfer' | 'online'
     >('cash');
     const [showQRCode, setShowQRCode] = useState(false);
+    const [recentRenewals, setRecentRenewals] = useState<RecentRenewal[]>([]);
+    const [stats, setStats] = useState({
+        today: 0,
+        pending: 0,
+        revenue: 0,
+    });
 
     // Form untuk member search
-    const {
-        data: searchData,
-        setData: setSearchData,
-        post: searchPost,
-        processing: searching,
-        reset: resetSearch,
-    } = useForm({
+    const { data: searchData, setData: setSearchData } = useForm({
         card_number: '',
     });
 
@@ -140,7 +170,6 @@ export default function RenewalTab() {
         setData: setRenewalData,
         post: renewPost,
         processing: renewProcessing,
-        reset: resetRenewal,
     } = useForm({
         member_id: '',
         plan_id: '',
@@ -148,33 +177,67 @@ export default function RenewalTab() {
         notes: '',
     });
 
-    // Initialize plans dari props
+    // Initialize plans dan load data
     useEffect(() => {
-        if (
-            props.membership_plans &&
-            props.membership_plans.length > 0 &&
-            !selectedPlan
-        ) {
-            setSelectedPlan(props.membership_plans[0]);
-            setRenewalData('plan_id', props.membership_plans[0].id.toString());
+        if (props.membership_plans?.length && !selectedPlan) {
+            const firstPlan = props.membership_plans[0];
+            setSelectedPlan(firstPlan);
+            setRenewalData('plan_id', firstPlan.id.toString());
         }
-    }, [props.membership_plans]);
 
-    // Handle success/error messages dari Inertia
-    useEffect(() => {
-        if (props.renewal_success) {
-            toast.success(props.renewal_success);
+        loadRecentRenewals();
+        loadStats();
+
+        // Handle flash messages
+        if (props.flash?.renewal_success) {
+            toast.success(props.flash.renewal_success);
             setStep(4);
+
+            // Load updated recent renewals
+            setTimeout(() => {
+                loadRecentRenewals();
+                loadStats();
+            }, 1000);
         }
 
-        if (props.renewal_error) {
-            toast.error(props.renewal_error);
+        if (props.flash?.renewal_error) {
+            toast.error(props.flash.renewal_error);
         }
-    }, [props.renewal_success, props.renewal_error]);
 
-    // Handle scan tab redirect
+        if (props.flash?.invoice_data) {
+            // Already handled by step 4
+        }
+    }, [props]);
+
+    // Load recent renewals
+    const loadRecentRenewals = async () => {
+        try {
+            setIsLoading((prev) => ({ ...prev, recent: true }));
+            const response = await axios.get(route('renewal.recent'));
+            if (response.data.success) {
+                setRecentRenewals(response.data.recent_renewals);
+            }
+        } catch (error) {
+            console.error('Failed to load recent renewals:', error);
+        } finally {
+            setIsLoading((prev) => ({ ...prev, recent: false }));
+        }
+    };
+
+    // Load stats
+    const loadStats = async () => {
+        try {
+            const response = await axios.get(route('renewal.stats'));
+            if (response.data.success) {
+                setStats(response.data.stats);
+            }
+        } catch (error) {
+            console.error('Failed to load stats:', error);
+        }
+    };
+
+    // Handle scan redirect
     const handleScanRedirect = () => {
-        // Redirect ke scan tab dengan parameter
         router.visit(route('kasir.index', { tab: 'scan' }), {
             preserveScroll: true,
             onSuccess: () => {
@@ -183,17 +246,7 @@ export default function RenewalTab() {
         });
     };
 
-    const handleSelectMember = (m: MemberInfo) => {
-        setMemberInfo(m);
-        setRenewalData('member_id', m.id.toString());
-        setStep(2);
-        toast.success(`Member dipilih: ${m.name}`);
-        if (props.membership_plans && props.membership_plans.length > 0) {
-            calculateRenewal(m.id, props.membership_plans[0].id);
-        }
-    };
-
-    // Search member dengan INERTIA
+    // Search member via API
     const handleSearchMember = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -202,193 +255,146 @@ export default function RenewalTab() {
             return;
         }
 
-        setSearchData('card_number', searchData.card_number.trim());
+        setIsLoading((prev) => ({ ...prev, search: true }));
 
-        searchPost(route('renewal.search'), {
-            preserveScroll: true,
-            onSuccess: (page) => {
-                const pageProps = page.props as any;
-                if (pageProps.member_info) {
-                    const memberData = pageProps.member_info;
+        try {
+            const response = await axios.post(route('renewal.search'), {
+                card_number: searchData.card_number.trim(),
+            });
 
-                    setMemberInfo({
-                        id: memberData.id,
-                        name: memberData.name,
-                        member_code: memberData.member_code,
-                        card_number: memberData.card_number,
-                        current_expiry: memberData.membership_expiry,
-                        current_expiry_formatted:
-                            memberData.membership_expiry_formatted ||
-                            'Tidak aktif',
-                        current_plan:
-                            memberData.membership_plan_name ||
-                            'Tidak ada paket',
-                        status: memberData.status,
-                        is_expired: memberData.is_expired,
-                        days_until_expiry: memberData.days_until_expiry,
-                        is_active: memberData.is_active,
-                        photo_url: memberData.photo_url,
-                    });
+            if (response.data.success) {
+                if (response.data.member) {
+                    const member = response.data.member;
+                    setMemberInfo(member);
+                    setRenewalData('member_id', member.id.toString());
 
-                    setRenewalData('member_id', memberData.id.toString());
+                    // Check if member is expired
+                    if (member.is_expired) {
+                        toast.warning('Member telah EXPIRED!', {
+                            description:
+                                'Silakan perpanjang membership terlebih dahulu.',
+                            duration: 5000,
+                        });
+                    }
+
                     setStep(2);
                     toast.success('Member ditemukan!');
 
-                    // Auto-calculate dengan first plan
-                    if (
-                        props.membership_plans &&
-                        props.membership_plans.length > 0
-                    ) {
+                    // Auto-calculate with first plan
+                    if (props.membership_plans?.length) {
                         calculateRenewal(
-                            memberData.id,
+                            member.id,
                             props.membership_plans[0].id,
                         );
                     }
-                } else if (pageProps.scan_error) {
-                    toast.error(pageProps.renewal_error);
-                } else if (
-                    Array.isArray(pageProps.renewal_search_results) &&
-                    pageProps.renewal_search_results.length > 0
-                ) {
-                    const results: MemberInfo[] =
-                        pageProps.renewal_search_results.map((m: any) => ({
-                            id: m.id,
-                            name: m.name,
-                            member_code: m.member_code,
-                            card_number: m.card_number,
-                            current_expiry: m.membership_expiry,
-                            current_expiry_formatted:
-                                m.membership_expiry_formatted || 'Tidak aktif',
-                            current_plan:
-                                m.membership_plan_name || 'Tidak ada paket',
-                            status: m.status,
-                            is_expired: m.is_expired,
-                            days_until_expiry: m.days_until_expiry,
-                            is_active: m.is_active,
-                            photo_url: m.photo_url,
-                        }));
-                    setSearchResults(results);
-                    setMemberInfo(null);
+                } else if (response.data.results?.length) {
+                    setSearchResults(response.data.results);
                     toast.info(
-                        `Ditemukan ${results.length} member, silakan pilih salah satu`,
+                        `Ditemukan ${response.data.results.length} member, silakan pilih`,
                     );
                 }
-            },
-            onError: (errors) => {
-                console.error('Search errors:', errors);
-                toast.error('Gagal mencari member');
-            },
-        });
+            } else {
+                toast.error(response.data.message || 'Member tidak ditemukan');
+            }
+        } catch (error: any) {
+            console.error('Search error:', error);
+            toast.error(error.response?.data?.message || 'Terjadi kesalahan');
+        } finally {
+            setIsLoading((prev) => ({ ...prev, search: false }));
+        }
     };
 
     // Calculate renewal
     const calculateRenewal = async (memberId: number, planId: number) => {
-        const plan = props.membership_plans?.find((p) => p.id === planId);
-        if (!plan || !memberInfo) return;
+        setIsLoading((prev) => ({ ...prev, calculate: true }));
 
         try {
-            // Calculate new expiry
-            let currentExpiry = memberInfo.current_expiry
-                ? new Date(memberInfo.current_expiry)
-                : new Date();
-            if (currentExpiry < new Date()) {
-                currentExpiry = new Date(); // Reset jika expired
+            const response = await axios.post(route('renewal.calculate'), {
+                member_id: memberId,
+                plan_id: planId,
+            });
+
+            if (response.data.success) {
+                setCalculation(response.data.calculation);
+                setSelectedPlan(response.data.calculation.plan);
+                setRenewalData('plan_id', planId.toString());
+            } else {
+                toast.error(
+                    response.data.message || 'Gagal menghitung renewal',
+                );
             }
-
-            const newExpiry = new Date(currentExpiry);
-            newExpiry.setDate(newExpiry.getDate() + plan.duration_days);
-
-            setCalculation({
-                plan: {
-                    name: plan.name,
-                    price: plan.price,
-                    price_formatted: plan.price_formatted,
-                    duration_days: plan.duration_days,
-                    duration_formatted: plan.duration_formatted,
-                },
-                member: {
-                    name: memberInfo.name,
-                    current_expiry: memberInfo.current_expiry_formatted,
-                    new_expiry: newExpiry.toLocaleDateString('id-ID', {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                    }),
-                    days_added: plan.duration_days,
-                },
-                calculation: {
-                    subtotal: plan.price,
-                    tax: 0,
-                    total: plan.price,
-                    total_formatted: plan.price_formatted,
-                },
-            });
-
-            // Update renewal form
-            setRenewalData({
-                ...renewalData,
-                plan_id: planId.toString(),
-            });
-        } catch (error) {
-            console.error('Calculation error:', error);
-            toast.error('Gagal menghitung renewal');
+        } catch (error: any) {
+            console.error('Calculate error:', error);
+            toast.error(error.response?.data?.message || 'Terjadi kesalahan');
+        } finally {
+            setIsLoading((prev) => ({ ...prev, calculate: false }));
         }
     };
 
     // Handle plan selection
-    const handleSelectPlan = (plan: any) => {
+    const handleSelectPlan = (plan: PlanInfo) => {
         setSelectedPlan(plan);
         if (memberInfo) {
             calculateRenewal(memberInfo.id, plan.id);
         }
     };
 
-    // Process renewal dengan INERTIA
-    const handleRenew = async (e: React.FormEvent) => {
-        e.preventDefault();
+    // Process renewal
+  const handleRenew = async (e: React.FormEvent) => {
+      e.preventDefault();
 
-        if (!memberInfo || !selectedPlan) {
-            toast.error('Pilih member dan paket terlebih dahulu');
-            return;
-        }
+      // Prevent multiple submissions
+      if (renewProcessing) {
+          toast.warning('Please wait, processing...');
+          return;
+      }
 
-        // Validasi akhir
-        if (!memberInfo.is_active && memberInfo.status !== 'inactive') {
-            toast.error(`Member tidak aktif (Status: ${memberInfo.status})`);
-            return;
-        }
+      console.log('Submitting renewal with:', {
+          member_id: renewalData.member_id,
+          plan_id: renewalData.plan_id,
+          payment_method: renewalData.payment_method,
+      });
 
-        renewPost(route('renewal.process'), {
-            preserveScroll: true,
-            onSuccess: () => {
-                // Success dihandle oleh useEffect
-                resetRenewal();
-            },
-            onError: (errors) => {
-                console.error('Renewal errors:', errors);
-                toast.error('Gagal memproses perpanjangan');
-            },
-        });
-    };
+      // Pastikan semua data ada
+      if (!renewalData.member_id || !renewalData.plan_id) {
+          toast.error('Please select member and plan first');
+          return;
+      }
 
+      // Proceed with POST request
+      renewPost(route('renewal.process'), {
+          preserveScroll: true,
+          preserveState: true,
+          onSuccess: (page) => {
+              console.log('Renewal success response');
+          },
+          onError: (errors) => {
+              console.error('Renewal errors:', errors);
+              toast.error('Failed to process renewal');
+          },
+          onFinish: () => {
+              console.log('Renewal request finished');
+          },
+      });
+  };
     // Reset form
     const handleReset = () => {
         setStep(1);
         setMemberInfo(null);
         setSelectedPlan(null);
         setCalculation(null);
+        setSearchResults([]);
         setPaymentMethod('cash');
         setShowQRCode(false);
-        resetSearch();
-        resetRenewal();
-
-        // Clear flash messages
-        router.visit(route('kasir.index', { tab: 'renew' }), {
-            preserveScroll: true,
-            preserveState: false,
-            data: { clear_flash: true },
+        setSearchData('card_number', '');
+        setRenewalData({
+            member_id: '',
+            plan_id: props.membership_plans?.[0]?.id.toString() || '',
+            payment_method: 'cash',
+            notes: '',
         });
+
+        toast.info('Form telah direset');
     };
 
     // Format currency
@@ -398,6 +404,36 @@ export default function RenewalTab() {
             currency: 'IDR',
             minimumFractionDigits: 0,
         }).format(amount);
+    };
+
+    // Get member type badge color
+    const getMemberTypeColor = (type: string) => {
+        switch (type) {
+            case 'student':
+                return 'bg-blue-100 text-blue-800';
+            case 'corporate':
+                return 'bg-purple-100 text-purple-800';
+            case 'vip':
+                return 'bg-yellow-100 text-yellow-800';
+            default:
+                return 'bg-gray-100 text-gray-800';
+        }
+    };
+
+    // Get status badge color
+    const getStatusColor = (status: string) => {
+        switch (status) {
+            case 'active':
+                return 'bg-green-100 text-green-800';
+            case 'inactive':
+                return 'bg-gray-100 text-gray-800';
+            case 'suspended':
+                return 'bg-red-100 text-red-800';
+            case 'expired':
+                return 'bg-orange-100 text-orange-800';
+            default:
+                return 'bg-gray-100 text-gray-800';
+        }
     };
 
     // Render step 1: Member Search
@@ -422,6 +458,72 @@ export default function RenewalTab() {
                 </p>
             </div>
 
+            {/* Quick Stats */}
+            <div className="grid grid-cols-3 gap-4">
+                <Card
+                    className="border-l-4"
+                    style={{ borderLeftColor: BRAND_COLOR }}
+                >
+                    <CardContent className="pt-6">
+                        <div className="flex items-center gap-3">
+                            <div className="rounded-full bg-yellow-100 p-2">
+                                <Clock
+                                    className="h-4 w-4"
+                                    style={{ color: BRAND_COLOR }}
+                                />
+                            </div>
+                            <div>
+                                <div
+                                    className="text-2xl font-bold"
+                                    style={{ color: BRAND_COLOR }}
+                                >
+                                    {stats?.today?.count ?? 0}
+                                </div>
+                                <div className="text-sm text-gray-600">
+                                    Renewal Hari Ini
+                                </div>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-l-4 border-blue-500">
+                    <CardContent className="pt-6">
+                        <div className="flex items-center gap-3">
+                            <div className="rounded-full bg-blue-100 p-2">
+                                <AlertTriangle className="h-4 w-4 text-blue-600" />
+                            </div>
+                            <div>
+                                <div className="text-2xl font-bold text-blue-600">
+                                    {stats?.pending ?? 0}
+                                </div>
+                                <div className="text-sm text-gray-600">
+                                    Pending
+                                </div>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-l-4 border-green-500">
+                    <CardContent className="pt-6">
+                        <div className="flex items-center gap-3">
+                            <div className="rounded-full bg-green-100 p-2">
+                                <DollarSign className="h-4 w-4 text-green-600" />
+                            </div>
+                            <div>
+                                <div className="text-2xl font-bold text-green-600">
+                                    {stats?.today?.revenue_formatted ?? 'Rp 0'}
+                                </div>
+                                <div className="text-sm text-gray-600">
+                                    Revenue
+                                </div>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+
             <Card className="border-2 border-gray-200 shadow-sm">
                 <CardHeader className="pb-4">
                     <CardTitle className="flex items-center gap-2">
@@ -440,7 +542,7 @@ export default function RenewalTab() {
                     >
                         <TabsList className="grid w-full grid-cols-2">
                             <TabsTrigger value="manual" className="gap-2">
-                                <Smartphone className="h-4 w-4" />
+                                <User className="h-4 w-4" />
                                 Manual Input
                             </TabsTrigger>
                             <TabsTrigger value="scan" className="gap-2">
@@ -472,7 +574,7 @@ export default function RenewalTab() {
                                             }
                                             className="h-12 border-2 text-lg"
                                             autoFocus
-                                            disabled={searching}
+                                            disabled={isLoading.search}
                                         />
                                         <p className="mt-2 text-sm text-gray-500">
                                             Tekan Enter untuk mencari
@@ -482,17 +584,16 @@ export default function RenewalTab() {
                                     <Button
                                         type="submit"
                                         disabled={
-                                            searching ||
+                                            isLoading.search ||
                                             !searchData.card_number.trim()
                                         }
                                         className="h-12 w-full gap-2 text-lg"
                                         style={{
                                             backgroundColor: BRAND_COLOR,
                                             color: 'white',
-                                            borderColor: BRAND_COLOR,
                                         }}
                                     >
-                                        {searching ? (
+                                        {isLoading.search ? (
                                             <>
                                                 <Loader2 className="h-4 w-4 animate-spin" />
                                                 Mencari...
@@ -541,10 +642,13 @@ export default function RenewalTab() {
                 </CardContent>
             </Card>
 
-            {searchResults.length > 1 && (
+            {/* Search Results */}
+            {searchResults.length > 0 && (
                 <Card className="border-2 border-blue-200">
                     <CardHeader className="pb-2">
-                        <CardTitle>Hasil Pencarian</CardTitle>
+                        <CardTitle>
+                            Hasil Pencarian ({searchResults.length})
+                        </CardTitle>
                         <CardDescription>
                             Pilih member yang sesuai
                         </CardDescription>
@@ -553,26 +657,62 @@ export default function RenewalTab() {
                         {searchResults.map((m) => (
                             <div
                                 key={m.id}
-                                className="flex items-center justify-between rounded-md border p-3"
+                                className="flex cursor-pointer items-center justify-between rounded-lg border p-4 hover:bg-gray-50"
+                                onClick={() => {
+                                    setMemberInfo(m);
+                                    setRenewalData(
+                                        'member_id',
+                                        m.id.toString(),
+                                    );
+                                    setStep(2);
+                                    toast.success(`Member dipilih: ${m.name}`);
+
+                                    if (props.membership_plans?.length) {
+                                        calculateRenewal(
+                                            m.id,
+                                            props.membership_plans[0].id,
+                                        );
+                                    }
+                                }}
                             >
-                                <div>
-                                    <div className="font-semibold">
-                                        {m.name}
-                                    </div>
-                                    <div className="text-sm text-gray-600">
-                                        Kode: {m.member_code} • Kartu:{' '}
-                                        {m.card_number}
-                                    </div>
-                                    <div className="text-xs text-gray-500">
-                                        Paket: {m.current_plan} • Exp:{' '}
-                                        {m.current_expiry_formatted || '-'}
+                                <div className="flex items-center gap-3">
+                                    <Avatar className="h-10 w-10">
+                                        <AvatarImage src={m.photo_url} />
+                                        <AvatarFallback className="text-sm">
+                                            {m.name.charAt(0)}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                        <div className="font-semibold">
+                                            {m.name}
+                                        </div>
+                                        <div className="text-sm text-gray-600">
+                                            Kode: {m.member_code} • Kartu:{' '}
+                                            {m.card_number}
+                                        </div>
+                                        <div className="mt-1 flex items-center gap-2">
+                                            <Badge
+                                                variant="outline"
+                                                className={getMemberTypeColor(
+                                                    m.member_type,
+                                                )}
+                                            >
+                                                {m.member_type}
+                                            </Badge>
+                                            <Badge
+                                                variant="outline"
+                                                className={getStatusColor(
+                                                    m.status,
+                                                )}
+                                            >
+                                                {m.status}
+                                            </Badge>
+                                        </div>
                                     </div>
                                 </div>
-                                <Button
-                                    onClick={() => handleSelectMember(m)}
-                                    className="gap-2"
-                                >
-                                    <CheckCircle className="h-4 w-4" /> Pilih
+                                <Button size="sm" className="gap-2">
+                                    <CheckCircle className="h-4 w-4" />
+                                    Pilih
                                 </Button>
                             </div>
                         ))}
@@ -580,47 +720,66 @@ export default function RenewalTab() {
                 </Card>
             )}
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-3 gap-4">
-                <Card
-                    className="border-l-4"
-                    style={{ borderLeftColor: BRAND_COLOR }}
-                >
-                    <CardContent className="pt-6">
-                        <div className="text-center">
-                            <div
-                                className="text-2xl font-bold"
-                                style={{ color: BRAND_COLOR }}
-                            >
-                                0
-                            </div>
-                            <div className="text-sm text-gray-600">
-                                Renewal Hari Ini
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+            {/* Recent Renewals */}
+            {recentRenewals.length > 0 && (
                 <Card>
-                    <CardContent className="pt-6">
-                        <div className="text-center">
-                            <div className="text-2xl font-bold text-blue-600">
-                                0
-                            </div>
-                            <div className="text-sm text-gray-600">Pending</div>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <TrendingUp className="h-5 w-5" />
+                            Renewal Terbaru
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="space-y-3">
+                          
+                            {recentRenewals.map((renewal) => (
+                                <div
+                                    key={renewal.id}
+                                    className="flex items-center justify-between rounded-lg border p-3 hover:bg-gray-50/5"
+                                >
+                                    <div>
+                                        <div className="font-medium">
+                                            {renewal.member_name}
+                                        </div>
+                                        <div className="text-sm text-gray-600">
+                                            {renewal.plan_name} • {renewal.date}
+                                        </div>
+                                        <div className="mt-1 flex items-center gap-2">
+                                            <Badge variant="outline">
+                                                {renewal.payment_method}
+                                            </Badge>
+                                            <Badge
+                                                variant="outline"
+                                                className={
+                                                    renewal.status_color ||
+                                                    (renewal.status ===
+                                                    'completed'
+                                                        ? 'bg-green-100 text-green-800'
+                                                        : renewal.status ===
+                                                            'pending'
+                                                          ? 'bg-yellow-100 text-yellow-800'
+                                                          : 'bg-red-100 text-red-800')
+                                                }
+                                            >
+                                                {renewal.status?.toUpperCase() ||
+                                                    'UNKNOWN'}
+                                            </Badge>
+                                        </div>
+                                    </div>
+                                    <div className="text-right">
+                                        <div className="font-semibold">
+                                            {renewal.amount_formatted}
+                                        </div>
+                                        <div className="mt-1 text-xs text-gray-500">
+                                            {renewal.staff_name}
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     </CardContent>
                 </Card>
-                <Card>
-                    <CardContent className="pt-6">
-                        <div className="text-center">
-                            <div className="text-2xl font-bold text-green-600">
-                                Rp 0
-                            </div>
-                            <div className="text-sm text-gray-600">Revenue</div>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
+            )}
         </motion.div>
     );
 
@@ -663,26 +822,18 @@ export default function RenewalTab() {
                                             {memberInfo.member_code}
                                         </span>
                                         <Badge
-                                            variant={
-                                                memberInfo.is_active
-                                                    ? 'default'
-                                                    : 'destructive'
-                                            }
-                                            className={
-                                                memberInfo.is_active ? '' : ''
-                                            }
-                                            style={
-                                                memberInfo.is_active
-                                                    ? {
-                                                          backgroundColor:
-                                                              BRAND_COLOR,
-                                                      }
-                                                    : {}
-                                            }
+                                            className={getMemberTypeColor(
+                                                memberInfo.member_type,
+                                            )}
                                         >
-                                            {memberInfo.is_active
-                                                ? 'AKTIF'
-                                                : 'TIDAK AKTIF'}
+                                            {memberInfo.member_type.toUpperCase()}
+                                        </Badge>
+                                        <Badge
+                                            className={getStatusColor(
+                                                memberInfo.status,
+                                            )}
+                                        >
+                                            {memberInfo.status.toUpperCase()}
                                         </Badge>
                                     </CardDescription>
                                 </div>
@@ -693,6 +844,7 @@ export default function RenewalTab() {
                                 onClick={() => {
                                     setStep(1);
                                     setMemberInfo(null);
+                                    setCalculation(null);
                                 }}
                                 className="text-gray-600"
                             >
@@ -731,14 +883,12 @@ export default function RenewalTab() {
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-gray-500">
-                                    Sisa Hari
+                                    Status
                                 </p>
                                 <p
-                                    className={`font-semibold ${memberInfo.days_until_expiry <= 7 ? 'text-amber-600' : 'text-green-600'}`}
+                                    className={`font-semibold ${memberInfo.is_expired ? 'text-red-600' : memberInfo.days_until_expiry <= 7 ? 'text-amber-600' : 'text-green-600'}`}
                                 >
-                                    {memberInfo.days_until_expiry > 0
-                                        ? `${memberInfo.days_until_expiry} hari`
-                                        : 'EXPIRED'}
+                                    {memberInfo.days_until_expiry_formatted}
                                 </p>
                             </div>
                         </div>
@@ -820,8 +970,6 @@ export default function RenewalTab() {
                                                               backgroundColor:
                                                                   BRAND_COLOR,
                                                               color: 'white',
-                                                              borderColor:
-                                                                  BRAND_COLOR,
                                                           }
                                                         : {}
                                                 }
@@ -848,75 +996,88 @@ export default function RenewalTab() {
             {/* Calculation Preview */}
             {calculation && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                    <Card className="border-2 bg-gradient-to-r from-gray-50 to-white">
+                    <Card className="border-2 bg-gradient-to-r ">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <Receipt className="h-5 w-5" />
-                                Ringkasan Pembayaran
+                                <Calendar className="h-5 w-5" />
+                                Ringkasan Perpanjangan
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <p className="text-sm font-medium text-gray-500">
-                                            Paket Dipilih
-                                        </p>
-                                        <p className="font-semibold">
-                                            {calculation.plan.name}
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-medium text-gray-500">
-                                            Durasi
-                                        </p>
-                                        <p className="font-semibold">
-                                            {
-                                                calculation.plan
-                                                    .duration_formatted
-                                            }
-                                        </p>
-                                    </div>
-                                    <div>
+                            <div className="space-y-6">
+                                {/* Dates */}
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <div className="space-y-2">
                                         <p className="text-sm font-medium text-gray-500">
                                             Expiry Saat Ini
                                         </p>
-                                        <p className="font-semibold">
-                                            {calculation.member.current_expiry}
+                                        <p className="text-lg font-semibold">
+                                            {
+                                                calculation.dates
+                                                    .current_expiry_formatted
+                                            }
                                         </p>
                                     </div>
-                                    <div>
+                                    <div className="space-y-2">
                                         <p className="text-sm font-medium text-gray-500">
                                             Expiry Baru
                                         </p>
-                                        <p className="font-semibold text-green-600">
-                                            {calculation.member.new_expiry}
+                                        <p className="text-lg font-semibold text-green-600">
+                                            {
+                                                calculation.dates
+                                                    .new_expiry_formatted
+                                            }
                                         </p>
                                     </div>
                                 </div>
 
                                 <Separator />
 
-                                <div className="space-y-2">
+                                {/* Pricing Details */}
+                                <div className="space-y-3">
                                     <div className="flex justify-between">
                                         <span>Harga Paket</span>
                                         <span className="font-semibold">
                                             {
-                                                calculation.calculation
-                                                    .total_formatted
+                                                calculation.pricing
+                                                    .subtotal_formatted
                                             }
                                         </span>
                                     </div>
+
+                                    {calculation.pricing.discount > 0 && (
+                                        <div className="flex justify-between text-green-600">
+                                            <span>
+                                                Diskon{' '}
+                                                {
+                                                    calculation.pricing
+                                                        .discount_reason
+                                                }
+                                            </span>
+                                            <span className="font-semibold">
+                                                -
+                                                {
+                                                    calculation.pricing
+                                                        .discount_formatted
+                                                }
+                                            </span>
+                                        </div>
+                                    )}
+
                                     <div className="flex justify-between">
                                         <span>Pajak (0%)</span>
-                                        <span>Rp 0</span>
+                                        <span>
+                                            {calculation.pricing.tax_formatted}
+                                        </span>
                                     </div>
+
                                     <Separator />
-                                    <div className="flex justify-between text-lg font-bold">
+
+                                    <div className="flex justify-between text-xl font-bold">
                                         <span>Total Pembayaran</span>
                                         <span style={{ color: BRAND_COLOR }}>
                                             {
-                                                calculation.calculation
+                                                calculation.pricing
                                                     .total_formatted
                                             }
                                         </span>
@@ -927,15 +1088,24 @@ export default function RenewalTab() {
                         <CardFooter>
                             <Button
                                 onClick={() => setStep(3)}
-                                disabled={!selectedPlan}
+                                disabled={isLoading.calculate || !selectedPlan}
                                 className="h-12 w-full gap-2"
                                 style={{
                                     backgroundColor: BRAND_COLOR,
                                     color: 'white',
                                 }}
                             >
-                                Lanjut ke Pembayaran
-                                <ArrowRight className="h-4 w-4" />
+                                {isLoading.calculate ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        Menghitung...
+                                    </>
+                                ) : (
+                                    <>
+                                        Lanjut ke Pembayaran
+                                        <ArrowRight className="h-4 w-4" />
+                                    </>
+                                )}
                             </Button>
                         </CardFooter>
                     </Card>
@@ -954,12 +1124,9 @@ export default function RenewalTab() {
                 {calculation && (
                     <Button
                         onClick={() => setStep(3)}
-                        disabled={!selectedPlan}
+                        disabled={isLoading.calculate || !selectedPlan}
                         className="gap-2"
-                        style={{
-                            backgroundColor: BRAND_COLOR,
-                            color: 'white',
-                        }}
+                        style={{ backgroundColor: BRAND_COLOR, color: 'white' }}
                     >
                         Lanjut ke Pembayaran
                         <Zap className="h-4 w-4" />
@@ -999,101 +1166,76 @@ export default function RenewalTab() {
                                 <RadioGroup
                                     value={paymentMethod}
                                     onValueChange={(
-                                        value: 'cash' | 'qris' | 'transfer',
+                                        value:
+                                            | 'cash'
+                                            | 'qris'
+                                            | 'transfer'
+                                            | 'online',
                                     ) => {
                                         setPaymentMethod(value);
                                         setRenewalData('payment_method', value);
-                                        if (value === 'qris') {
-                                            setShowQRCode(true);
-                                        } else {
-                                            setShowQRCode(false);
-                                        }
+                                        setShowQRCode(value === 'qris');
                                     }}
-                                    className="grid grid-cols-1 gap-4 md:grid-cols-3"
+                                    className="grid grid-cols-1 gap-4 md:grid-cols-4"
                                 >
-                                    <div>
-                                        <RadioGroupItem
-                                            value="cash"
-                                            id="cash"
-                                            className="peer sr-only"
-                                        />
-                                        <Label
-                                            htmlFor="cash"
-                                            className="flex cursor-pointer flex-col items-center justify-between rounded-md border-2 border-gray-200 bg-white p-4 peer-data-[state=checked]:border-yellow-500 peer-data-[state=checked]:bg-yellow-50 hover:bg-gray-50 hover:text-gray-900 [&:has([data-state=checked])]:border-yellow-500 [&:has([data-state=checked])]:bg-yellow-50"
-                                            style={
-                                                paymentMethod === 'cash'
-                                                    ? {
-                                                          borderColor:
-                                                              BRAND_COLOR,
-                                                      }
-                                                    : {}
-                                            }
-                                        >
-                                            <Banknote className="mb-2 h-8 w-8" />
-                                            <span className="font-semibold">
-                                                Cash
-                                            </span>
-                                            <span className="text-sm text-gray-500">
-                                                Bayar tunai di kasir
-                                            </span>
-                                        </Label>
-                                    </div>
-
-                                    <div>
-                                        <RadioGroupItem
-                                            value="qris"
-                                            id="qris"
-                                            className="peer sr-only"
-                                        />
-                                        <Label
-                                            htmlFor="qris"
-                                            className="flex cursor-pointer flex-col items-center justify-between rounded-md border-2 border-gray-200 bg-white p-4 peer-data-[state=checked]:border-yellow-500 peer-data-[state=checked]:bg-yellow-50 hover:bg-gray-50 hover:text-gray-900 [&:has([data-state=checked])]:border-yellow-500 [&:has([data-state=checked])]:bg-yellow-50"
-                                            style={
-                                                paymentMethod === 'qris'
-                                                    ? {
-                                                          borderColor:
-                                                              BRAND_COLOR,
-                                                      }
-                                                    : {}
-                                            }
-                                        >
-                                            <SmartphoneCharging className="mb-2 h-8 w-8" />
-                                            <span className="font-semibold">
-                                                QRIS
-                                            </span>
-                                            <span className="text-sm text-gray-500">
-                                                Scan QR Code
-                                            </span>
-                                        </Label>
-                                    </div>
-
-                                    <div>
-                                        <RadioGroupItem
-                                            value="transfer"
-                                            id="transfer"
-                                            className="peer sr-only"
-                                        />
-                                        <Label
-                                            htmlFor="transfer"
-                                            className="flex cursor-pointer flex-col items-center justify-between rounded-md border-2 border-gray-200 bg-white p-4 peer-data-[state=checked]:border-yellow-500 peer-data-[state=checked]:bg-yellow-50 hover:bg-gray-50 hover:text-gray-900 [&:has([data-state=checked])]:border-yellow-500 [&:has([data-state=checked])]:bg-yellow-50"
-                                            style={
-                                                paymentMethod === 'transfer'
-                                                    ? {
-                                                          borderColor:
-                                                              BRAND_COLOR,
-                                                      }
-                                                    : {}
-                                            }
-                                        >
-                                            <RefreshCw className="mb-2 h-8 w-8" />
-                                            <span className="font-semibold">
-                                                Transfer
-                                            </span>
-                                            <span className="text-sm text-gray-500">
-                                                Bank Transfer
-                                            </span>
-                                        </Label>
-                                    </div>
+                                    {[
+                                        {
+                                            id: 'cash',
+                                            label: 'Cash',
+                                            icon: Banknote,
+                                            description: 'Bayar tunai di kasir',
+                                        },
+                                        {
+                                            id: 'qris',
+                                            label: 'QRIS',
+                                            icon: SmartphoneCharging,
+                                            description: 'Scan QR Code',
+                                        },
+                                        {
+                                            id: 'transfer',
+                                            label: 'Transfer',
+                                            icon: RefreshCw,
+                                            description: 'Bank Transfer',
+                                        },
+                                        {
+                                            id: 'online',
+                                            label: 'Online',
+                                            icon: CreditCard,
+                                            description: 'Credit/Debit Card',
+                                        },
+                                    ].map((method) => (
+                                        <div key={method.id}>
+                                            <RadioGroupItem
+                                                value={method.id}
+                                                id={method.id}
+                                                className="peer sr-only"
+                                            />
+                                            <Label
+                                                htmlFor={method.id}
+                                                className={`flex cursor-pointer flex-col items-center justify-between rounded-md border-2 p-4 transition-all ${
+                                                    paymentMethod === method.id
+                                                        ? 'border-yellow-500 '
+                                                        : 'border-gray-200  hover:border-yellow-300 '
+                                                }`}
+                                                style={
+                                                    paymentMethod === method.id
+                                                        ? {
+                                                              borderColor:
+                                                                  BRAND_COLOR,
+                                                          }
+                                                        : {}
+                                                }
+                                            >
+                                                <method.icon className="mb-2 h-8 w-8" />
+                                                <span className="font-semibold">
+                                                    {method.label}
+                                                </span>
+                                                <span className="text-sm text-gray-500">
+                                                    {method.description}
+                                                </span>
+                                            </Label>
+                                        </div>
+                                    ))}
                                 </RadioGroup>
                             </div>
 
@@ -1108,23 +1250,11 @@ export default function RenewalTab() {
                                     >
                                         <div className="mb-4">
                                             <div className="inline-flex h-48 w-48 items-center justify-center rounded-lg border-4 border-gray-300 bg-white">
-                                                {/* Fake QR Code */}
-                                                <div className="grid grid-cols-8 gap-1">
-                                                    {Array.from({
-                                                        length: 64,
-                                                    }).map((_, i) => (
-                                                        <div
-                                                            key={i}
-                                                            className="h-4 w-4 rounded-sm bg-black"
-                                                            style={{
-                                                                opacity:
-                                                                    Math.random() >
-                                                                    0.3
-                                                                        ? 1
-                                                                        : 0,
-                                                            }}
-                                                        />
-                                                    ))}
+                                                <div className="text-center">
+                                                    <QrCode className="mx-auto h-32 w-32 text-gray-400" />
+                                                    <p className="mt-2 text-sm text-gray-500">
+                                                        QR Code Generator
+                                                    </p>
                                                 </div>
                                             </div>
                                         </div>
@@ -1137,7 +1267,7 @@ export default function RenewalTab() {
                                             style={{ color: BRAND_COLOR }}
                                         >
                                             {
-                                                calculation.calculation
+                                                calculation.pricing
                                                     .total_formatted
                                             }
                                         </p>
@@ -1171,6 +1301,20 @@ export default function RenewalTab() {
                                 </Alert>
                             )}
 
+                            {/* Online Payment Warning */}
+                            {paymentMethod === 'online' && (
+                                <Alert className="border-purple-200 ">
+                                    <CreditCard className="h-4 w-4 text-purple-600" />
+                                    <AlertTitle>Pembayaran Online</AlertTitle>
+                                    <AlertDescription>
+                                        Anda akan diarahkan ke halaman
+                                        pembayaran Midtrans. Setelah pembayaran
+                                        berhasil, membership akan otomatis
+                                        diperpanjang.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
                             {/* Notes */}
                             <div>
                                 <Label
@@ -1194,7 +1338,7 @@ export default function RenewalTab() {
 
                             {/* Summary */}
                             {calculation && (
-                                <Card className="bg-gradient-to-r from-gray-50 to-white">
+                                <Card className="bg-gradient-to-r ">
                                     <CardContent className="pt-6">
                                         <div className="space-y-3">
                                             <div className="flex items-center justify-between">
@@ -1214,8 +1358,7 @@ export default function RenewalTab() {
                                                         }}
                                                     >
                                                         {
-                                                            calculation
-                                                                .calculation
+                                                            calculation.pricing
                                                                 .total_formatted
                                                         }
                                                     </p>
@@ -1241,8 +1384,8 @@ export default function RenewalTab() {
                                                     </p>
                                                     <p className="font-medium text-green-600">
                                                         {
-                                                            calculation.member
-                                                                .new_expiry
+                                                            calculation.dates
+                                                                .new_expiry_formatted
                                                         }
                                                     </p>
                                                 </div>
@@ -1259,19 +1402,22 @@ export default function RenewalTab() {
                                     variant="outline"
                                     className="h-12 flex-1"
                                     onClick={() => setStep(2)}
+                                    disabled={isLoading.renew}
                                 >
                                     ← Kembali
                                 </Button>
                                 <Button
                                     type="submit"
-                                    disabled={renewProcessing}
+                                    disabled={
+                                        isLoading.renew || renewProcessing
+                                    }
                                     className="h-12 flex-1 gap-2 text-lg"
                                     style={{
                                         backgroundColor: BRAND_COLOR,
                                         color: 'white',
                                     }}
                                 >
-                                    {renewProcessing ? (
+                                    {isLoading.renew || renewProcessing ? (
                                         <>
                                             <Loader2 className="h-4 w-4 animate-spin" />
                                             Memproses...
@@ -1279,7 +1425,9 @@ export default function RenewalTab() {
                                     ) : (
                                         <>
                                             <CheckCircle className="h-4 w-4" />
-                                            Konfirmasi Pembayaran
+                                            {paymentMethod === 'online'
+                                                ? 'Lanjut ke Pembayaran'
+                                                : 'Konfirmasi Pembayaran'}
                                         </>
                                     )}
                                 </Button>
@@ -1293,7 +1441,9 @@ export default function RenewalTab() {
 
     // Render step 4: Success
     const renderStep4 = () => {
-        if (!props.invoice_data) {
+        const invoice = props.flash?.invoice_data;
+
+        if (!invoice) {
             return (
                 <div className="py-12 text-center">
                     <Loader2 className="mx-auto h-12 w-12 animate-spin text-gray-400" />
@@ -1302,7 +1452,83 @@ export default function RenewalTab() {
             );
         }
 
-        const invoice = props.invoice_data;
+        const handlePrintInvoice = () => {
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) return;
+
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Invoice ${invoice.invoice_number}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+                        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #d3d622; padding-bottom: 20px; }
+                        .company-name { font-size: 24px; font-weight: bold; color: #d3d622; margin-bottom: 5px; }
+                        .invoice-title { font-size: 20px; margin-bottom: 10px; }
+                        .details { margin: 30px 0; }
+                        .detail-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+                        .total { font-size: 24px; font-weight: bold; text-align: right; margin-top: 20px; color: #d3d622; }
+                        .footer { margin-top: 50px; text-align: center; font-size: 12px; color: #666; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <div class="company-name">BANDY GYM</div>
+                        <div class="invoice-title">INVOICE</div>
+                        <div>${invoice.invoice_number}</div>
+                    </div>
+                    <div class="details">
+                        <div class="detail-row">
+                            <span>Member:</span>
+                            <span>${invoice.member_name}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span>Tanggal:</span>
+                            <span>${invoice.transaction_date}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span>Paket:</span>
+                            <span>${invoice.plan_name}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span>Durasi:</span>
+                            <span>${invoice.duration}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span>Expiry Baru:</span>
+                            <span>${invoice.new_expiry}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span>Metode Bayar:</span>
+                            <span>${invoice.payment_method_formatted}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span>Kasir:</span>
+                            <span>${invoice.staff_name}</span>
+                        </div>
+                    </div>
+                    <div class="total">
+                        Total: ${invoice.total_formatted}
+                    </div>
+                    <div class="footer">
+                        Terima kasih telah memperpanjang membership di Bandy Gym
+                    </div>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        };
+
+        const handleCopyInvoice = () => {
+            navigator.clipboard.writeText(invoice.invoice_number);
+            toast.success('Invoice number copied to clipboard!');
+        };
+
+        const handleSendEmail = async () => {
+            toast.info('Fitur email akan segera tersedia');
+        };
 
         return (
             <motion.div
@@ -1311,7 +1537,7 @@ export default function RenewalTab() {
                 animate={{ opacity: 1, scale: 1 }}
                 className="space-y-6"
             >
-                <Card className="border-2 border-green-200 bg-gradient-to-br from-green-50 to-white shadow-lg">
+                <Card className="border-2 border-green-200 bg-gradient-to-br  shadow-lg">
                     <CardContent className="pt-12 pb-12 text-center">
                         <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-r from-green-500 to-emerald-600 shadow-lg">
                             <CheckCircle className="h-12 w-12 text-white" />
@@ -1352,7 +1578,9 @@ export default function RenewalTab() {
                                                         BRAND_COLOR,
                                                 }}
                                             >
-                                                {invoice.payment_method.toUpperCase()}
+                                                {
+                                                    invoice.payment_method_formatted
+                                                }
                                             </Badge>
                                         </div>
 
@@ -1411,16 +1639,31 @@ export default function RenewalTab() {
 
                                         <Separator />
 
-                                        <div className="flex items-center justify-between pt-2">
-                                            <span className="text-lg font-bold text-gray-800">
-                                                Total
-                                            </span>
-                                            <span
-                                                className="text-3xl font-bold"
-                                                style={{ color: BRAND_COLOR }}
-                                            >
-                                                {invoice.total_formatted}
-                                            </span>
+                                        <div className="space-y-2 pt-2">
+                                            {invoice.discount > 0 && (
+                                                <div className="flex justify-between text-green-600">
+                                                    <span>Diskon</span>
+                                                    <span className="font-medium">
+                                                        -
+                                                        {
+                                                            invoice.discount_formatted
+                                                        }
+                                                    </span>
+                                                </div>
+                                            )}
+                                            <div className="flex justify-between">
+                                                <span className="text-lg font-bold text-gray-800">
+                                                    Total
+                                                </span>
+                                                <span
+                                                    className="text-2xl font-bold"
+                                                    style={{
+                                                        color: BRAND_COLOR,
+                                                    }}
+                                                >
+                                                    {invoice.total_formatted}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                 </CardContent>
@@ -1430,10 +1673,7 @@ export default function RenewalTab() {
                                 <Button
                                     variant="outline"
                                     className="h-12 flex-1 gap-2"
-                                    onClick={() => {
-                                        // Print invoice
-                                        window.print();
-                                    }}
+                                    onClick={handlePrintInvoice}
                                 >
                                     <Printer className="h-4 w-4" />
                                     Print Invoice
@@ -1441,34 +1681,18 @@ export default function RenewalTab() {
                                 <Button
                                     variant="outline"
                                     className="h-12 flex-1 gap-2"
-                                    onClick={() => {
-                                        // Copy invoice number
-                                        navigator.clipboard.writeText(
-                                            invoice.invoice_number,
-                                        );
-                                        toast.success(
-                                            'Invoice number copied to clipboard!',
-                                        );
-                                    }}
+                                    onClick={handleCopyInvoice}
                                 >
                                     <Copy className="h-4 w-4" />
-                                    Copy Invoice No
+                                    Copy Invoice
                                 </Button>
                                 <Button
+                                    variant="outline"
                                     className="h-12 flex-1 gap-2"
-                                    style={{
-                                        backgroundColor: BRAND_COLOR,
-                                        color: 'white',
-                                    }}
-                                    onClick={() => {
-                                        // Download invoice as PDF
-                                        toast.info(
-                                            'Fitur download PDF akan segera tersedia',
-                                        );
-                                    }}
+                                    onClick={handleSendEmail}
                                 >
-                                    <Download className="h-4 w-4" />
-                                    Download PDF
+                                    <Mail className="h-4 w-4" />
+                                    Kirim Email
                                 </Button>
                             </div>
                         </div>
@@ -1485,14 +1709,9 @@ export default function RenewalTab() {
                         Perpanjang Member Lain
                     </Button>
                     <Button
-                        onClick={() => {
-                            router.visit(route('kasir.index'));
-                        }}
+                        onClick={() => router.visit(route('kasir.index'))}
                         className="h-12 gap-2"
-                        style={{
-                            backgroundColor: BRAND_COLOR,
-                            color: 'white',
-                        }}
+                        style={{ backgroundColor: BRAND_COLOR, color: 'white' }}
                     >
                         <Sparkles className="h-4 w-4" />
                         Kembali ke Dashboard Kasir
@@ -1535,17 +1754,6 @@ export default function RenewalTab() {
                 {step === 3 && renderStep3()}
                 {step === 4 && renderStep4()}
             </AnimatePresence>
-
-            {/* Debug Info (Development only) */}
-            {process.env.NODE_ENV === 'development' && (
-                <div className="mt-8 rounded-lg bg-gray-100/5 p-4 text-xs">
-                    <p className="font-bold">Debug Info:</p>
-                    <p>Step: {step}</p>
-                    <p>Member: {memberInfo?.name || 'None'}</p>
-                    <p>Plan: {selectedPlan?.name || 'None'}</p>
-                    <p>Payment: {paymentMethod}</p>
-                </div>
-            )}
         </div>
     );
 }

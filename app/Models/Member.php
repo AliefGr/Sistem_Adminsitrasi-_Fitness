@@ -126,7 +126,8 @@ class Member extends Model
         if ($this->photo && Storage::exists('public/' . $this->photo)) {
             return Storage::url($this->photo);
         }
-        return asset('images/default-avatar.png');
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="100%" height="100%" fill="#e5e7eb"/><circle cx="48" cy="36" r="18" fill="#9ca3af"/><rect x="18" y="60" width="60" height="24" rx="12" fill="#9ca3af"/></svg>';
+        return 'data:image/svg+xml;utf8,' . urlencode($svg);
     }
 
     // ✅ TAMBAH Accessor untuk qr code

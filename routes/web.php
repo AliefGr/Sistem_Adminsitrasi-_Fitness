@@ -8,6 +8,7 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberRegistrationController;
 use App\Http\Controllers\MemberScanController;
 use App\Http\Controllers\MembershipPlanController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RenewalController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -69,15 +70,31 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
 
 
         // Renewal routes
-    Route::prefix('renewal')->group(function () {
-        Route::get('/plans', [RenewalController::class, 'getPlans'])->name('renewal.plans');
-        Route::post('/calculate', [RenewalController::class, 'calculate'])->name('renewal.calculate');
-        Route::post('/process', [RenewalController::class, 'renew'])->name('renewal.process');
-        Route::get('/member/{member}', [RenewalController::class, 'getMemberInfo'])->name('renewal.member-info');
-        Route::post('/search', [RenewalController::class, 'search'])->name('renewal.search');
-    });
+    // Route::prefix('renewal')->group(function () {
+    //     Route::get('/plans', [RenewalController::class, 'getPlans'])->name('renewal.plans');
+    //     Route::post('/calculate', [RenewalController::class, 'calculate'])->name('renewal.calculate');
+    //     Route::post('/process', [RenewalController::class, 'renew'])->name('renewal.process');
+    //     Route::get('/member/{member}', [RenewalController::class, 'getMemberInfo'])->name('renewal.member-info');
+    //     Route::post('/search', [RenewalController::class, 'search'])->name('renewal.search');
+    //     Route::get('/stats', [RenewalController::class, 'stats'])->name('renewal.stats');
+    //     Route::get('/recent', [RenewalController::class, 'recent'])->name('renewal.recent');
+    // });
 
+    // Route::post('/renewal/process', [RenewalController::class, 'renew'])->name('renewal.process');
+     Route::post('/renewal/search', [RenewalController::class, 'search'])->name('renewal.search');
+    Route::post('/renewal/calculate', [RenewalController::class, 'calculate'])->name('renewal.calculate');
     Route::post('/renewal/process', [RenewalController::class, 'renew'])->name('renewal.process');
+    Route::get('/renewal/recent', [RenewalController::class, 'recent'])->name('renewal.recent');
+    Route::get('/renewal/stats', [RenewalController::class, 'stats'])->name('renewal.stats');
+    
+    // Payment callback
+    // Payment routes
+    Route::post('/payment/create', [PaymentController::class, 'createPayment'])->name('payment.create');
+    Route::post('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
+    Route::get('/payment/success', [PaymentController::class, 'success'])->name('payment.success');
+    Route::get('/payment/error', [PaymentController::class, 'error'])->name('payment.error');
+    Route::get('/payment/pending', [PaymentController::class, 'pending'])->name('payment.pending');
+    Route::get('/payment/status/{renewal}', [PaymentController::class, 'checkStatus'])->name('payment.status');
 
   // Email Templates Management
    Route::resource('email-templates', \App\Http\Controllers\Admin\EmailTemplateController::class);

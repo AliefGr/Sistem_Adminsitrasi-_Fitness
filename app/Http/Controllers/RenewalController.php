@@ -6,158 +6,654 @@ use App\Models\Member;
 use App\Models\MembershipPlan;
 use App\Models\RenewalTransaction;
 use App\Models\Invoice;
-use Illuminate\Container\Attributes\Log;
+use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
+use Carbon\Carbon;
 
 class RenewalController extends Controller
 {
+    // Search member for renewal
     public function search(Request $request)
     {
-        $request->validate([
-            'card_number' => 'required|string|max:255',
-        ]);
-        
-        $query = trim($request->card_number);
-        
-        $members = Member::query()
-            ->where('card_number', $query)
-            ->orWhere('member_code', $query)
-            ->orWhere('name', 'like', '%' . $query . '%')
-            ->with('membershipPlan')
-            ->take(20)
-            ->get();
-        
-        if ($members->isEmpty()) {
-            return redirect()->back()
-                ->with('renewal_error', '❌ Member tidak ditemukan. Periksa nomor kartu atau nama.');
+        try {
+            $request->validate([
+                'card_number' => 'required|string|max:255',
+            ]);
+            
+            $query = trim($request->card_number);
+            
+            // Search with better logic
+            $members = Member::query()
+                ->when(strlen($query) > 3, function ($q) use ($query) {
+                    return $q->where('card_number', 'LIKE', "%{$query}%")
+                            ->orWhere('member_code', 'LIKE', "%{$query}%")
+                            ->orWhere('name', 'LIKE', "%{$query}%")
+                            ->orWhere('phone', 'LIKE', "%{$query}%");
+                }, function ($q) use ($query) {
+                    // For short queries, use exact match
+                    return $q->where('card_number', $query)
+                            ->orWhere('member_code', $query);
+                })
+                ->with(['membershipPlan'])
+                ->orderBy('created_at', 'desc')
+                ->take(10)
+                ->get();
+            
+            if ($members->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Member tidak ditemukan. Periksa nomor kartu atau nama.',
+                    'results' => []
+                ]);
+            }
+            
+            $formattedMembers = $members->map(function ($member) {
+                return $this->formatMemberData($member);
+            });
+            
+            // If only one result, auto-select
+            if ($members->count() === 1) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Member ditemukan!',
+                    'member' => $formattedMembers->first(),
+                    'results' => []
+                ]);
+            }
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Ditemukan ' . $members->count() . ' member',
+                'member' => null,
+                'results' => $formattedMembers
+            ]);
+            
+        } catch (\Exception $e) {
+            Log::error('Member search error: ' . $e->getMessage());
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan sistem. Silakan coba lagi.',
+                'results' => []
+            ], 500);
         }
-        
-        if ($members->count() === 1) {
-            $member = $members->first();
-            return redirect()->back()
-                ->with('member_info', $member->toInertiaArray())
-                ->with('renewal_search_results', null);
-        }
-
-        return redirect()->back()
-            ->with('renewal_search_results', $members->map(fn($m) => $m->toInertiaArray())->values()->all())
-            ->with('member_info', null);
     }
-
-    public function renew(Request $request)
+    
+    // Calculate renewal
+    public function calculate(Request $request)
     {
+        try {
+            $request->validate([
+                'member_id' => 'required|exists:members,id',
+                'plan_id' => 'required|exists:membership_plans,id',
+            ]);
+            
+            $member = Member::with(['membershipPlan'])->findOrFail($request->member_id);
+            $plan = MembershipPlan::findOrFail($request->plan_id);
+            
+            // Calculate dates
+            $currentExpiry = $member->membership_expiry ?? now();
+            if ($currentExpiry instanceof \Illuminate\Support\Carbon) {
+                $currentExpiry = Carbon::parse($currentExpiry);
+            }
+            
+            if ($currentExpiry->isPast()) {
+                $startDate = now();
+            } else {
+                $startDate = $currentExpiry;
+            }
+            
+            $newExpiry = $startDate->copy()->addDays($plan->duration_days);
+            
+            // Calculate amount
+            $subtotal = $plan->price;
+            $tax = 0; // No tax for now
+            $total = $subtotal + $tax;
+            
+            // Check for member discounts
+            $discount = 0;
+            $discountReason = '';
+            
+            if ($member->member_type === 'student') {
+                $discount = $subtotal * 0.1; // 10% student discount
+                $discountReason = 'Diskon Pelajar (10%)';
+            } elseif ($member->member_type === 'corporate') {
+                $discount = $subtotal * 0.15; // 15% corporate discount
+                $discountReason = 'Diskon Korporat (15%)';
+            }
+            
+            $finalTotal = $total - $discount;
+            
+            return response()->json([
+                'success' => true,
+                'calculation' => [
+                    'member' => $this->formatMemberData($member),
+                    'plan' => [
+                        'id' => $plan->id,
+                        'name' => $plan->name,
+                        'description' => $plan->description,
+                        'duration_days' => $plan->duration_days,
+                        'duration_formatted' => $this->formatDuration($plan->duration_days),
+                        'price' => $plan->price,
+                        'price_formatted' => 'Rp ' . number_format($plan->price, 0, ',', '.'),
+                    ],
+                    'dates' => [
+                        'current_expiry' => $member->membership_expiry ? $member->membership_expiry->format('Y-m-d') : null,
+                        'current_expiry_formatted' => $member->membership_expiry ? $member->membership_expiry->isoFormat('D MMMM YYYY') : 'Tidak ada',
+                        'start_date' => $startDate->format('Y-m-d'),
+                        'new_expiry' => $newExpiry->format('Y-m-d'),
+                        'new_expiry_formatted' => $newExpiry->isoFormat('D MMMM YYYY'),
+                        'days_added' => $plan->duration_days,
+                    ],
+                    'pricing' => [
+                        'subtotal' => $subtotal,
+                        'subtotal_formatted' => 'Rp ' . number_format($subtotal, 0, ',', '.'),
+                        'tax' => $tax,
+                        'tax_formatted' => 'Rp ' . number_format($tax, 0, ',', '.'),
+                        'discount' => $discount,
+                        'discount_formatted' => 'Rp ' . number_format($discount, 0, ',', '.'),
+                        'discount_reason' => $discountReason,
+                        'total' => $finalTotal,
+                        'total_formatted' => 'Rp ' . number_format($finalTotal, 0, ',', '.'),
+                    ],
+                ]
+            ]);
+            
+        } catch (\Exception $e) {
+            Log::error('Calculate renewal error: ' . $e->getMessage());
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghitung renewal: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+    
+    // Process renewal
+// Process renewal - PERBAIKI VERSION
+public function renew(Request $request)
+{
+    DB::beginTransaction();
+
+    try {
         $request->validate([
             'member_id' => 'required|exists:members,id',
             'plan_id' => 'required|exists:membership_plans,id',
-            'payment_method' => 'required|in:cash,qris,transfer',
+            'payment_method' => 'required|in:cash,qris,transfer,online',
             'notes' => 'nullable|string|max:500',
         ]);
 
-        try {
-            // Get member and plan
-            $member = Member::findOrFail($request->member_id);
-            $plan = MembershipPlan::findOrFail($request->plan_id);
+        // ===== Ambil data =====
+        $member = Member::findOrFail($request->member_id);
+        $plan   = MembershipPlan::findOrFail($request->plan_id);
 
-            // Validate member can renew
-            if (!$member->isActive() && $member->status !== 'inactive') {
+        // ===== Validasi status member =====
+        if (!$member->isActive() && $member->status !== 'inactive') {
+            throw new \Exception('Member tidak dapat diperpanjang. Status: ' . $member->status);
+        }
+
+        if ($member->status === 'suspended') {
+            throw new \Exception('Member dalam status SUSPENDED. Hubungi admin.');
+        }
+
+        // ===== Hitung tanggal =====
+        $currentExpiry = $member->membership_expiry ?? now();
+        $startDate = $currentExpiry->isPast() ? now() : $currentExpiry;
+        $newExpiry = $startDate->copy()->addDays($plan->duration_days);
+
+        // ===== Hitung harga =====
+        $subtotal = $plan->price;
+        $discount = 0;
+
+        if ($member->member_type === 'student') {
+            $discount = $subtotal * 0.1;
+        } elseif ($member->member_type === 'corporate') {
+            $discount = $subtotal * 0.15;
+        }
+
+        $total = $subtotal - $discount;
+
+        // ===== Invoice & status =====
+        $invoiceNumber = $this->generateInvoiceNumber();
+        $status = $request->payment_method === 'online' ? 'pending' : 'completed';
+
+        // ===== Simpan renewal =====
+        $renewal = RenewalTransaction::create([
+            'member_id' => $member->id,
+            'membership_plan_id' => $plan->id,
+            'staff_id' => auth()->id(),
+            'start_date' => $startDate,
+            'end_date' => $newExpiry,
+            'amount' => $total,
+            'payment_method' => $request->payment_method,
+            'status' => $status,
+            'invoice_number' => $invoiceNumber,
+            'notes' => $request->notes,
+        ]);
+
+        // ===== Simpan invoice =====
+        $invoice = Invoice::create([
+            'invoice_number' => $invoiceNumber,
+            'renewal_transaction_id' => $renewal->id,
+            'member_id' => $member->id,
+            'items' => json_encode([
+                [
+                    'description' => $plan->name . ' Membership - ' . $this->formatDuration($plan->duration_days),
+                    'quantity' => 1,
+                    'unit_price' => $plan->price,
+                    'total' => $plan->price,
+                ],
+            ]),
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'tax' => 0,
+            'total' => $total,
+            'status' => $status === 'completed' ? 'paid' : 'pending',
+            'due_date' => now()->addDays(7),
+            'paid_at' => $status === 'completed' ? now() : null,
+        ]);
+
+        // ===== ONLINE PAYMENT =====
+        if ($request->payment_method === 'online') {
+            try {
+                $midtransData = $this->processMidtransPayment($renewal, $plan, $member);
+                
+                // Update renewal dengan data Midtrans
+                $renewal->update([
+                    'midtrans_order_id' => $midtransData['order_id'],
+                    'midtrans_snap_token' => $midtransData['snap_token'],
+                    'midtrans_payment_type' => 'online',
+                ]);
+                
+                DB::commit(); // ✅ COMMIT HANYA UNTUK ONLINE PAYMENT
+                
+                Log::info('Online payment created:', [
+                    'renewal_id' => $renewal->id,
+                    'order_id' => $midtransData['order_id'],
+                    'snap_token' => $midtransData['snap_token'] ? 'YES' : 'NO',
+                ]);
+                
+                // Redirect ke checkout page
+                return Inertia::render('Payment/Checkout', [
+                    'snap_token' => $midtransData['snap_token'],
+                    'client_key' => $midtransData['client_key'],
+                    'order_id' => $midtransData['order_id'],
+                    'renewal_id' => $renewal->id,
+                ]);
+                
+            } catch (\Exception $e) {
+                DB::rollBack();
+                Log::error('Midtrans failed:', ['error' => $e->getMessage()]);
+                
                 return redirect()->route('kasir.index', ['tab' => 'renew'])
-                    ->with('renewal_error', 'Member tidak dapat diperpanjang. Status: ' . $member->status);
+                    ->with('renewal_error', '❌ Payment gateway error: ' . $e->getMessage());
             }
+        }
 
-            // Calculate new expiry date
-            $currentExpiry = $member->membership_expiry ?? now();
-            if ($currentExpiry->isPast()) {
-                $currentExpiry = now(); // Reset jika sudah expired
-            }
-            
-            $newExpiry = $currentExpiry->copy()->addDays($plan->duration_days);
+        // ===== CASH/QRIS/TRANSFER PAYMENT =====
+        // Complete renewal untuk non-online payment
+        $member->update([
+            'membership_expiry' => $newExpiry,
+            'membership_plan_id' => $plan->id,
+            'status' => 'active',
+            'last_checkin' => now(),
+        ]);
 
-            // Generate invoice number
-            $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(6));
+        $renewal->update([
+            'status' => 'completed',
+            'paid_at' => now(),
+        ]);
 
-            // Create renewal transaction
-            $renewal = RenewalTransaction::create([
-                'member_id' => $member->id,
-                'membership_plan_id' => $plan->id,
-                'staff_id' => auth()->id(),
-                'start_date' => $currentExpiry,
-                'end_date' => $newExpiry,
-                'amount' => $plan->price,
-                'payment_method' => $request->payment_method,
-                'status' => 'completed',
-                'invoice_number' => $invoiceNumber,
-                'notes' => $request->notes,
-            ]);
-
-            // Create invoice
-            $invoice = Invoice::create([
-                'invoice_number' => $invoiceNumber,
-                'renewal_transaction_id' => $renewal->id,
-                'member_id' => $member->id,
-                'items' => json_encode([
-                    [
-                        'description' => $plan->name . ' Membership - ' . $this->formatDuration($plan->duration_days),
-                        'quantity' => 1,
-                        'unit_price' => $plan->price,
-                        'total' => $plan->price,
-                    ]
-                ]),
-                'subtotal' => $plan->price,
-                'tax' => 0,
-                'total' => $plan->price,
+        if ($renewal->invoice) {
+            $renewal->invoice->update([
                 'status' => 'paid',
-                'due_date' => now()->addDays(7),
                 'paid_at' => now(),
             ]);
+        }
 
-            // Update member expiry date
-            $member->update([
-                'membership_expiry' => $newExpiry,
-                'membership_plan_id' => $plan->id,
-                'status' => 'active',
-                'last_checkin' => now(), // Reset last check-in
+        DB::commit(); // ✅ COMMIT UNTUK CASH PAYMENT
+
+        // Kirim email receipt
+        $this->sendEmailReceipt($member, $renewal, $invoice);
+
+        // ===== REDIRECT KE SUCCESS PAGE =====
+        // Untuk cash/qris/transfer, redirect ke success page dengan data
+        return redirect()->route('payment.success')
+            ->with('renewal_data', [
+                'renewal' => $renewal,
+                'payment_method' => $request->payment_method,
+                'member_name' => $member->name,
+                'invoice_number' => $invoiceNumber,
+                'new_expiry' => $newExpiry->isoFormat('D MMMM YYYY'),
+                'amount_formatted' => 'Rp ' . number_format($total, 0, ',', '.'),
+                'auto_completed' => false,
             ]);
 
-            // Success response with Inertia
-            return redirect()->route('kasir.index', ['tab' => 'renew'])
-                ->with('renewal_success', '✅ Membership berhasil diperpanjang!')
-                ->with('invoice_data', [
-                    'invoice_number' => $invoiceNumber,
-                    'member_name' => $member->name,
-                    'member_code' => $member->member_code,
-                    'plan_name' => $plan->name,
-                    'duration' => $this->formatDuration($plan->duration_days),
-                    'new_expiry' => $newExpiry->format('d M Y'),
-                    'total' => $plan->price,
-                    'total_formatted' => 'Rp ' . number_format($plan->price, 0, ',', '.'),
-                    'payment_method' => $request->payment_method,
-                    'staff_name' => auth()->user()->name,
-                    'transaction_date' => now()->format('d M Y H:i'),
-                ]);
+    } catch (\Exception $e) {
+        DB::rollBack();
+        Log::error('Renewal error: ' . $e->getMessage());
 
-        } catch (\Exception $e) {
-            Log::error('Renewal error: ' . $e->getMessage());
-            
-            return redirect()->route('kasir.index', ['tab' => 'renew'])
-                ->with('renewal_error', '❌ Gagal memproses perpanjangan: ' . $e->getMessage());
+        if ($request->payment_method === 'online') {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
         }
-    }
 
+        return redirect()
+            ->route('kasir.index', ['tab' => 'renew'])
+            ->with('renewal_error', '❌ ' . $e->getMessage());
+    }
+}
+
+    
+    // Process Midtrans payment
+    // Process Midtrans payment
+private function processMidtransPayment($renewal, $plan, $member)
+{
+    try {
+        \Midtrans\Config::$serverKey = config('midtrans.server_key');
+        \Midtrans\Config::$clientKey = config('midtrans.client_key');
+        \Midtrans\Config::$isProduction = config('midtrans.is_production', false);
+        \Midtrans\Config::$isSanitized = true;
+        \Midtrans\Config::$is3ds = true;
+        
+        // LOG credentials (debug)
+        \Log::info('Midtrans Credentials Check:', [
+            'server_key' => config('midtrans.server_key'),
+            'client_key' => config('midtrans.client_key'),
+            'is_production' => config('midtrans.is_production'),
+        ]);
+        
+        // Prepare transaction - FIX order_id format
+        $orderId = 'BGYM-' . $renewal->id . '-' . time();
+        
+        $transactionDetails = [
+            'order_id' => $orderId,
+            'gross_amount' => (int) $renewal->amount, // Pastikan integer
+        ];
+        
+        $customerDetails = [
+            'first_name' => $member->name,
+            'email' => $member->email ?? 'member@bandygym.com',
+            'phone' => $member->phone ?? '081234567890',
+        ];
+        
+        // Calculate months
+        $months = $plan->duration_days >= 30 ? floor($plan->duration_days / 30) : 1;
+        
+        $itemDetails = [
+            [
+                'id' => $plan->id,
+                'price' => (int) $renewal->amount,
+                'quantity' => 1,
+                'name' => 'Renewal ' . $plan->name . ' - ' . $months . ' bulan',
+            ]
+        ];
+        
+        \Log::info('Midtrans Request Params:', [
+            'order_id' => $orderId,
+            'amount' => $renewal->amount,
+            'member' => $member->name,
+        ]);
+        
+        // Get Snap Token
+        $snapToken = \Midtrans\Snap::getSnapToken([
+            'transaction_details' => $transactionDetails,
+            'customer_details' => $customerDetails,
+            'item_details' => $itemDetails,
+        ]);
+        
+        \Log::info('Midtrans Snap Token Generated:', [
+            'token' => $snapToken ? 'YES' : 'NO',
+            'order_id' => $orderId,
+        ]);
+        
+        // Update renewal with Midtrans data
+        $renewal->update([
+            'midtrans_order_id' => $orderId,
+            'midtrans_snap_token' => $snapToken,
+            'midtrans_payment_type' => 'online',
+        ]);
+        
+        return [
+            'snap_token' => $snapToken,
+            'order_id' => $orderId,
+            'client_key' => config('midtrans.client_key'),
+        ];
+        
+    } catch (\Exception $e) {
+        Log::error('Midtrans Error Detail:', [
+            'error' => $e->getMessage(),
+            'trace' => $e->getTraceAsString(),
+            'renewal_id' => $renewal->id,
+        ]);
+        
+        throw new \Exception('Midtrans payment failed: ' . $e->getMessage());
+    }
+}
+    
+    // Generate invoice number
+    private function generateInvoiceNumber()
+    {
+        $prefix = 'INV';
+        $date = now()->format('Ymd');
+        
+        $lastInvoice = RenewalTransaction::where('invoice_number', 'like', $prefix . '-' . $date . '-%')
+            ->orderBy('id', 'desc')
+            ->first();
+        
+        $sequence = 1;
+        if ($lastInvoice) {
+            $lastSequence = (int) substr($lastInvoice->invoice_number, -4);
+            $sequence = $lastSequence + 1;
+        }
+        
+        return $prefix . '-' . $date . '-' . str_pad($sequence, 4, '0', STR_PAD_LEFT);
+    }
+    
+    // Format member data
+    private function formatMemberData($member)
+    {
+        $currentExpiry = $member->membership_expiry;
+        $isExpired = $currentExpiry ? $currentExpiry->isPast() : true;
+        $daysUntilExpiry = $currentExpiry ? $currentExpiry->diffInDays(now(), false) * -1 : -999;
+        
+        return [
+            'id' => $member->id,
+            'name' => $member->name,
+            'email' => $member->email,
+            'phone' => $member->phone,
+            'member_code' => $member->member_code,
+            'card_number' => $member->card_number,
+            'member_type' => $member->member_type,
+            'photo_url' => $member->photo_url,
+            'status' => $member->status,
+            'is_active' => $member->isActive(),
+            'current_plan' => $member->membershipPlan ? $member->membershipPlan->name : 'Tidak ada',
+            'current_expiry' => $currentExpiry ? $currentExpiry->format('Y-m-d') : null,
+            'current_expiry_formatted' => $currentExpiry ? $currentExpiry->isoFormat('D MMMM YYYY') : 'Tidak ada',
+            'is_expired' => $isExpired,
+            'days_until_expiry' => $daysUntilExpiry,
+            'days_until_expiry_formatted' => $daysUntilExpiry > 0 ? 
+                $daysUntilExpiry . ' hari lagi' : 
+                ($daysUntilExpiry === 0 ? 'Hari ini' : 'EXPIRED'),
+        ];
+    }
+    
+    // Format duration
     private function formatDuration($days)
     {
         if ($days >= 365) {
             $years = floor($days / 365);
+            $remainingDays = $days % 365;
+            if ($remainingDays > 0) {
+                $months = floor($remainingDays / 30);
+                return $years . ' Tahun' . ($months > 0 ? ' ' . $months . ' Bulan' : '');
+            }
             return $years . ' Tahun';
         } elseif ($days >= 30) {
             $months = floor($days / 30);
+            $remainingDays = $days % 30;
+            if ($remainingDays > 0) {
+                return $months . ' Bulan ' . $remainingDays . ' Hari';
+            }
             return $months . ' Bulan';
-        } elseif ($days >= 7) {
-            $weeks = floor($days / 7);
-            return $weeks . ' Minggu';
         } else {
             return $days . ' Hari';
         }
     }
+    
+    // Send email receipt
+    private function sendEmailReceipt($member, $renewal, $invoice)
+    {
+        try {
+            // Check if member has email
+            if (!$member->email) {
+                return;
+            }
+            
+            // Prepare email data
+            $emailData = [
+                'member_name' => $member->name,
+                'invoice_number' => $renewal->invoice_number,
+                'plan_name' => $renewal->plan->name,
+                'duration' => $this->formatDuration($renewal->plan->duration_days),
+                'new_expiry' => $renewal->end_date->isoFormat('D MMMM YYYY'),
+                'amount' => $renewal->amount,
+                'amount_formatted' => 'Rp ' . number_format($renewal->amount, 0, ',', '.'),
+                'payment_method' => $renewal->payment_method,
+                'transaction_date' => $renewal->created_at->isoFormat('D MMMM YYYY HH:mm'),
+            ];
+            
+            // Send email (implement your email service here)
+            // Mail::to($member->email)->send(new RenewalReceiptMail($emailData));
+            
+            Log::info('Email receipt prepared for: ' . $member->email);
+            
+        } catch (\Exception $e) {
+            Log::error('Email sending error: ' . $e->getMessage());
+        }
+    }
+    
+   // Get recent renewals
+// Di RenewalController::recent()
+public function recent(Request $request)
+{
+    try {
+        // Tampilkan SEMUA status, bukan hanya completed
+        $recentRenewals = RenewalTransaction::with(['member', 'plan', 'staff'])
+            ->orderBy('created_at', 'desc')
+            ->take(10)
+            ->get()
+            ->map(function ($renewal) {
+                $statusColor = $renewal->status === 'completed' ? 'text-green-600' : 
+                             ($renewal->status === 'pending' ? 'text-yellow-600' : 'text-red-600');
+                
+                return [
+                    'id' => $renewal->id,
+                    'invoice_number' => $renewal->invoice_number,
+                    'member_name' => $renewal->member->name ?? 'Unknown',
+                    'plan_name' => $renewal->plan->name ?? 'Unknown',
+                    'amount_formatted' => 'Rp ' . number_format($renewal->amount, 0, ',', '.'),
+                    'payment_method' => strtoupper($renewal->payment_method),
+                    'status' => $renewal->status,
+                    'status_color' => $statusColor,
+                    'date' => $renewal->created_at->isoFormat('D MMM HH:mm'),
+                    'staff_name' => $renewal->staff->name ?? 'System',
+                ];
+            });
+        
+        return response()->json([
+            'success' => true,
+            'recent_renewals' => $recentRenewals
+        ]);
+        
+    } catch (\Exception $e) {
+        Log::error('Get recent renewals error: ' . $e->getMessage());
+        return response()->json(['success' => false, 'recent_renewals' => []]);
+    }
+}
+
+// Get renewal statistics
+public function stats(Request $request)
+{
+    try {
+        $today = now()->startOfDay();
+        $tomorrow = now()->addDay()->startOfDay();
+        
+        // Today's renewals count
+        $todayRenewals = RenewalTransaction::where('status', 'completed')
+            ->whereBetween('created_at', [$today, $tomorrow])
+            ->count();
+        
+        // Pending renewals (online payments)
+        $pendingRenewals = RenewalTransaction::where('status', 'pending')
+            ->count();
+        
+        // Today's revenue
+        $todayRevenue = RenewalTransaction::where('status', 'completed')
+            ->whereBetween('created_at', [$today, $tomorrow])
+            ->sum('amount');
+        
+        return response()->json([
+            'success' => true,
+            'stats' => [
+                'today' => $todayRenewals,
+                'pending' => $pendingRenewals,
+                'revenue' => (float) $todayRevenue,
+                'revenue_formatted' => 'Rp ' . number_format($todayRevenue, 0, ',', '.'),
+            ]
+        ]);
+        
+    } catch (\Exception $e) {
+        Log::error('Get stats error: ' . $e->getMessage());
+        
+        return response()->json([
+            'success' => false,
+            'stats' => [
+                'today' => 0,
+                'pending' => 0,
+                'revenue' => 0,
+                'revenue_formatted' => 'Rp 0',
+            ],
+            'error' => $e->getMessage()
+        ], 500);
+    }
+}
+
+private function completeRenewal($renewal, $member, $plan, $newExpiry)
+{
+    DB::beginTransaction();
+    try {
+        $renewal->update([
+            'status' => 'completed',
+            'paid_at' => now(),
+        ]);
+        
+        $member->update([
+            'membership_expiry' => $newExpiry,
+            'membership_plan_id' => $plan->id,
+            'status' => 'active',
+        ]);
+        
+        if ($renewal->invoice) {
+            $renewal->invoice->update([
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]);
+        }
+        
+        DB::commit();
+        return true;
+        
+    } catch (\Exception $e) {
+        DB::rollBack();
+        throw $e;
+    }
+}
+
 }

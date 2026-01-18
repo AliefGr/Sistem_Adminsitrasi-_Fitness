@@ -17,16 +17,34 @@ class RenewalTransaction extends Model
         'start_date',
         'end_date',
         'amount',
+        'subtotal',
+        'discount',
         'payment_method',
         'status',
         'invoice_number',
         'notes',
+        'midtrans_order_id',
+        'midtrans_snap_token',
+        'midtrans_payment_type',
+        'midtrans_transaction_id',
+        'midtrans_response',
+        'paid_at',
     ];
 
     protected $casts = [
-        'start_date' => 'date',
-        'end_date' => 'date',
+        'start_date' => 'datetime',
+        'end_date' => 'datetime',
         'amount' => 'decimal:2',
+        'subtotal' => 'decimal:2',
+        'discount' => 'decimal:2',
+        'midtrans_response' => 'array',
+        'paid_at' => 'datetime',
+    ];
+
+    protected $appends = [
+        'formatted_amount',
+        'formatted_subtotal',
+        'formatted_discount',
     ];
 
     public function member()
@@ -52,5 +70,33 @@ class RenewalTransaction extends Model
     public function getFormattedAmountAttribute()
     {
         return 'Rp ' . number_format($this->amount, 0, ',', '.');
+    }
+
+    public function getFormattedSubtotalAttribute()
+    {
+        return 'Rp ' . number_format($this->subtotal, 0, ',', '.');
+    }
+
+    public function getFormattedDiscountAttribute()
+    {
+        return 'Rp ' . number_format($this->discount, 0, ',', '.');
+    }
+
+    public function getDurationAttribute()
+    {
+        $days = $this->end_date->diffInDays($this->start_date);
+        
+        if ($days >= 365) {
+            $years = floor($days / 365);
+            return $years . ' Tahun';
+        } elseif ($days >= 30) {
+            $months = floor($days / 30);
+            return $months . ' Bulan';
+        } elseif ($days >= 7) {
+            $weeks = floor($days / 7);
+            return $weeks . ' Minggu';
+        } else {
+            return $days . ' Hari';
+        }
     }
 }
