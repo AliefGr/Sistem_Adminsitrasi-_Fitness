@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EmailTemplateController;
 use App\Http\Controllers\DailyVisitorController;
 use App\Http\Controllers\KasirController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\MemberScanController;
 use App\Http\Controllers\MembershipPlanController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RenewalController;
+use App\Models\Transaction;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
@@ -21,12 +23,13 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
-    })->name('dashboard');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 });
 
 Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(function () {
+
+    // Route::get('/admin/dashboard', [DashboardControlle::class, 'index'])
+    //     ->name('admin.dashboard');
 
     // Plan Member
     Route::get('/membership-plans', [MembershipPlanController::class, 'index'])->name('membership-plans.index');
@@ -58,11 +61,44 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Member Registration
     Route::post('/members/register', [MemberRegistrationController::class, 'register']);
 
+     // Create payment
+    Route::post('/payment/create', [PaymentController::class, 'createPayment'])
+    ->name('payment.create');
+
+    // Checkout page
+    Route::get('/payment/checkout/{transaction}', function (Transaction $transaction) {
+    return Inertia::render('Payment/Checkout', [
+        'snap_token' => $transaction->snap_token,
+        'client_key' => config('services.midtrans.client_key'),
+        'order_id' => $transaction->gateway_order_id,
+        'transaction_id' => $transaction->id,
+        'type' => $transaction->type,
+        'is_production' => config('services.midtrans.is_production', false),
+    ]);
+})->name('payment.checkout');
+    // Status pages
+    Route::get('/payment/{transaction}/success', [PaymentController::class, 'success'])
+    ->name('payment.success');
+
+    Route::get('/payment/{transaction}/error', [PaymentController::class, 'error'])->name('payment.error');
+
+    Route::get('/payment/{transaction}/pending', [PaymentController::class, 'pending'])->name('payment.pending');
+
+    Route::get('/payment/{transaction}/status', [PaymentController::class, 'checkStatus'])->name('payment.status');
+
+    Route::get('/payment/finish', [PaymentController::class, 'finish'])
+    ->name('payment.finish');
+    // Midtrans callback 
+    Route::post('/payment/callback', [PaymentController::class, 'handleCallback'])
+        ->name('payment.callback')->withoutMiddleware(['auth', 'verified']);
+
+
+
     // Route::post('/members/{member}/check-in', [MemberScanController::class, 'checkIn']);
     // Daily Visitors
     // Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn']);
-    Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
-    ->name('daily-visitors.checkin');
+    // Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
+    // ->name('daily-visitors.checkin');
     Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
     ->name('daily-visitors.checkin');
     Route::get('/daily-visitors/statistics', [DailyVisitorController::class, 'statistics'])
@@ -89,12 +125,12 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     
     // Payment callback
     // Payment routes
-    Route::post('/payment/create', [PaymentController::class, 'createPayment'])->name('payment.create');
-    Route::post('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
-    Route::get('/payment/success', [PaymentController::class, 'success'])->name('payment.success');
-    Route::get('/payment/error', [PaymentController::class, 'error'])->name('payment.error');
-    Route::get('/payment/pending', [PaymentController::class, 'pending'])->name('payment.pending');
-    Route::get('/payment/status/{renewal}', [PaymentController::class, 'checkStatus'])->name('payment.status');
+    // Route::post('/payment/create', [PaymentController::class, 'createPayment'])->name('payment.create');
+    // Route::post('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
+    // Route::get('/payment/success', [PaymentController::class, 'success'])->name('payment.success');
+    // Route::get('/payment/error', [PaymentController::class, 'error'])->name('payment.error');
+    // Route::get('/payment/pending', [PaymentController::class, 'pending'])->name('payment.pending');
+    // Route::get('/payment/status/{renewal}', [PaymentController::class, 'checkStatus'])->name('payment.status');
 
   // Email Templates Management
    Route::resource('email-templates', \App\Http\Controllers\Admin\EmailTemplateController::class);
@@ -106,9 +142,85 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
         ->name('admin.email-templates.variables');
     Route::post('email-templates/{emailTemplate}/restore/{versionId}', [EmailTemplateController::class, 'restoreVersion'])
         ->name('admin.email-templates.restore');
+});
+
+    Route::get('/reports/revenue', [App\Http\Controllers\ReportController::class, 'revenue'])
+            ->name('reports.revenue');
 
 
-       
+Route::get('/debug/midtrans/{transaction}', function ($transactionId) {
+    $transaction = \App\Models\Transaction::find($transactionId);
+    
+    if (!$transaction) {
+        return response()->json(['error' => 'Transaction not found']);
+    }
+    
+    // Coba generate token lagi
+    $controller = new \App\Http\Controllers\PaymentController();
+    $token = $controller->generateMidtransToken($transaction);
+    
+    return response()->json([
+        'transaction' => [
+            'id' => $transaction->id,
+            'code' => $transaction->transaction_code,
+            'snap_token' => $transaction->snap_token,
+            'gateway_order_id' => $transaction->gateway_order_id,
+        ],
+        'new_token' => $token ? substr($token, 0, 30) . '...' : null,
+        'midtrans_config' => [
+            'server_key' => config('services.midtrans.server_key') ? 'Set' : 'Not Set',
+            'client_key' => config('services.midtrans.client_key') ? 'Set' : 'Not Set',
+        ],
+        'callback_urls' => [
+            'finish' => route('payment.finish'),
+            'callback' => route('payment.callback'),
+        ]
+    ]);
+});
+
+
+// Route untuk test callback simulation
+Route::get('/test-callback/{transaction}', function ($transactionId) {
+    $transaction = \App\Models\Transaction::find($transactionId);
+    
+    if (!$transaction) {
+        return 'Transaction not found';
+    }
+    
+    // Simulate Midtrans callback
+    $mockData = [
+        'order_id' => $transaction->transaction_code,
+        'transaction_status' => 'settlement',
+        'status_code' => '200',
+        'gross_amount' => $transaction->total_amount,
+        'signature_key' => 'test-signature',
+        'transaction_id' => 'mock-' . time(),
+        'payment_type' => 'credit_card',
+    ];
+    
+    // Hit callback endpoint
+    $client = new \GuzzleHttp\Client();
+    
+    try {
+        $response = $client->post(url('/payment/callback'), [
+            'form_params' => $mockData,
+            'headers' => [
+                'Accept' => 'application/json',
+            ]
+        ]);
+        
+        return response()->json([
+            'status' => $response->getStatusCode(),
+            'body' => json_decode($response->getBody(), true),
+            'mock_data' => $mockData,
+        ]);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'error' => $e->getMessage(),
+            'mock_data' => $mockData,
+        ], 500);
+    }
 });
 
 

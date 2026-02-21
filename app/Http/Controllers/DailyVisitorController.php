@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\DailyVisitor;
 use App\Models\MembershipPlan;
+use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class DailyVisitorController extends Controller
@@ -50,64 +52,52 @@ class DailyVisitorController extends Controller
         ]);
     }
 
-    public function checkIn(Request $request)
-    {
-        $validated = $request->validate([
-            'visitor_name' => 'required|string|max:100',
-            'visitor_type_id' => 'required|exists:membership_plans,id', // ✅ PAKAI ID
-            'payment_method' => 'required|in:cash,qris,debit,credit',
-            'payment_reference' => 'nullable|string|max:100',
+public function checkIn(Request $request)
+{
+    $validated = $request->validate([
+        'visitor_name' => 'required|string|max:100',
+        'visitor_type_id' => 'required|exists:membership_plans,id',
+        'payment_method' => 'required|in:cash,midtrans',
+    ]);
+
+    try {
+        $plan = MembershipPlan::findOrFail($validated['visitor_type_id']);
+        
+        // Tentukan status awal berdasarkan payment method
+        $initialStatus = $validated['payment_method'] === 'cash' ? 'completed' : 'pending';
+
+        // 1. Buat daily visitor
+        $dailyVisitor = DailyVisitor::create([
+            'visitor_name' => $validated['visitor_name'],
+            'visitor_type' => $plan->name,
+            'price' => $plan->price,
+            'payment_method' => $validated['payment_method'],
+            'receipt_number' => DailyVisitor::generateReceiptNumber(),
+            'check_in_time' => now(),
+            'staff_id' => auth()->id(),
+            'status' => $initialStatus, // ✅ Berubah sesuai payment method
         ]);
 
-        try {
-            // Cari membership plan berdasarkan ID
-            $plan = MembershipPlan::findOrFail($validated['visitor_type_id']);
-            
-            // Validasi: pastikan plan adalah type 'daily'
-            if ($plan->type !== 'daily') {
-                return redirect()->route('kasir.index', ['tab' => 'daily'])
-                    ->with('error', 'Hanya boleh memilih plan untuk daily visitor')
-                    ->withInput();
-            }
-            
-            // Validasi: pastikan plan aktif
-            if (!$plan->is_active) {
-                return redirect()->route('kasir.index', ['tab' => 'daily'])
-                    ->with('error', 'Plan ini tidak aktif')
-                    ->withInput();
-            }
+        // 2. Panggil PaymentController
+        $paymentRequest = new Request([
+            'type' => 'daily_visitor',
+            'payable_id' => $dailyVisitor->id,
+            'payment_method' => $validated['payment_method'],
+            'amount' => $plan->price,
+        ]);
 
-            // Gunakan harga dari plan
-            $price = $plan->price;
-            
-            // Create daily visitor
-            $dailyVisitor = DailyVisitor::create([
-                'visitor_name' => $validated['visitor_name'],
-                'visitor_type' => $plan->name, // Simpan nama plan
-                'price' => $price,
-                'payment_method' => $validated['payment_method'],
-                'payment_reference' => $validated['payment_reference'] ?? null,
-                'receipt_number' => DailyVisitor::generateReceiptNumber(),
-                'check_in_time' => now(),
-                'staff_id' => auth()->id(),
-            ]);
+        $paymentController = app(\App\Http\Controllers\PaymentController::class);
+        return $paymentController->createPayment($paymentRequest);
 
-            return redirect()->route('kasir.index', ['tab' => 'daily'])
-                ->with('success', 'Check-in berhasil!')
-                ->with('receipt_number', $dailyVisitor->receipt_number)
-                ->with('visitor_name', $dailyVisitor->visitor_name)
-                ->with('price_formatted', 'Rp ' . number_format($price, 0, ',', '.'))
-                ->with('visitor_type', $dailyVisitor->visitor_type)
-                ->with('amount', $price);
-
-        } catch (\Exception $e) {
-            Log::error('Daily visitor error: ' . $e->getMessage());
-            
-            return redirect()->route('kasir.index', ['tab' => 'daily'])
-                ->with('error', 'Gagal check-in: ' . $e->getMessage())
-                ->withInput();
-        }
+    } catch (\Exception $e) {
+        Log::error('Daily visitor error: ' . $e->getMessage());
+        return redirect()->route('kasir.index', ['tab' => 'daily'])
+            ->with('error', 'Gagal check-in: ' . $e->getMessage())
+            ->withInput();
     }
+}
+
+
 
     public function statistics(Request $request)
     {
@@ -131,10 +121,6 @@ class DailyVisitorController extends Controller
                     'count' => $visitors->where('visitor_type', 'umum')->count(),
                     'revenue' => $visitors->where('visitor_type', 'umum')->sum('price'),
                 ],
-                'executive' => [
-                    'count' => $visitors->where('visitor_type', 'executive')->count(),
-                    'revenue' => $visitors->where('visitor_type', 'executive')->sum('price'),
-                ],
             ],
             'period' => [
                 'start' => $startDate,
@@ -147,4 +133,6 @@ class DailyVisitorController extends Controller
             'statistics' => $statistics,
         ]);
     }
+
+
 }

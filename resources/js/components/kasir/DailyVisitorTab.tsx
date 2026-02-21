@@ -77,6 +77,7 @@ export default function DailyVisitorTab({
 }: DailyVisitorTabProps) {
     // Inertia form - PERHATIAN: visitor_type_id bukan visitor_type!
     const { data, setData, post, processing, errors, reset } = useForm({
+        type: 'daily_visitor',
         visitor_name: '',
         visitor_type_id: '', // ✅ PAKAI visitor_type_id (ID)
         payment_method: 'cash',
@@ -107,26 +108,21 @@ export default function DailyVisitorTab({
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
-                toast.success('Daily visitor check-in berhasil!');
-                // Reset hanya field tertentu
-                reset('visitor_name');
-                reset('payment_reference');
-                // Reset visitor_type_id ke default
-                if (dailyPlans.length > 0) {
-                    setData('visitor_type_id', dailyPlans[0].id.toString());
-                }
+                toast.success('Mengalihkan ke pembayaran...');
             },
             onError: (errors) => {
                 console.log('Form errors:', errors);
                 toast.error(
-                    'Check-in gagal: ' +
+                    'Proses gagal: ' +
                         (errors.visitor_name?.[0] ||
                             errors.visitor_type_id?.[0] ||
                             'Terjadi kesalahan'),
                 );
             },
         });
+
     };
+
 
     // Get selected plan untuk display
     const selectedPlan =
@@ -304,12 +300,15 @@ export default function DailyVisitorTab({
                                 </Label>
                             </div>
                             <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="qris" id="qris" />
+                                <RadioGroupItem
+                                    value="midtrans"
+                                    id="midtrans"
+                                />
                                 <Label
                                     htmlFor="qris"
                                     className="cursor-pointer"
                                 >
-                                    QRIS
+                                    midtrans
                                 </Label>
                             </div>
                             <div className="flex items-center space-x-2">
@@ -400,7 +399,9 @@ export default function DailyVisitorTab({
                                 Rp{' '}
                                 {summary.revenue_formatted ??
                                     (typeof summary.revenue === 'number'
-                                        ? summary.revenue.toLocaleString('id-ID')
+                                        ? summary.revenue.toLocaleString(
+                                              'id-ID',
+                                          )
                                         : '0')}
                             </p>
                             <p className="text-sm text-gray-600">

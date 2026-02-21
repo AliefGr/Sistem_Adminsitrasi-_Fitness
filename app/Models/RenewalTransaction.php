@@ -99,4 +99,10 @@ class RenewalTransaction extends Model
             return $days . ' Hari';
         }
     }
+    
+    public function transaction()
+    {
+        return $this->belongsTo(Transaction::class);
+    }
+
 }

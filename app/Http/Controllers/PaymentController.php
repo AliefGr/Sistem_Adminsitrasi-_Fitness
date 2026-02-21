@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\RenewalTransaction;
+use App\Models\Transaction;
 use App\Models\Member;
+use App\Models\DailyVisitor;
+use App\Models\RenewalTransaction;
 use App\Models\Invoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,394 +13,803 @@ use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Midtrans\Config;
 use Midtrans\Snap;
+use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
     public function __construct()
     {
         // Setup Midtrans config
-        Config::$serverKey = config('midtrans.server_key');
-        Config::$clientKey = config('midtrans.client_key');
-        Config::$isProduction = config('midtrans.is_production', false);
+        Config::$serverKey = config('services.midtrans.server_key'); // FIX: 'services.midtrans'
+        Config::$clientKey = config('services.midtrans.client_key');
+        Config::$isProduction = config('services.midtrans.is_production', false);
         Config::$isSanitized = true;
         Config::$is3ds = true;
     }
     
     /**
-     * Create Midtrans transaction
+     * Create payment for ANY type (registration, renewal, visitor)
      */
     public function createPayment(Request $request)
     {
         $request->validate([
-            'renewal_id' => 'required|exists:renewal_transactions,id', // FIX: table name
-            'payment_method' => 'required|in:cash,online'
+            'type' => 'required|in:member_registration,member_renewal,daily_visitor',
+            'payable_id' => 'required|integer',
+            'payment_method' => 'required|in:cash,midtrans,transfer,e_money',
+            'amount' => 'required|numeric|min:1000',
         ]);
         
-        $renewal = RenewalTransaction::with('member')->find($request->renewal_id);
-        
-        if (!$renewal) {
-            return redirect()->back()->withErrors(['message' => 'Renewal not found']);
+        try {
+            // Find the payable model
+            $payable = $this->getPayableModel($request->type, $request->payable_id);
+            
+            if (!$payable) {
+                return back()->withErrors(['message' => 'Data tidak ditemukan']);
+            }
+            
+            // Create transaction
+            $transaction = $this->createTransaction($request->type, $payable, $request->all());
+            
+            // Process based on payment method
+            if ($request->payment_method === 'cash') {
+                return $this->processCashPayment($transaction, $payable);
+            }
+            
+            // For online payment (Midtrans)
+            return $this->processOnlinePayment($transaction, $payable);
+            
+        } catch (\Exception $e) {
+            Log::error('Payment creation error: ' . $e->getMessage());
+            return back()->withErrors(['message' => 'Gagal membuat pembayaran: ' . $e->getMessage()]);
         }
-        
-        // Jika cash, langsung approve
-        if ($request->payment_method === 'cash') {
-            return $this->processCashPayment($renewal);
-        }
-        
-        // Jika online, create Midtrans transaction
-        return $this->createMidtransTransaction($renewal);
     }
     
     /**
-     * Process cash payment
+     * Get payable model based on type
      */
-    private function processCashPayment(RenewalTransaction $renewal)
+    private function getPayableModel($type, $id)
+    {
+        return match($type) {
+            'member_registration' => Member::find($id),
+            'member_renewal' => Member::find($id),
+            'daily_visitor' => DailyVisitor::find($id),
+            default => null,
+        };
+    }
+    
+    /**
+     * Create transaction record
+     */
+    private function createTransaction($type, $payable, $data)
+    {
+        $transactionCode = $this->generateTransactionCode($type);
+        
+        $transactionData = [
+            'uuid' => Str::uuid(),
+            'transaction_code' => $transactionCode,
+            'type' => $type,
+            'status' => 'pending',
+            'amount' => $data['amount'],
+            'total_amount' => $data['amount'],
+            'payment_method' => $data['payment_method'],
+            'customer_name' => $this->getCustomerName($payable, $type),
+            'customer_email' => $this->getCustomerEmail($payable, $type),
+            'customer_phone' => $this->getCustomerPhone($payable, $type),
+            'expired_at' => now()->addHours(24),
+        ];
+        
+        // Add relationships
+        switch ($type) {
+            case 'member_registration':
+            case 'member_renewal': // ✅ Sama-sama pakai member_id
+                $transactionData['member_id'] = $payable->id;
+                break;
+            case 'daily_visitor':
+                $transactionData['daily_visitor_id'] = $payable->id;
+                break;
+        }
+        
+        $transaction = Transaction::create($transactionData);
+        
+        // Link transaction to payable model
+        $this->linkTransactionToPayable($transaction, $payable, $type);
+        
+        return $transaction;
+    }
+    
+    /**
+     * Generate transaction code
+     */
+    private function generateTransactionCode($type)
+    {
+        $prefix = match($type) {
+            'member_registration' => 'REG',
+            'member_renewal' => 'REN',
+            'daily_visitor' => 'VIS',
+            default => 'TRX'
+        };
+        
+        $date = date('Ymd');
+        $sequence = Transaction::whereDate('created_at', today())
+            ->where('type', $type)
+            ->count() + 1;
+        
+        return sprintf('%s-%s-%04d', $prefix, $date, $sequence);
+    }
+    
+    /**
+     * Get customer name from payable
+     */
+    private function getCustomerName($payable, $type)
+    {
+        return match($type) {
+            'member_registration', 'member_renewal' => $payable->name,
+            'daily_visitor' => $payable->visitor_name ?? 'Visitor',
+            default => 'Customer',
+        };
+    }
+    
+    /**
+     * Get customer email from payable
+     */
+    private function getCustomerEmail($payable, $type)
+    {
+        return match($type) {
+            'member_registration', 'member_renewal' => $payable->email,
+            'daily_visitor' => $payable->email ?? null,
+            default => null,
+        };
+    }
+    
+    /**
+     * Get customer phone from payable
+     */
+    private function getCustomerPhone($payable, $type)
+    {
+        return match($type) {
+            'member_registration', 'member_renewal' => $payable->phone,
+            'daily_visitor' => $payable->phone ?? null,
+            default => null,
+        };
+    }
+    
+    /**
+     * Link transaction to payable model
+     */
+    private function linkTransactionToPayable($transaction, $payable, $type)
+    {
+        switch ($type) {
+            case 'member_registration':
+                $payable->update(['registration_transaction_id' => $transaction->id]);
+                break;
+            case 'member_renewal':
+                // $payable->update(['transaction_id' => $transaction->id]);
+                break;
+            case 'daily_visitor':
+                $payable->update(['transaction_id' => $transaction->id]);
+                break;
+        }
+    }
+    
+    /**
+     * Process cash payment (immediate completion)
+     */
+    private function processCashPayment($transaction, $payable)
     {
         DB::beginTransaction();
         
         try {
-            $renewal->update([
-                'payment_method' => 'cash',
-                'status' => 'completed', // FIX: column name is 'status' not 'payment_status'
+            // Update transaction
+            $transaction->update([
+                'status' => 'completed',
                 'paid_at' => now(),
             ]);
             
-            // Update member expiry date
-            $renewal->member->update([
-                'membership_expiry' => $renewal->end_date // FIX: column name
-            ]);
-            
-            // Update invoice status
-            if ($renewal->invoice) {
-                $renewal->invoice->update([
-                    'status' => 'paid',
-                    'paid_at' => now(),
-                ]);
-            }
+            // Process based on type
+            $this->completePayment($transaction, $payable);
             
             DB::commit();
             
+            // Redirect to success page
             return Inertia::render('Payment/Success', [
-                'renewal' => $renewal,
-                'payment_method' => 'cash'
+                'transaction' => $transaction,
+                'payable' => $payable,
+                'payment_method' => 'cash',
+                'message' => 'Pembayaran cash berhasil diproses!',
             ]);
             
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Cash payment error: ' . $e->getMessage());
-            
-            return redirect()->back()->withErrors([
-                'message' => 'Payment processing error: ' . $e->getMessage()
-            ]);
+            throw $e;
         }
     }
     
     /**
-     * Create Midtrans Snap transaction
+     * Process online payment (Midtrans)
      */
-    private function createMidtransTransaction(RenewalTransaction $renewal)
+    private function processOnlinePayment($transaction, $payable)
     {
-        // Generate order ID
-        $orderId = 'BG-' . time() . '-' . $renewal->id;
-        
-        // Prepare transaction details
-        $transactionDetails = [
-            'order_id' => $orderId,
-            'gross_amount' => $renewal->amount,
-        ];
-        
-        // Customer details
-        $customerDetails = [
-            'first_name' => $renewal->member->name,
-            'email' => $renewal->member->email ?? 'no-email@bandygym.com',
-            'phone' => $renewal->member->phone ?? '081234567890',
-        ];
-        
-        // Calculate duration in months
-        $durationMonths = $renewal->plan ? ceil($renewal->plan->duration_days / 30) : 1;
-        
-        // Item details
-        $itemDetails = [
-            [
-                'id' => $renewal->id,
-                'price' => $renewal->amount,
-                'quantity' => 1,
-                'name' => 'Renewal Membership ' . $durationMonths . ' bulan',
-            ]
-        ];
-        
-        // Midtrans parameters
-        $params = [
-            'transaction_details' => $transactionDetails,
-            'customer_details' => $customerDetails,
-            'item_details' => $itemDetails,
-            'callbacks' => [
-                'finish' => route('payment.callback'),
-                'error' => route('payment.error'),
-                'pending' => route('payment.pending'),
-            ]
-        ];
-        
         try {
-            // Get Snap Token
-            $snapToken = Snap::getSnapToken($params);
+            // Generate Midtrans Snap token
+            $snapToken = $this->generateMidtransToken($transaction);
             
-            // Save order ID to renewal
-            $renewal->update([
-                'midtrans_order_id' => $orderId,
-                'payment_method' => 'online',
-                'midtrans_snap_token' => $snapToken, // FIX: column name
-                'midtrans_response' => ['snap_token' => $snapToken]
+            if (!$snapToken) {
+                throw new \Exception('Gagal membuat token pembayaran');
+            }
+            
+            // Update transaction with snap token
+            $transaction->update([
+                'snap_token' => $snapToken,
+                'gateway_order_id' => $transaction->transaction_code,
             ]);
             
-            return Inertia::render('Payment/Checkout', [
-                'snap_token' => $snapToken, // FIX: snake_case untuk Inertia
-                'client_key' => config('midtrans.client_key'),
-                'order_id' => $orderId,
-                'renewal_id' => $renewal->id
+            // Redirect to payment page
+            // return Inertia::render('Payment/TransactionPayment', [
+            //     'transaction' => $transaction,
+            //     'payable' => $payable,
+            //     'snap_token' => $snapToken,
+            //     'amount' => $transaction->total_amount,
+            //     'payment_method' => 'midtrans',
+            //     'title' => $this->getPaymentTitle($transaction->type),
+            // ]);
+            return redirect()->route('payment.checkout', [
+                'transaction' => $transaction->id
             ]);
             
         } catch (\Exception $e) {
-            Log::error('Midtrans transaction error: ' . $e->getMessage());
+            Log::error('Online payment error: ' . $e->getMessage());
+            throw $e;
+        }
+    }
+    
+    /**
+     * Generate Midtrans Snap token
+     */
+
+   private function generateMidtransToken($transaction)
+{
+    try {
+        $orderId = $transaction->transaction_code;
+        
+        $params = [
+            'transaction_details' => [
+                'order_id' => $orderId,
+                'gross_amount' => (int) $transaction->total_amount,
+            ],
+            'customer_details' => [
+                'first_name' => $transaction->customer_name,
+                'email' => $transaction->customer_email ?? 'customer@example.com',
+                'phone' => $transaction->customer_phone ?? '081234567890',
+            ],
+            'item_details' => [
+                [
+                    'id' => $transaction->id,
+                    'price' => (int) $transaction->total_amount,
+                    'quantity' => 1,
+                    'name' => $this->getItemName($transaction->type),
+                ]
+            ],
+            // ✅ UPDATE: Pakai route finish
+            'callbacks' => [
+                'finish' => route('payment.finish'), // ← Ganti ke route finish
+            ],
+        ];
+        
+        $snapToken = Snap::getSnapToken($params);
+        
+        $transaction->update([
+            'snap_token' => $snapToken,
+            'gateway_order_id' => $orderId,
+            'midtrans_order_id' => $orderId,
+        ]);
+        
+        Log::info('Midtrans token created:', [
+            'transaction_id' => $transaction->id,
+            'order_id' => $orderId,
+            'finish_url' => route('payment.finish'),
+        ]);
+        
+        return $snapToken;
+        
+    } catch (\Exception $e) {
+        Log::error('Midtrans token error: ' . $e->getMessage());
+        return null;
+    }
+}
+    
+    /**
+     * Get payment title based on type
+     */
+    private function getPaymentTitle($type)
+    {
+        return match($type) {
+            'member_registration' => 'Pembayaran Pendaftaran Member',
+            'member_renewal' => 'Pembayaran Perpanjangan Member',
+            'daily_visitor' => 'Pembayaran Tiket Harian',
+            default => 'Pembayaran',
+        };
+    }
+    
+    /**
+     * Get item name for Midtrans
+     */
+    private function getItemName($type)
+    {
+        return match($type) {
+            'member_registration' => 'Pendaftaran Member Bandy Gym',
+            'member_renewal' => 'Perpanjangan Membership',
+            'daily_visitor' => 'Tiket Harian Bandy Gym',
+            default => 'Pembayaran Bandy Gym',
+        };
+    }
+    
+    /**
+     * Complete payment (activate member, visitor, etc.)
+     */
+    private function completePayment($transaction, $payable)
+    {
+        switch ($transaction->type) {
+            case 'member_registration':
+                $this->completeMemberRegistration($transaction, $payable);
+                break;
+            case 'member_renewal':
+                $this->completeMemberRenewal($transaction, $payable);
+                break;
+            case 'daily_visitor':
+                $this->completeDailyVisitor($transaction, $payable);
+                break;
+        }
+    }
+    
+    /**
+     * Complete member registration
+     */
+    private function completeMemberRegistration($transaction, $member)
+    {
+        $member->update([
+            'status' => 'active',
+            'payment_status' => 'paid',
+        ]);
+        
+        // Send welcome email
+        // $this->sendWelcomeEmail($member);
+        
+        Log::info('Member registration completed:', [
+            'member_id' => $member->id,
+            'transaction_id' => $transaction->id,
+        ]);
+    }
+    
+    /**
+     * Complete member renewal
+     */
+    private function completeMemberRenewal($transaction, $member)
+{
+    DB::beginTransaction();
+    
+    try {
+        Log::info('Completing member renewal', [
+            'transaction_id' => $transaction->id,
+            'member_id' => $member->id,
+            'current_expiry' => $member->membership_expiry,
+        ]);
+        
+        $renewal = null;
+        
+        // ✅ Try cari renewal by transaction_id
+        try {
+            $renewal = RenewalTransaction::where('transaction_id', $transaction->id)->first();
+        } catch (\Exception $e) {
+            Log::warning('transaction_id column not found, using fallback');
+        }
+        
+        // ✅ Kalau tidak ketemu, cari by member_id + pending + recent
+        if (!$renewal) {
+            $renewal = RenewalTransaction::where('member_id', $member->id)
+                ->where('status', 'pending')
+                ->orderBy('created_at', 'desc')
+                ->first();
+                
+            if ($renewal) {
+                Log::info('Found renewal by member_id fallback', [
+                    'renewal_id' => $renewal->id,
+                ]);
+            }
+        }
+        
+        if ($renewal) {
+            // ✅ ADA RENEWAL - Update semua
+            Log::info('Processing renewal transaction', [
+                'renewal_id' => $renewal->id,
+                'end_date' => $renewal->end_date,
+            ]);
             
-            return redirect()->back()->withErrors([
-                'message' => 'Payment gateway error: ' . $e->getMessage()
+            // 1. Update RenewalTransaction
+            $renewal->update([
+                'status' => 'completed',
+                'paid_at' => now(),
+            ]);
+            
+            // 2. Update Member
+            $member->update([
+                'membership_expiry' => $renewal->end_date,
+                'membership_plan_id' => $renewal->membership_plan_id ?? $member->membership_plan_id,
+                'status' => 'active',
+            ]);
+            
+            // 3. Update Invoice
+            $invoice = Invoice::where('renewal_transaction_id', $renewal->id)->first();
+            if ($invoice) {
+                $invoice->update([
+                    'status' => 'paid',
+                    'paid_at' => now(),
+                ]);
+                
+                Log::info('Invoice updated', ['invoice_id' => $invoice->id]);
+            }
+            
+            Log::info('✅ Member renewal completed:', [
+                'member_id' => $member->id,
+                'renewal_id' => $renewal->id,
+                'renewal_status' => 'completed', // ✅
+                'new_expiry' => $renewal->end_date,
+            ]);
+            
+        } else {
+            // ❌ TIDAK ADA RENEWAL - Fallback (sangat jarang terjadi)
+            Log::warning('No RenewalTransaction found at all, using pure fallback');
+            
+            $durationMonths = $transaction->duration_months ?? 1;
+            
+            $currentExpiry = $member->membership_expiry 
+                ? \Carbon\Carbon::parse($member->membership_expiry) 
+                : now();
+            
+            if ($currentExpiry->isPast()) {
+                $newExpiry = now()->addMonths($durationMonths);
+            } else {
+                $newExpiry = $currentExpiry->addMonths($durationMonths);
+            }
+            
+            $member->update([
+                'membership_expiry' => $newExpiry,
+                'status' => 'active',
+            ]);
+            
+            Log::info('✅ Member renewal completed (pure fallback - no renewal record):', [
+                'member_id' => $member->id,
+                'new_expiry' => $newExpiry->format('Y-m-d'),
             ]);
         }
+        
+        DB::commit();
+        
+    } catch (\Exception $e) {
+        DB::rollBack();
+        Log::error('❌ completeMemberRenewal EXCEPTION: ' . $e->getMessage());
+        throw $e;
+    }
+}
+    
+    /**
+     * Complete daily visitor payment
+     */
+    private function completeDailyVisitor($transaction, $visitor)
+    {
+        $visitor->update([
+            'payment_status' => 'paid',
+            'is_active' => true,
+            'active_until' => now()->addHours(24),
+        ]);
+        
+        // Generate QR code
+        // $this->generateVisitorQrCode($visitor);
+        
+        Log::info('Daily visitor payment completed:', [
+            'visitor_id' => $visitor->id,
+            'transaction_id' => $transaction->id,
+        ]);
     }
     
     /**
      * Midtrans callback handler (webhook)
      */
-    public function handleCallback(Request $request)
-    {
-        Log::info('Midtrans Callback Received:', $request->all());
-        
-        $orderId = $request->order_id;
-        $statusCode = $request->status_code;
-        $grossAmount = $request->gross_amount;
-        $signatureKey = $request->signature_key;
-        
-        // Verify signature (important for security)
-        $serverKey = config('midtrans.server_key');
-        $hashed = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
-        
-        if ($hashed != $signatureKey) {
-            Log::error('Invalid signature key', [
-                'expected' => $hashed,
-                'received' => $signatureKey
-            ]);
-            return response()->json(['message' => 'Invalid signature'], 403);
+public function handleCallback(Request $request)
+{
+    DB::beginTransaction();
+    
+    try {
+        Log::info('=== MIDTRANS CALLBACK START ===');
+        Log::info('Full Request:', $request->all());
+
+        $orderId = $request->input('order_id');
+        $transactionStatus = $request->input('transaction_status');
+        $fraudStatus = $request->input('fraud_status');
+        $statusCode = $request->input('status_code');
+        $grossAmount = $request->input('gross_amount');
+        $signatureKey = $request->input('signature_key');
+
+        if (!$orderId) {
+            Log::error('No order_id in callback');
+            return response()->json(['message' => 'Missing order_id'], 400);
         }
-        
-        // Find renewal by order ID
-        $renewal = RenewalTransaction::where('midtrans_order_id', $orderId)->first();
-        
-        if (!$renewal) {
-            Log::error('Renewal not found for order:', ['order_id' => $orderId]);
-            return response()->json(['message' => 'Order not found'], 404);
-        }
-        
-        $transactionStatus = $request->transaction_status;
-        $fraudStatus = $request->fraud_status;
-        
-        Log::info('Processing payment:', [
-            'order_id' => $orderId,
-            'status' => $transactionStatus,
-            'fraud_status' => $fraudStatus,
-            'renewal_id' => $renewal->id
-        ]);
-        
-        DB::beginTransaction();
-        
-        try {
-            // Handle transaction status
-            if ($transactionStatus == 'capture') {
-                if ($fraudStatus == 'accept') {
-                    $this->completePayment($renewal, $request);
-                }
-            } elseif ($transactionStatus == 'settlement') {
-                $this->completePayment($renewal, $request);
-            } elseif ($transactionStatus == 'pending') {
-                $renewal->update([
-                    'status' => 'pending',
-                    'midtrans_response' => $request->all()
+
+        $serverKey = config('services.midtrans.server_key');
+        if ($serverKey && $signatureKey) {
+            $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
+            if (!hash_equals($expectedSignature, $signatureKey)) {
+                Log::error('Invalid signature key', [
+                    'order_id' => $orderId,
                 ]);
-            } elseif ($transactionStatus == 'deny' || 
-                      $transactionStatus == 'expire' || 
-                      $transactionStatus == 'cancel') {
-                $renewal->update([
-                    'status' => 'failed',
-                    'midtrans_response' => $request->all()
-                ]);
+                return response()->json(['message' => 'Invalid signature'], 403);
             }
-            
-            DB::commit();
-            return response()->json(['message' => 'OK']);
-            
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Callback processing error: ' . $e->getMessage());
-            return response()->json(['message' => 'Internal server error'], 500);
         }
+
+        // Cari transaksi
+        $transaction = Transaction::where('transaction_code', $orderId)
+            ->orWhere('gateway_order_id', $orderId)
+            ->orWhere('midtrans_order_id', $orderId)
+            ->first();
+
+        if (!$transaction) {
+            Log::error('Transaction NOT FOUND:', ['order_id' => $orderId]);
+            return response()->json(['message' => 'Transaction not found'], 404);
+        }
+
+        Log::info('Transaction FOUND:', [
+            'id' => $transaction->id,
+            'code' => $transaction->transaction_code,
+            'status' => $transaction->status,
+        ]);
+
+        $payable = $this->getPayableFromTransaction($transaction);
+
+        if (!$payable) {
+            throw new \Exception('Payable model not found');
+        }
+
+        // HANDLE STATUS
+        if ($transactionStatus == 'capture') {
+            if ($fraudStatus == 'accept') {
+                $this->handlePaymentSuccess($transaction, $payable, $request);
+            }
+        } elseif ($transactionStatus == 'settlement') {
+            $this->handlePaymentSuccess($transaction, $payable, $request);
+        } elseif ($transactionStatus == 'pending') {
+            $transaction->update([
+                'status' => 'pending',
+                'gateway_response' => json_encode($request->all()),
+            ]);
+        } elseif (in_array($transactionStatus, ['deny', 'expire', 'cancel', 'failure'])) {
+            $this->handlePaymentFailed($transaction, $payable, $request);
+        }
+
+        DB::commit();
+        return response()->json(['message' => 'OK']);
+        
+    } catch (\Exception $e) {
+        DB::rollBack();
+        Log::error('Callback processing error: ' . $e->getMessage());
+        return response()->json(['message' => 'Internal server error'], 500);
+    }
+}
+
+    
+    /**
+     * Get payable model from transaction
+     */
+    private function getPayableFromTransaction($transaction)
+    {
+        return match($transaction->type) {
+            'member_registration', 'member_renewal' => $transaction->member,
+            'daily_visitor' => $transaction->dailyVisitor,
+                default => null,
+        };
     }
     
-    private function completePayment($renewal, $request)
+    /**
+     * Handle successful payment
+     */
+    private function handlePaymentSuccess($transaction, $payable, $request)
     {
-        // Update renewal
-        $renewal->update([
+        // Update transaction
+        $transaction->update([
             'status' => 'completed',
-            'payment_method' => 'online',
-            'midtrans_transaction_id' => $request->transaction_id,
-            'midtrans_payment_type' => $request->payment_type,
-            'midtrans_response' => $request->all(),
+            'payment_method' => 'midtrans',
+            'gateway_transaction_id' => $request->transaction_id,
+            'gateway_payment_type' => $request->payment_type,
+            'gateway_response' => json_encode($request->all()),
             'paid_at' => now(),
         ]);
         
-        // Update member
-        $renewal->member->update([
-            'membership_expiry' => $renewal->end_date,
-            'membership_plan_id' => $renewal->membership_plan_id,
-            'status' => 'active',
-            'last_checkin' => now(),
-        ]);
+        // Complete payment
+        $this->completePayment($transaction, $payable);
         
-        // Update invoice
-        if ($renewal->invoice) {
-            $renewal->invoice->update([
-                'status' => 'paid',
-                'paid_at' => now(),
-            ]);
-        }
-        
-        Log::info('Payment completed successfully:', [
-            'renewal_id' => $renewal->id,
-            'member_id' => $renewal->member_id
+        Log::info('Payment success completed:', [
+            'transaction_id' => $transaction->id,
+            'type' => $transaction->type,
         ]);
     }
     
     /**
-     * Payment success page
+     * Handle failed payment
      */
-    // Di PaymentController::success() - TAMBAH AUTO-COMPLETE:
-public function success(Request $request)
-{
-    $orderId = $request->query('order_id');
-    $renewalId = $request->query('renewal_id');
-    
-    Log::info('=== PAYMENT SUCCESS PAGE ACCESSED ===');
-    Log::info('Params:', ['order_id' => $orderId, 'renewal_id' => $renewalId]);
-    
-    // Cari renewal
-    $renewal = RenewalTransaction::with(['member', 'plan', 'invoice'])
-        ->where(function($q) use ($orderId, $renewalId) {
-            $q->where('id', $renewalId)
-              ->orWhere('midtrans_order_id', $orderId);
-        })
-        ->first();
-    
-    if (!$renewal) {
-        Log::error('Renewal not found for success page');
-        return redirect()->route('kasir.index')->withErrors(['Payment record not found']);
+    private function handlePaymentFailed($transaction, $payable, $request)
+    {
+        $transaction->update([
+            'status' => 'failed',
+            'gateway_response' => json_encode($request->all()),
+        ]);
+        
+        // Update payable status if needed
+        if ($transaction->type == 'member_registration') {
+            $payable->update(['payment_status' => 'failed']);
+        }
+        
+        Log::info('Payment failed:', [
+            'transaction_id' => $transaction->id,
+            'status' => $request->transaction_status,
+        ]);
     }
     
-    Log::info('Found renewal:', [
-        'id' => $renewal->id,
-        'status' => $renewal->status,
-        'payment_method' => $renewal->payment_method,
+    /**
+     * Payment success page (user redirected here)
+     */
+    /**
+ * Payment success page (user redirected here)
+ */
+public function success(Transaction $transaction)
+{
+    Log::info('=== SUCCESS PAGE ACCESSED ===');
+    Log::info('Transaction:', [
+        'id' => $transaction->id,
+        'code' => $transaction->transaction_code,
+        'status' => $transaction->status,
+        'payment_status' => $transaction->payment_status ?? 'N/A',
     ]);
     
-    // AUTO-COMPLETE jika masih pending
-    if ($renewal->status === 'pending') {
-        DB::beginTransaction();
-        try {
-            Log::info('Auto-completing pending renewal...');
-            
-            // Update renewal
-            $renewal->update([
-                'status' => 'completed',
-                'payment_method' => 'online',
-                'paid_at' => now(),
-                'midtrans_transaction_id' => $orderId,
-            ]);
-            
-            // Update member
-            $renewal->member->update([
-                'membership_expiry' => $renewal->end_date,
-                'membership_plan_id' => $renewal->membership_plan_id,
-                'status' => 'active',
-            ]);
-            
-            // Update invoice
-            if ($renewal->invoice) {
-                $renewal->invoice->update([
-                    'status' => 'paid',
-                    'paid_at' => now(),
-                ]);
-            }
-            
-            DB::commit();
-            
-            Log::info('Auto-complete SUCCESS:', [
-                'renewal_id' => $renewal->id,
-                'member_id' => $renewal->member_id,
-                'new_expiry' => $renewal->end_date,
-            ]);
-            
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Auto-complete FAILED:', ['error' => $e->getMessage()]);
-        }
+    // Auto-complete jika masih pending
+    if ($transaction->status === 'pending') {
+        $this->autoCompleteTransaction($transaction, $transaction->transaction_code);
+        $transaction->refresh();
     }
     
-    // Reload dengan data terbaru
-    $renewal->refresh();
+    // Get payable
+    $payable = $this->getPayableFromTransaction($transaction);
     
-    // Prepare success data
-    $successData = [
-        'renewal' => $renewal,
-        'payment_method' => 'online',
-        'member_name' => $renewal->member->name,
-        'invoice_number' => $renewal->invoice_number,
-        'new_expiry' => $renewal->end_date->isoFormat('D MMMM YYYY'),
-        'amount_formatted' => 'Rp ' . number_format($renewal->amount, 0, ',', '.'),
-        'auto_completed' => true,
-    ];
-    
-    return Inertia::render('Payment/Success', $successData);
+    return Inertia::render('Payment/Success', [
+        'transaction' => $transaction,
+        'member' => $payable, // ✅ Kirim sebagai 'member' untuk Success.tsx
+        'payable' => $payable,
+        'payment_method' => $transaction->payment_method,
+        'type' => $transaction->type,
+        'title' => 'Pembayaran Berhasil!',
+    ]);
 }
     
     /**
      * Payment error page
      */
-    public function error(Request $request)
+    public function error(Transaction $transaction)
     {
+        Log::info('ERROR PAGE:', ['transaction_id' => $transaction->id]);
+        
         return Inertia::render('Payment/Error', [
-            'order_id' => $request->query('order_id'),
-            'message' => $request->query('message', 'Payment failed')
+            'transaction' => $transaction,
+            'member' => $this->getPayableFromTransaction($transaction),
+            'order_id' => $transaction->transaction_code,
+            'message' => 'Pembayaran gagal atau dibatalkan',
         ]);
     }
     
     /**
      * Payment pending page
      */
-    public function pending(Request $request)
+    public function pending(Transaction $transaction)
     {
+        Log::info('PENDING PAGE:', ['transaction_id' => $transaction->id]);
+        
         return Inertia::render('Payment/Pending', [
-            'order_id' => $request->query('order_id')
+            'transaction' => $transaction,
+            'member' => $this->getPayableFromTransaction($transaction),
+            'order_id' => $transaction->transaction_code,
+            'message' => 'Pembayaran sedang diproses. Silakan cek email atau akun pembayaran Anda.',
         ]);
     }
     
     /**
      * Check payment status
      */
-    public function checkStatus($renewalId)
+    // app/Http/Controllers/PaymentController.php
+
+    public function checkStatus(Request $request, Transaction $transaction)
     {
-        $renewal = RenewalTransaction::with('member')->findOrFail($renewalId);
+        // Cek apakah ini request AJAX dari polling
+        if ($request->wantsJson() || $request->ajax()) {
+            // Return JSON untuk polling
+            return response()->json([
+                'success' => true,
+                'transaction' => [
+                    'id' => $transaction->id,
+                    'status' => $transaction->status,
+                    'type' => $transaction->type,
+                    'total_amount' => $transaction->total_amount,
+                    'formatted_amount' => 'Rp ' . number_format($transaction->total_amount, 0, ',', '.'),
+                    'paid_at' => $transaction->paid_at?->isoFormat('D MMMM YYYY HH:mm'),
+                ],
+                'member' => $transaction->member ? [
+                    'name' => $transaction->member->name,
+                    'member_code' => $transaction->member->member_code,
+                ] : null,
+            ]);
+        }
         
+        // Untuk request biasa (buka di browser), return Inertia page
         return Inertia::render('Payment/Status', [
-            'renewal' => $renewal,
-            'payment_status' => $renewal->status // FIX: column name
+            'transaction' => $transaction,
         ]);
     }
+
+
+    private function autoCompleteTransaction($transaction, $orderId)
+{
+    DB::beginTransaction();
+    try {
+        Log::info('Auto-completing transaction:', [
+            'transaction_id' => $transaction->id,
+            'order_id' => $orderId,
+        ]);
+        
+        $payable = $this->getPayableFromTransaction($transaction);
+        
+        if ($payable) {
+            $transaction->update([
+                'status' => 'completed',
+                'paid_at' => now(),
+                'gateway_transaction_id' => $orderId,
+            ]);
+            
+            $this->completePayment($transaction, $payable);
+            
+            DB::commit();
+            Log::info('Auto-complete SUCCESS');
+            return true;
+        }
+        
+        DB::rollBack();
+        return false;
+        
+    } catch (\Exception $e) {
+        DB::rollBack();
+        Log::error('Auto-complete failed: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Midtrans finish URL (with query params)
+ */
+public function finish(Request $request)
+{
+    $orderId = $request->get('order_id');
+
+    if (!$orderId) {
+        return Inertia::render('Payment/Error', [
+            'error' => 'Payment data not found',
+        ]);
+    }
+
+    $transaction = Transaction::where('transaction_code', $orderId)->first();
+
+    if (!$transaction) {
+        return Inertia::render('Payment/Error', [
+            'error' => 'Transaction not found',
+        ]);
+    }
+
+    return redirect()->route('payment.success', $transaction->id);
+}
+
+
 }

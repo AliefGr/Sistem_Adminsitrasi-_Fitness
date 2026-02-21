@@ -340,43 +340,75 @@ export default function RenewalTab() {
     };
 
     // Process renewal
-  const handleRenew = async (e: React.FormEvent) => {
-      e.preventDefault();
+    // Di RenewalTab.tsx, update handleRenew:
+    const handleRenew = async (e: React.FormEvent) => {
+        e.preventDefault();
 
-      // Prevent multiple submissions
-      if (renewProcessing) {
-          toast.warning('Please wait, processing...');
-          return;
-      }
+        // Prevent multiple submissions
+        if (renewProcessing) {
+            toast.warning('Please wait, processing...');
+            return;
+        }
 
-      console.log('Submitting renewal with:', {
-          member_id: renewalData.member_id,
-          plan_id: renewalData.plan_id,
-          payment_method: renewalData.payment_method,
-      });
+        console.log('Submitting renewal with:', {
+            member_id: renewalData.member_id,
+            plan_id: renewalData.plan_id,
+            payment_method: renewalData.payment_method,
+        });
 
-      // Pastikan semua data ada
-      if (!renewalData.member_id || !renewalData.plan_id) {
-          toast.error('Please select member and plan first');
-          return;
-      }
+        // Pastikan semua data ada
+        if (!renewalData.member_id || !renewalData.plan_id) {
+            toast.error('Please select member and plan first');
+            return;
+        }
 
-      // Proceed with POST request
-      renewPost(route('renewal.process'), {
-          preserveScroll: true,
-          preserveState: true,
-          onSuccess: (page) => {
-              console.log('Renewal success response');
-          },
-          onError: (errors) => {
-              console.error('Renewal errors:', errors);
-              toast.error('Failed to process renewal');
-          },
-          onFinish: () => {
-              console.log('Renewal request finished');
-          },
-      });
-  };
+        // Proceed with POST request
+        renewPost(route('renewal.process'), {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: (page) => {
+                console.log('Renewal success response:', page);
+
+                // ⭐⭐ HANDLE REDIRECT BERDASARKAN PAYMENT METHOD ⭐⭐
+                if (renewalData.payment_method === 'online') {
+                    // Untuk online payment, Inertia akan render Payment/Checkout page
+                    // Tidak perlu redirect manual di sini
+                    toast.info('Mengarahkan ke halaman pembayaran...');
+                } else {
+                    // Untuk cash/qris/transfer, tetap di success page
+                    toast.success('Perpanjangan berhasil diproses!');
+                    setStep(4);
+
+                    // Refresh recent renewals
+                    setTimeout(() => {
+                        loadRecentRenewals();
+                        loadStats();
+                    }, 1000);
+                }
+            },
+            onError: (errors) => {
+                console.error('Renewal errors:', errors);
+
+                // Show specific error messages
+                if (errors.payment_method) {
+                    toast.error(
+                        `Metode pembayaran error: ${errors.payment_method}`,
+                    );
+                } else if (errors.member_id) {
+                    toast.error(`Member error: ${errors.member_id}`);
+                } else if (errors.plan_id) {
+                    toast.error(`Plan error: ${errors.plan_id}`);
+                } else {
+                    toast.error(
+                        'Gagal memproses perpanjangan. Silakan coba lagi.',
+                    );
+                }
+            },
+            onFinish: () => {
+                console.log('Renewal request finished');
+            },
+        });
+    };
     // Reset form
     const handleReset = () => {
         setStep(1);
@@ -731,7 +763,6 @@ export default function RenewalTab() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-3">
-                          
                             {recentRenewals.map((renewal) => (
                                 <div
                                     key={renewal.id}
@@ -996,7 +1027,7 @@ export default function RenewalTab() {
             {/* Calculation Preview */}
             {calculation && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                    <Card className="border-2 bg-gradient-to-r ">
+                    <Card className="border-2 bg-gradient-to-r">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
                                 <Calendar className="h-5 w-5" />
@@ -1214,8 +1245,8 @@ export default function RenewalTab() {
                                                 htmlFor={method.id}
                                                 className={`flex cursor-pointer flex-col items-center justify-between rounded-md border-2 p-4 transition-all ${
                                                     paymentMethod === method.id
-                                                        ? 'border-yellow-500 '
-                                                        : 'border-gray-200  hover:border-yellow-300 '
+                                                        ? 'border-yellow-500'
+                                                        : 'border-gray-200 hover:border-yellow-300'
                                                 }`}
                                                 style={
                                                     paymentMethod === method.id
@@ -1303,7 +1334,7 @@ export default function RenewalTab() {
 
                             {/* Online Payment Warning */}
                             {paymentMethod === 'online' && (
-                                <Alert className="border-purple-200 ">
+                                <Alert className="border-purple-200">
                                     <CreditCard className="h-4 w-4 text-purple-600" />
                                     <AlertTitle>Pembayaran Online</AlertTitle>
                                     <AlertDescription>
@@ -1338,7 +1369,7 @@ export default function RenewalTab() {
 
                             {/* Summary */}
                             {calculation && (
-                                <Card className="bg-gradient-to-r ">
+                                <Card className="bg-gradient-to-r">
                                     <CardContent className="pt-6">
                                         <div className="space-y-3">
                                             <div className="flex items-center justify-between">
@@ -1537,7 +1568,7 @@ export default function RenewalTab() {
                 animate={{ opacity: 1, scale: 1 }}
                 className="space-y-6"
             >
-                <Card className="border-2 border-green-200 bg-gradient-to-br  shadow-lg">
+                <Card className="border-2 border-green-200 bg-gradient-to-br shadow-lg">
                     <CardContent className="pt-12 pb-12 text-center">
                         <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-r from-green-500 to-emerald-600 shadow-lg">
                             <CheckCircle className="h-12 w-12 text-white" />

@@ -1,0 +1,238 @@
+// resources/js/Pages/Payment/TransactionPayment.tsx
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import AppLayout from '@/layouts/app-layout';
+import { Head, usePage } from '@inertiajs/react';
+import { CheckCircle, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+export default function TransactionPayment() {
+    const { props } = usePage();
+    const { transaction, member, snap_token, amount, payment_method, title } =
+        props;
+
+    const [isProcessing, setIsProcessing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [isScriptLoaded, setIsScriptLoaded] = useState(false);
+
+    useEffect(() => {
+        if (payment_method === 'midtrans' && snap_token && transaction?.id) {
+            window.location.href = `/payment/checkout/${transaction.id}`;
+        }
+    }, [payment_method, snap_token, transaction?.id]);
+
+    const handleMidtransPayment = () => {
+        if (transaction?.id) {
+            window.location.href = `/payment/checkout/${transaction.id}`;
+        } else {
+            setError('Transaksi tidak valid');
+        }
+    };
+
+    const handleCashPayment = () => {
+        setIsProcessing(true);
+        window.location.href = `/payment/${transaction.id}/confirm-cash`;
+    };
+
+    return (
+        <AppLayout>
+            <Head title={title || 'Pembayaran'} />
+
+            <div className="container mx-auto py-8">
+                <div className="mx-auto max-w-2xl">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <CheckCircle className="h-6 w-6 text-green-500" />
+                                {title || 'Konfirmasi Pembayaran'}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            {/* Member Info */}
+                            <div className="rounded-lg border border-blue-100 bg-blue-50 p-4">
+                                <h3 className="font-semibold text-blue-800">
+                                    Detail Member
+                                </h3>
+                                <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                    <div>
+                                        <span className="text-gray-600">
+                                            Nama:
+                                        </span>
+                                        <p className="font-medium">
+                                            {member?.name}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <span className="text-gray-600">
+                                            Member Code:
+                                        </span>
+                                        <p className="font-medium">
+                                            {member?.member_code}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <span className="text-gray-600">
+                                            Status:
+                                        </span>
+                                        <p className="font-medium capitalize">
+                                            {member?.status}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <span className="text-gray-600">
+                                            Tgl. Bergabung:
+                                        </span>
+                                        <p className="font-medium">
+                                            {new Date(
+                                                member?.join_date,
+                                            ).toLocaleDateString('id-ID')}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Transaction Info */}
+                            <div className="space-y-4">
+                                <div className="flex justify-between border-b pb-2">
+                                    <span>Kode Transaksi:</span>
+                                    <span className="font-mono font-bold">
+                                        {transaction?.transaction_code}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between border-b pb-2">
+                                    <span>Metode Pembayaran:</span>
+                                    <span className="font-medium capitalize">
+                                        {payment_method === 'midtrans'
+                                            ? 'Bayar Online'
+                                            : payment_method}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between text-xl font-bold">
+                                    <span>Total Pembayaran:</span>
+                                    <span className="text-green-600">
+                                        Rp {amount?.toLocaleString('id-ID')}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Payment Action */}
+                            {payment_method === 'midtrans' && (
+                                <div className="space-y-4">
+                                    <Button
+                                        onClick={handleMidtransPayment}
+                                        disabled={
+                                            isProcessing ||
+                                            !snap_token ||
+                                            !isScriptLoaded
+                                        }
+                                        className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                                        size="lg"
+                                    >
+                                        {!isScriptLoaded ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Memuat Payment Gateway...
+                                            </>
+                                        ) : isProcessing ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Memproses...
+                                            </>
+                                        ) : (
+                                            '💳 Bayar Sekarang via Midtrans'
+                                        )}
+                                    </Button>
+
+                                    <p className="text-center text-sm text-gray-500">
+                                        Anda akan diarahkan ke halaman
+                                        pembayaran Midtrans
+                                    </p>
+                                </div>
+                            )}
+
+                            {payment_method === 'cash' && (
+                                <div className="space-y-4">
+                                    <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+                                        <p className="text-sm text-yellow-700">
+                                            💰 <strong>Pembayaran Cash:</strong>
+                                            <br />
+                                            Silakan terima pembayaran dari
+                                            member dan konfirmasi di bawah.
+                                        </p>
+                                    </div>
+
+                                    <Button
+                                        onClick={handleCashPayment}
+                                        disabled={isProcessing}
+                                        className="w-full bg-green-600 hover:bg-green-700"
+                                        size="lg"
+                                    >
+                                        {isProcessing ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Memproses...
+                                            </>
+                                        ) : (
+                                            '✅ Konfirmasi Pembayaran Cash'
+                                        )}
+                                    </Button>
+                                </div>
+                            )}
+
+                            {/* Error Message */}
+                            {error && (
+                                <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+                                    <p className="text-sm text-red-700">
+                                        ⚠️ {error}
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Debug Info (Hapus di production) */}
+                            {import.meta.env.DEV && (
+                                <div className="rounded border border-gray-300 bg-gray-50 p-2 text-xs">
+                                    <strong>Debug:</strong>
+                                    <div>
+                                        Snap Token:{' '}
+                                        {snap_token ? '✅ Ada' : '❌ Tidak ada'}
+                                    </div>
+                                    <div>
+                                        Script Loaded:{' '}
+                                        {isScriptLoaded ? '✅' : '❌'}
+                                    </div>
+                                    <div>
+                                        Window Snap: {window.snap ? '✅' : '❌'}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Note */}
+                            <div className="rounded-lg border border-gray-200 p-4">
+                                <h4 className="font-semibold">Catatan:</h4>
+                                <ul className="mt-2 space-y-1 text-sm text-gray-600">
+                                    <li>
+                                        • Member akan aktif setelah pembayaran
+                                        berhasil
+                                    </li>
+                                    <li>
+                                        • Email welcome akan dikirim otomatis
+                                    </li>
+                                    <li>
+                                        • Kartu member dapat dicetak setelah
+                                        aktivasi
+                                    </li>
+                                    {payment_method === 'midtrans' && (
+                                        <li>
+                                            • Pembayaran online expired dalam 24
+                                            jam
+                                        </li>
+                                    )}
+                                </ul>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </AppLayout>
+    );
+}

@@ -51,10 +51,13 @@ class HandleInertiaRequests extends Middleware
                     'permissions' => $request->user()->getAllPermissions()->pluck('name'),
                 ] : null,
             ],
-             'flash' => [ // ← TAMBAH INI UNTUK FLASH MESSAGE
+             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'renewal_success' => fn () => $request->session()->get('renewal_success'),
+                'renewal_error' => fn () => $request->session()->get('renewal_error'),
+                'invoice_data' => fn () => $request->session()->get('invoice_data'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
 
