@@ -11,6 +11,7 @@ use App\Http\Controllers\MemberScanController;
 use App\Http\Controllers\MembershipPlanController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RenewalController;
+use App\Http\Controllers\ReportController;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -146,6 +147,41 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
 
     Route::get('/reports/revenue', [App\Http\Controllers\ReportController::class, 'revenue'])
             ->name('reports.revenue');
+            
+    Route::get('/reports/members', [App\Http\Controllers\ReportController::class, 'members'])
+        ->name('reports.members');
+
+    Route::get('/reports/visitors', [App\Http\Controllers\ReportController::class, 'visitors'])
+        ->name('reports.visitors');
+
+        // NEW: Renewal Report
+    Route::get('/reports/renewals', [App\Http\Controllers\ReportController::class, 'renewals'])
+        ->name('reports.renewals');
+
+    Route::get('/reports/export/excel', [ReportController::class, 'exportExcel'])
+        ->name('reports.export.excel');
+
+    Route::get('/reports/export/pdf', [ReportController::class, 'exportPDF'])
+        ->name('reports.export.pdf');
+
+      // Export Members
+    Route::get('/reports/members/export/excel', [App\Http\Controllers\ReportController::class, 'exportMembersExcel'])
+        ->name('reports.members.export.excel');
+    
+    Route::get('/reports/members/export/pdf', [App\Http\Controllers\ReportController::class, 'exportMembersPDF'])
+        ->name('reports.members.export.pdf');
+
+    Route::get('/reports/visitors/export/excel', [App\Http\Controllers\ReportController::class, 'exportVisitorsExcel'])
+        ->name('reports.visitors.export.excel');
+    
+    Route::get('/reports/visitors/export/pdf', [App\Http\Controllers\ReportController::class, 'exportVisitorsPDF'])
+        ->name('reports.visitors.export.pdf');
+
+    Route::get('/reports/renewals/export/excel', [App\Http\Controllers\ReportController::class, 'exportRenewalsExcel'])
+        ->name('reports.renewals.export.excel');
+    
+    Route::get('/reports/renewals/export/pdf', [App\Http\Controllers\ReportController::class, 'exportRenewalsPDF'])
+        ->name('reports.renewals.export.pdf');
 
 
 Route::get('/debug/midtrans/{transaction}', function ($transactionId) {

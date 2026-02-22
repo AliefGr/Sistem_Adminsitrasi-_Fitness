@@ -45,8 +45,32 @@ import {
     XAxis,
     YAxis,
 } from 'recharts';
+import { route } from 'ziggy-js';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8'];
+
+// Di bagian bawah file, sebelum export default
+
+<style>{`
+    @media print {
+        .no-print {
+            display: none !important;
+        }
+        body {
+            background: white;
+            font-size: 12px;
+        }
+        .print-only {
+            display: block !important;
+        }
+        .print-header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+        }
+    }
+`}</style>;
 
 export default function RevenueReport({
     stats,
@@ -93,39 +117,83 @@ export default function RevenueReport({
         });
     };
 
-    const exportExcel = () => {
-        router.post('/reports/export/excel', {
-            start_date: dateRange.start,
-            end_date: dateRange.end,
-            type,
-            payment_method: paymentMethod,
-            status,
+    const resetFilter = () => {
+        const end = new Date();
+        const start = new Date();
+        start.setDate(start.getDate() - 29);
+
+        setDateRange({
+            start: start.toISOString().split('T')[0],
+            end: end.toISOString().split('T')[0],
         });
+
+        setType('all');
+        setPaymentMethod('all');
+        setStatus('completed');
+    };
+
+    const formatCurrency = (value) => {
+        return new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 0,
+        }).format(value);
+    };
+
+    // Di dalam component RevenueReport, tambahkan:
+    const buildParams = () => ({
+        start_date: dateRange.start,
+        end_date: dateRange.end,
+        type: type !== 'all' ? type : '',
+        payment_method: paymentMethod !== 'all' ? paymentMethod : '',
+        status: status,
+    });
+
+    const exportExcel = () => {
+        window.open(route('reports.export.excel', buildParams()), '_blank');
+    };
+
+    const exportPDF = () => {
+        window.open(route('reports.export.pdf', buildParams()), '_blank');
+    };
+
+    const handlePrint = () => {
+        window.print();
     };
 
     return (
         <AppLayout>
             <Head title="Revenue Report" />
 
-            <div className="space-y-6 p-6">
+            <div className="space-y-6 p-4 md:p-6">
                 {/* Header */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold">Revenue Report</h1>
+                        <h1 className="text-2xl font-bold md:text-3xl">
+                            Revenue Report
+                        </h1>
                         <p className="text-gray-600">
                             Laporan pendapatan dan transaksi
                         </p>
                     </div>
                     <div className="mt-4 flex gap-2 md:mt-0">
-                        <Button variant="outline" onClick={exportExcel}>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={exportExcel}
+                        >
                             <Download className="mr-2 h-4 w-4" />
                             Excel
                         </Button>
-                        <Button variant="outline">
+                        <Button variant="outline" size="sm" onClick={exportPDF}>
                             <FileText className="mr-2 h-4 w-4" />
                             PDF
                         </Button>
-                        <Button variant="outline">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handlePrint}
+                        >
                             <Printer className="mr-2 h-4 w-4" />
                             Print
                         </Button>
@@ -134,8 +202,8 @@ export default function RevenueReport({
 
                 {/* Filter Section */}
                 <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
+                    <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center gap-2 text-lg">
                             <Filter className="h-5 w-5" />
                             Filter
                         </CardTitle>
@@ -143,7 +211,7 @@ export default function RevenueReport({
                     <CardContent>
                         <div className="space-y-4">
                             {/* Preset Buttons */}
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 {presets.map((preset) => (
                                     <Button
                                         key={preset.days}
@@ -267,15 +335,7 @@ export default function RevenueReport({
 
                             {/* Action Buttons */}
                             <div className="flex justify-end gap-2">
-                                <Button
-                                    variant="outline"
-                                    onClick={() => {
-                                        setDateRange({ start: '', end: '' });
-                                        setType('all');
-                                        setPaymentMethod('all');
-                                        setStatus('completed');
-                                    }}
-                                >
+                                <Button variant="outline" onClick={resetFilter}>
                                     <RefreshCw className="mr-2 h-4 w-4" />
                                     Reset
                                 </Button>
@@ -345,12 +405,11 @@ export default function RevenueReport({
                                     </p>
                                     <p className="mt-1 text-xs text-gray-500">
                                         {stats.by_type.registration > 0
-                                            ? round(
+                                            ? (
                                                   (stats.by_type.registration /
                                                       stats.total_revenue) *
-                                                      100,
-                                                  1,
-                                              )
+                                                  100
+                                              ).toFixed(1)
                                             : 0}
                                         % of total
                                     </p>
@@ -374,12 +433,11 @@ export default function RevenueReport({
                                     </p>
                                     <p className="mt-1 text-xs text-gray-500">
                                         {stats.by_type.renewal > 0
-                                            ? round(
+                                            ? (
                                                   (stats.by_type.renewal /
                                                       stats.total_revenue) *
-                                                      100,
-                                                  1,
-                                              )
+                                                  100
+                                              ).toFixed(1)
                                             : 0}
                                         % of total
                                     </p>
@@ -408,7 +466,7 @@ export default function RevenueReport({
                                         <YAxis />
                                         <Tooltip
                                             formatter={(value) =>
-                                                `Rp ${value.toLocaleString()}`
+                                                formatCurrency(value)
                                             }
                                         />
                                         <Legend />
@@ -463,7 +521,7 @@ export default function RevenueReport({
                                         </Pie>
                                         <Tooltip
                                             formatter={(value) =>
-                                                `Rp ${value.toLocaleString()}`
+                                                formatCurrency(value)
                                             }
                                         />
                                     </PieChart>
@@ -479,81 +537,105 @@ export default function RevenueReport({
                         <CardTitle>Transaction Details</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Invoice</TableHead>
-                                    <TableHead>Customer</TableHead>
-                                    <TableHead>Type</TableHead>
-                                    <TableHead>Payment</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead className="text-right">
-                                        Amount
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {transactions.data.map((tx) => (
-                                    <TableRow key={tx.id}>
-                                        <TableCell>{tx.date}</TableCell>
-                                        <TableCell className="font-mono">
-                                            {tx.invoice}
-                                        </TableCell>
-                                        <TableCell>{tx.customer}</TableCell>
-                                        <TableCell>{tx.type}</TableCell>
-                                        <TableCell>
-                                            {tx.payment_method}
-                                        </TableCell>
-                                        <TableCell>
-                                            <span
-                                                className={`rounded-full px-2 py-1 text-xs ${
-                                                    tx.status === 'completed'
-                                                        ? 'bg-green-100 text-green-800'
-                                                        : tx.status ===
-                                                            'pending'
-                                                          ? 'bg-yellow-100 text-yellow-800'
-                                                          : 'bg-red-100 text-red-800'
-                                                }`}
-                                            >
-                                                {tx.status}
-                                            </span>
-                                        </TableCell>
-                                        <TableCell className="text-right font-semibold">
-                                            {tx.amount_formatted}
-                                        </TableCell>
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Invoice</TableHead>
+                                        <TableHead>Customer</TableHead>
+                                        <TableHead>Type</TableHead>
+                                        <TableHead>Payment</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead className="text-right">
+                                            Amount
+                                        </TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                                </TableHeader>
+                                <TableBody>
+                                    {transactions.data.length > 0 ? (
+                                        transactions.data.map((tx) => (
+                                            <TableRow key={tx.id}>
+                                                <TableCell className="whitespace-nowrap">
+                                                    {tx.date}
+                                                </TableCell>
+                                                <TableCell className="font-mono text-sm">
+                                                    {tx.invoice}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {tx.customer}
+                                                </TableCell>
+                                                <TableCell>{tx.type}</TableCell>
+                                                <TableCell>
+                                                    {tx.payment_method}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <span
+                                                        className={`rounded-full px-2 py-1 text-xs ${
+                                                            tx.status ===
+                                                            'completed'
+                                                                ? 'bg-green-100 text-green-800'
+                                                                : tx.status ===
+                                                                    'pending'
+                                                                  ? 'bg-yellow-100 text-yellow-800'
+                                                                  : 'bg-red-100 text-red-800'
+                                                        }`}
+                                                    >
+                                                        {tx.status}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="text-right font-semibold whitespace-nowrap">
+                                                    {tx.amount_formatted}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell
+                                                colSpan={7}
+                                                className="py-8 text-center text-gray-500"
+                                            >
+                                                No transactions found for
+                                                selected period
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
 
                         {/* Pagination */}
-                        {transactions.links && (
-                            <div className="mt-4 flex justify-center gap-1">
-                                {transactions.links.map((link, i) => (
-                                    <Button
-                                        key={i}
-                                        variant={
-                                            link.active ? 'default' : 'outline'
-                                        }
-                                        size="sm"
-                                        onClick={() => router.get(link.url)}
-                                        dangerouslySetInnerHTML={{
-                                            __html: link.label,
-                                        }}
-                                        disabled={!link.url}
-                                    />
-                                ))}
-                            </div>
-                        )}
+                        {transactions.links &&
+                            transactions.links.length > 3 && (
+                                <div className="mt-4 flex flex-wrap justify-center gap-1">
+                                    {transactions.links.map((link, i) => (
+                                        <Button
+                                            key={i}
+                                            variant={
+                                                link.active
+                                                    ? 'default'
+                                                    : 'outline'
+                                            }
+                                            size="sm"
+                                            onClick={() =>
+                                                link.url && router.get(link.url)
+                                            }
+                                            disabled={!link.url}
+                                            className={
+                                                !link.url
+                                                    ? 'cursor-not-allowed opacity-50'
+                                                    : ''
+                                            }
+                                            dangerouslySetInnerHTML={{
+                                                __html: link.label,
+                                            }}
+                                        />
+                                    ))}
+                                </div>
+                            )}
                     </CardContent>
                 </Card>
             </div>
         </AppLayout>
     );
-}
-
-// Helper function untuk rounding
-function round(value, decimals) {
-    return Number(Math.round(value + 'e' + decimals) + 'e-' + decimals);
 }
