@@ -23,6 +23,23 @@ export interface NavItem {
     roles?: string[];
 }
 
+export interface MainNavItem {
+    title: string;
+    icon?: LucideIcon | null;
+    href?: string;
+    isActive?: boolean;
+    roles?: string[];
+    subItems?: SubNavItem[];
+}
+
+export interface SubNavItem {
+    title: string;
+    href: string;
+    icon?: LucideIcon | null;
+    isActive?: boolean;
+    roles?: string[];
+}
+
 export interface SharedData {
     name: string;
     quote: { message: string; author: string };

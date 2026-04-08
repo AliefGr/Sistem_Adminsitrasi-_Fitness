@@ -167,7 +167,7 @@ private function createSimpleTextQR(string $text): string
     /**
      * Convert member photo to base64 if exists
      */
-    private function getMemberPhotoBase64(Member $member): ?string
+    public function getMemberPhotoBase64(Member $member): ?string
     {
         // Cek field name yang digunakan (bisa 'photo', 'photo_path', 'avatar', dll)
         $photoField = 'photo_path'; // Ganti sesuai field di database Anda
@@ -256,10 +256,9 @@ private function createSimpleTextQR(string $text): string
             'photoBase64' => $photoBase64,
         ]);
     }
-
     /**
-     * Display a listing of the resource.
-     */
+       * Display a listing of the resource.
+    */
     public function index()
     {
         //

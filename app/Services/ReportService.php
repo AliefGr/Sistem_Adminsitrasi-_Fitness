@@ -52,7 +52,7 @@ class ReportService
         ];
     }
 
-    private function getRevenue($startDate, $endDate)
+    public function getRevenue($startDate, $endDate)
     {
         return Transaction::whereBetween('created_at', [$startDate, $endDate])
             ->where('status', 'completed')

@@ -49,7 +49,7 @@ export default function Dashboard({
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <h1 className="text-3xl font-bold">Dashboard</h1>
-                    <div className="flex gap-2">
+                    {/* <div className="flex gap-2">
                         <Button variant="outline" size="sm">
                             <Calendar className="mr-2 h-4 w-4" />
                             Filter
@@ -58,7 +58,7 @@ export default function Dashboard({
                             <Download className="mr-2 h-4 w-4" />
                             Export
                         </Button>
-                    </div>
+                    </div> */}
                 </div>
 
                 {/* Stats Cards */}
@@ -73,10 +73,12 @@ export default function Dashboard({
                                     </p>
                                     <p className="text-2xl font-bold">
                                         Rp{' '}
-                                        {stats.revenue.today.toLocaleString()}
+                                        {stats?.revenue?.today?.toLocaleString?.() ??
+                                            '0'}
                                     </p>
                                     <p className="mt-1 text-xs text-green-600">
-                                        +{stats.revenue.growth}% from last month
+                                        +{stats?.revenue?.growth ?? 0}% from
+                                        last month
                                     </p>
                                 </div>
                                 <div className="rounded-full bg-green-100 p-3">
@@ -86,12 +88,14 @@ export default function Dashboard({
                             <div className="mt-4 text-xs text-gray-500">
                                 <span>
                                     Month: Rp{' '}
-                                    {stats.revenue.month.toLocaleString()}
+                                    {stats?.revenue?.month?.toLocaleString?.() ??
+                                        '0'}
                                 </span>
                                 <span className="mx-2">•</span>
                                 <span>
                                     Year: Rp{' '}
-                                    {stats.revenue.year.toLocaleString()}
+                                    {stats?.revenue?.year?.toLocaleString?.() ??
+                                        '0'}
                                 </span>
                             </div>
                         </CardContent>
@@ -106,15 +110,16 @@ export default function Dashboard({
                                         Total Members
                                     </p>
                                     <p className="text-2xl font-bold">
-                                        {stats.members.total}
+                                        {stats?.members?.total ?? 0}
                                     </p>
                                     <p className="mt-1 text-xs">
                                         <span className="text-green-600">
-                                            {stats.members.active} active
+                                            {stats?.members?.active ?? 0} active
                                         </span>
                                         <span className="mx-1">•</span>
                                         <span className="text-yellow-600">
-                                            {stats.members.pending} pending
+                                            {stats?.members?.pending ?? 0}{' '}
+                                            pending
                                         </span>
                                     </p>
                                 </div>
@@ -134,11 +139,11 @@ export default function Dashboard({
                                         Renewals Today
                                     </p>
                                     <p className="text-2xl font-bold">
-                                        {stats.renewals.today}
+                                        {stats?.renewals?.today ?? 0}
                                     </p>
                                     <p className="mt-1 text-xs text-gray-500">
-                                        Week: {stats.renewals.week} | Month:{' '}
-                                        {stats.renewals.month}
+                                        Week: {stats?.renewals?.week ?? 0} |
+                                        Month: {stats?.renewals?.month ?? 0}
                                     </p>
                                 </div>
                                 <div className="rounded-full bg-purple-100 p-3">
@@ -157,11 +162,12 @@ export default function Dashboard({
                                         Visitors Today
                                     </p>
                                     <p className="text-2xl font-bold">
-                                        {stats.visitors.today}
+                                        {stats?.visitors?.today ?? 0}
                                     </p>
                                     <p className="mt-1 text-xs text-gray-500">
-                                        Week: {stats.visitors.week} | Avg:{' '}
-                                        {stats.visitors.avg_per_day}/day
+                                        Week: {stats?.visitors?.week ?? 0} |
+                                        Avg: {stats?.visitors?.avg_per_day ?? 0}
+                                        /day
                                     </p>
                                 </div>
                                 <div className="rounded-full bg-orange-100 p-3">
@@ -185,7 +191,7 @@ export default function Dashboard({
                         <CardContent>
                             <div className="h-80">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <LineChart data={revenueChart}>
+                                    <LineChart data={revenueChart || []}>
                                         <CartesianGrid strokeDasharray="3 3" />
                                         <XAxis dataKey="month" />
                                         <YAxis />
@@ -219,7 +225,7 @@ export default function Dashboard({
                         <CardContent>
                             <div className="h-80">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart data={memberChart}>
+                                    <BarChart data={memberChart || []}>
                                         <CartesianGrid strokeDasharray="3 3" />
                                         <XAxis dataKey="month" />
                                         <YAxis />
@@ -260,14 +266,14 @@ export default function Dashboard({
                                             fill="#8884d8"
                                             dataKey="count"
                                         >
-                                            {paymentMethods.map(
+                                            {(paymentMethods || []).map(
                                                 (entry, index) => (
                                                     <Cell
                                                         key={`cell-${index}`}
                                                         fill={
                                                             COLORS[
-                                                                index %
-                                                                    COLORS.length
+                                                            index %
+                                                            COLORS.length
                                                             ]
                                                         }
                                                     />
@@ -288,29 +294,33 @@ export default function Dashboard({
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
-                                {recentTransactions.map((transaction) => (
-                                    <div
-                                        key={transaction.id}
-                                        className="flex items-center justify-between border-b pb-2"
-                                    >
-                                        <div>
-                                            <p className="font-medium">
-                                                {transaction.member_name}
-                                            </p>
-                                            <p className="text-sm text-gray-500">
-                                                {transaction.code}
-                                            </p>
+                                {(recentTransactions || []).map(
+                                    (transaction) => (
+                                        <div
+                                            key={transaction.id}
+                                            className="flex items-center justify-between border-b pb-2"
+                                        >
+                                            <div>
+                                                <p className="font-medium">
+                                                    {transaction.member_name}
+                                                </p>
+                                                <p className="text-sm text-gray-500">
+                                                    {transaction.code}
+                                                </p>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="font-semibold">
+                                                    {
+                                                        transaction.amount_formatted
+                                                    }
+                                                </p>
+                                                <p className="text-xs text-gray-500">
+                                                    {transaction.date}
+                                                </p>
+                                            </div>
                                         </div>
-                                        <div className="text-right">
-                                            <p className="font-semibold">
-                                                {transaction.amount_formatted}
-                                            </p>
-                                            <p className="text-xs text-gray-500">
-                                                {transaction.date}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ))}
+                                    ),
+                                )}
                             </div>
                         </CardContent>
                     </Card>
@@ -334,7 +344,7 @@ export default function Dashboard({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {recentMembers.map((member) => (
+                                    {(recentMembers || []).map((member) => (
                                         <tr
                                             key={member.id}
                                             className="border-b"
@@ -346,15 +356,14 @@ export default function Dashboard({
                                             <td>{member.plan}</td>
                                             <td>
                                                 <span
-                                                    className={`rounded-full px-2 py-1 text-xs ${
-                                                        member.status ===
-                                                        'active'
+                                                    className={`rounded-full px-2 py-1 text-xs ${member.status ===
+                                                            'active'
                                                             ? 'bg-green-100 text-green-800'
                                                             : member.status ===
                                                                 'pending'
-                                                              ? 'bg-yellow-100 text-yellow-800'
-                                                              : 'bg-gray-100 text-gray-800'
-                                                    }`}
+                                                                ? 'bg-yellow-100 text-yellow-800'
+                                                                : 'bg-gray-100 text-gray-800'
+                                                        }`}
                                                 >
                                                     {member.status}
                                                 </span>

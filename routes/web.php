@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EmailTemplateController;
+use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\DailyVisitorController;
 use App\Http\Controllers\KasirController;
+use App\Http\Controllers\Member\MemberDashboardController;
+use App\Http\Controllers\Member\MemberProfileController;
 use App\Http\Controllers\MemberCardController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberRegistrationController;
@@ -24,8 +27,19 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    // Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])
+        ->name('dashboard');
+     Route::get('/payment/{transaction}/success', [PaymentController::class, 'success'])
+    ->name('payment.success');
+
+    Route::get('/payment/{transaction}/error', [PaymentController::class, 'error'])->name('payment.error');
+
+    Route::get('/payment/{transaction}/pending', [PaymentController::class, 'pending'])->name('payment.pending');
 });
+
+// Route::middleware('auth')->get('/member/card-data', [App\Http\Controllers\Member\MemberProfileController::class, 'showCard'])
+//     ->name('member.card-data');
 
 Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(function () {
 
@@ -78,13 +92,7 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     ]);
 })->name('payment.checkout');
     // Status pages
-    Route::get('/payment/{transaction}/success', [PaymentController::class, 'success'])
-    ->name('payment.success');
-
-    Route::get('/payment/{transaction}/error', [PaymentController::class, 'error'])->name('payment.error');
-
-    Route::get('/payment/{transaction}/pending', [PaymentController::class, 'pending'])->name('payment.pending');
-
+   
     Route::get('/payment/{transaction}/status', [PaymentController::class, 'checkStatus'])->name('payment.status');
 
     Route::get('/payment/finish', [PaymentController::class, 'finish'])
@@ -183,6 +191,20 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     Route::get('/reports/renewals/export/pdf', [App\Http\Controllers\ReportController::class, 'exportRenewalsPDF'])
         ->name('reports.renewals.export.pdf');
 
+          
+    // USER MANAGEMENT
+    // USER MANAGEMENT
+    Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
+    Route::get('/users/create', [UserManagementController::class, 'create'])->name('users.create');
+    Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
+    Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
+    Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
+    Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
+    Route::post('/users/bulk-action', [UserManagementController::class, 'bulkAction'])->name('users.bulk-action');
+
+    Route::get('/profile/download-card', [MemberProfileController::class, 'downloadCard'])
+        ->name('profile.download-card');
 
 Route::get('/debug/midtrans/{transaction}', function ($transactionId) {
     $transaction = \App\Models\Transaction::find($transactionId);
@@ -213,8 +235,6 @@ Route::get('/debug/midtrans/{transaction}', function ($transactionId) {
         ]
     ]);
 });
-
-
 // Route untuk test callback simulation
 Route::get('/test-callback/{transaction}', function ($transactionId) {
     $transaction = \App\Models\Transaction::find($transactionId);
@@ -257,6 +277,50 @@ Route::get('/test-callback/{transaction}', function ($transactionId) {
             'mock_data' => $mockData,
         ], 500);
     }
+});
+
+
+Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->group(function () {
+    Route::get('/dashboard', [MemberDashboardController::class, 'index'])->name('dashboard');
+       // Self Renewal
+    Route::get('/renew', [App\Http\Controllers\Member\MemberRenewalController::class, 'index'])
+        ->name('renew');
+    Route::post('/renew/calculate', [App\Http\Controllers\Member\MemberRenewalController::class, 'calculate'])
+        ->name('renew.calculate');
+    Route::post('/renew/process', [App\Http\Controllers\Member\MemberRenewalController::class, 'process'])
+        ->name('renew.process');
+    Route::get('/renew/finish', [App\Http\Controllers\Member\MemberRenewalController::class, 'finish'])
+        ->name('renew.finish');
+
+          // Profile
+    Route::get('/profile', [App\Http\Controllers\Member\MemberProfileController::class, 'edit'])
+        ->name('profile');
+    Route::post('/profile', [App\Http\Controllers\Member\MemberProfileController::class, 'update'])
+        ->name('profile.update');
+    Route::post('/profile/upload-photo', [App\Http\Controllers\Member\MemberProfileController::class, 'uploadPhoto'])
+        ->name('profile.upload-photo');
+    Route::delete('/profile/delete-photo', [App\Http\Controllers\Member\MemberProfileController::class, 'deletePhoto'])
+        ->name('profile.delete-photo');
+    Route::post('/profile/update-password', [App\Http\Controllers\Member\MemberProfileController::class, 'updatePassword'])
+        ->name('profile.update-password');
+     Route::get('/profile/download-card', [App\Http\Controllers\Member\MemberProfileController::class, 'downloadCard'])
+        ->name('profile.download-card');
+
+         // Transactions
+    Route::get('/transactions', [App\Http\Controllers\Member\MemberTransactionController::class, 'index'])
+        ->name('transactions');
+    Route::get('/transactions/{id}', [App\Http\Controllers\Member\MemberTransactionController::class, 'show'])
+        ->name('transactions.show');
+    Route::get('/transactions/{id}/download', [App\Http\Controllers\Member\MemberTransactionController::class, 'download'])
+        ->name('transactions.download');
+
+  // Check-ins
+    Route::get('/checkins', [App\Http\Controllers\Member\MemberCheckinController::class, 'index'])
+        ->name('checkins');
+    Route::get('/checkins/{id}', [App\Http\Controllers\Member\MemberCheckinController::class, 'show'])
+        ->name('checkins.show');
+    // Route::get('/profile/download-card', [MemberProfileController::class, 'downloadCard'])
+    //     ->name('profile.download-card');
 });
 
 

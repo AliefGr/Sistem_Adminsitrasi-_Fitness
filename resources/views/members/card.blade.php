@@ -1,273 +1,69 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <meta charset="UTF-8">
-    <title>Member Card - {{ $member->name }}</title>
-    {{-- <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;700&display=swap" rel="stylesheet"> --}}
+    <meta charset="utf-8">
+    <title>Member Card</title>
     <style>
-        /* Reset untuk DomPDF */
-        * { 
-            margin: 0; 
-            padding: 0; 
-            box-sizing: border-box; 
-        }
-        @font-face {
-            font-family: 'SairaBlackItalic';
-            src: url('{{ public_path("fonts/Saira-BlackItalic.ttf") }}') format('truetype');
-            format('truetype');
-            font-weight: 900;   /* Black */
-            font-style: italic; /* Italic */
-        }
-        
-        @page { 
-            size: 85.6mm 53.98mm; /* Standard ID-1 card size */
-            margin: 0; 
-        }
-        
-        body { 
-            /* font-family: 'Arial', 'Helvetica', sans-serif;  */
-            font-family: 'SairaBlackItalic';
-            background: white;
-        }
-        
-        /* Container untuk setiap sisi kartu */
-        .card-page {
-            width: 85.6mm;
-            height: 53.98mm;
-            position: relative;
-            overflow: hidden;
-            page-break-after: always; /* Pisahkan halaman depan & belakang */
-        }
-        
-        /* Background image */
-        .card-background {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-        }
-        
-        /* Konten overlay di atas background */
-        .card-content {
-            position: relative;
-            z-index: 2;
-            width: 100%;
-            height: 100%;
-        }
-        
-        /* === FRONT CARD STYLING === */
-        /* Posisi untuk nama member (atas kanan) */
-        .member-name-front {
-            position: absolute;
-            top: 15mm;    /* Adjust sesuai gambar front.png */
-            right: 10mm;  /* Posisi kanan */
-            text-align: right;
-            font-size: 9pt;
-            font-weight: bold;
-            color: #ffffff; /* Warna putih untuk kontras */
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
-            max-width: 40mm;
-            line-height: 1.2;
-        }
-        
-        /* Info member lainnya (customize sesuai gambar) */
-        .member-info-front {
-            position: absolute;
-            bottom: 20mm;
-            left: 10mm;
-            font-size: 7pt;
-            color: #ffffff;
-            line-height: 1.3;
-        }
-        
-        .member-code-front {
-            font-weight: bold;
-            font-size: 8pt;
-            color: #FFD700; /* Warna emas untuk kode member */
-        }
-        
-        /* === BACK CARD STYLING === */
-        /* QR Code di kanan bawah */
-        .qr-container {
-            position: absolute;
-            bottom: 15mm;
-            right: 10mm;
-            width: 17mm;
-            height: 17mm;
-            background: white;
-            padding: 1mm;
-            border-radius: 2mm;
-            box-shadow: 0 1mm 2mm rgba(0,0,0,0.1);
-        }
-        
-        .qr-container img {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-        
-        /* Scan text di bawah QR */
-        .scan-text {
-            position: absolute;
-            bottom: 10mm;
-            right: 7mm;
-            width: 25mm;
-            text-align: center;
-            font-size: 5pt;
-            color: #fff;
-            font-weight: bold;
-        }
-        
-        /* Nama member di atas kanan (back side) */
-        .member-name-back {
-            position: absolute;
-            top: 15mm;
-            left: 1.6em;
-            font-family: 'SairaBlackItalic';
-            text-align: right;
-            font-size: 12pt;
-            font-weight: bold;
-            color: #d3d624;
-            line-height: 1.2;
-            padding: 1mm 2mm;
-            border-radius: 1mm;
-        }
-        
-        /* Additional info di back */
-        .additional-info {
-            position: absolute;
-            bottom: 40mm;
-            left: 10mm;
-            font-size: 6pt;
-            color: #333333;
-            line-height: 1.4;
-            background: rgba(255, 255, 255, 0.8);
-            padding: 2mm;
-            border-radius: 1mm;
-            max-width: 40mm;
-        }
-        
-        /* Utility classes */
-        .text-center { text-align: center; }
-        .uppercase { text-transform: uppercase; }
-        .bold { font-weight: bold; }
-        
-        /* Member photo styling untuk front */
-        .member-photo {
-            position: absolute;
-            top: 20mm;
-            left: 10mm;
-            width: 20mm;
-            height: 25mm;
-            border-radius: 2mm;
-            overflow: hidden;
-            border: 1mm solid white;
-            box-shadow: 0 1mm 2mm rgba(0,0,0,0.2);
-            background: #f0f0f0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .member-photo img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-        
-        .no-photo {
-            font-size: 6pt;
-            color: #666;
-            text-align: center;
-            padding: 2mm;
-        }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; }
+        .card { width: 242.65pt; height: 153.07pt; border-radius: 10pt; overflow: hidden; position: relative; }
+        .front, .back { width: 242.65pt; height: 153.07pt; position: relative; }
+        .front { background: linear-gradient(135deg, #d3d622, #b6b80f); color: #111; }
+        .back { background: linear-gradient(135deg, #222, #444); color: #fff; }
+        .row { display: flex; gap: 12pt; padding: 12pt; }
+        .info { position: absolute; left: 12pt; right: 12pt; bottom: 12pt; }
+        .label { font-size: 8pt; opacity: 0.8; }
+        .value { font-size: 12pt; font-weight: bold; }
+        .badge { display: inline-block; padding: 3pt 6pt; border-radius: 6pt; font-size: 8pt; background: rgba(255,255,255,0.25); color: #fff; }
+        .qr { width: 64pt; height: 64pt; background: #fff; padding: 4pt; border-radius: 6pt; }
+        .photo { width: 50pt; height: 50pt; border-radius: 6pt; overflow: hidden; background: #eee; }
+        .title { position: absolute; top: 10pt; right: 12pt; font-weight: bold; font-size: 10pt; }
+        .brand { position: absolute; top: 10pt; left: 12pt; font-weight: bold; font-size: 12pt; }
+        .grid { display: grid; grid-template-columns: 1fr; gap: 6pt; }
     </style>
 </head>
 <body>
-    <!-- ==================== HALAMAN 1: DEPAN KARTU ==================== -->
-    <div class="card-page">
-        <!-- Background image depan -->
-        <img src="{{ $backgroundFront }}" class="card-background" alt="Card Front">
-        
-        <div class="card-content">
-            <!-- Foto member (jika ada) -->
-            {{-- @if($photoBase64)
-            <div class="member-photo">
-                <img src="{{ $photoBase64 }}" alt="{{ $member->name }}">
+    <!-- FRONT -->
+    <div class="card front">
+        <div class="brand">BANDY GYM</div>
+        <div class="title">MEMBER CARD</div>
+        <div class="row" style="position:absolute; top:45pt;">
+            <div class="photo">
+                @if(!empty($photoBase64))
+                    <img src="{{ $photoBase64 }}" alt="Photo" style="width:100%; height:100%; object-fit:cover;">
+                @endif
             </div>
-            @else
-            <div class="member-photo">
-                <div class="no-photo">NO<br>PHOTO</div>
-            </div>
-            @endif
-            
-            <!-- Nama member di atas kanan -->
-            <div class="member-name-front uppercase bold">
-                {{ $member->name }}
-            </div>
-             --}}
-            <!-- Info member lainnya -->
-            <div class="member-info-front">
-                {{-- <div class="member-code-front">
-                    ID: {{ $member->member_code }}
-                </div> --}}
-                {{-- <div style="margin-top: 1mm;">
-                    Member Since: {{ $member->created_at->format('d/m/Y') }}
-                </div> --}}
-                {{-- <div>
-                    Status: <span class="bold {{ $member->status === 'active' ? 'text-green' : 'text-red' }}">
-                        {{ strtoupper($member->status) }}
-                    </span>
-                </div> --}}
-                {{-- @if($member->expiry_date)
+            <div class="grid">
                 <div>
-                    Expires: {{ $member->expiry_date->format('d M Y') }}
+                    <div class="label">NAME</div>
+                    <div class="value">{{ $member->name }}</div>
                 </div>
-                @endif --}}
+                <div>
+                    <div class="label">MEMBER CODE</div>
+                    <div class="value">{{ $member->member_code }}</div>
+                </div>
             </div>
         </div>
+        <div class="info">
+            <span class="badge">Printed: {{ $printDate ?? date('d M Y H:i') }}</span>
+        </div>
     </div>
-    
-    <!-- ==================== HALAMAN 2: BELAKANG KARTU ==================== -->
-    <div class="card-page">
-        <!-- Background image belakang -->
-        <img src="{{ $backgroundBack }}" class="card-background" alt="Card Back">
-        
-        <div class="card-content">
-            <!-- Nama member di atas kanan (back side) -->
-            <div class="member-name-back uppercase bold">
-                {{ $member->name }}
+
+    <!-- BACK -->
+    <div class="card back" style="margin-top: 12pt;">
+        <div class="brand">BANDY GYM</div>
+        <div class="title">SCAN FOR CHECK-IN</div>
+        <div class="row" style="justify-content: space-between; align-items: flex-end; position:absolute; bottom: 12pt; left:12pt; right:12pt;">
+            <div>
+                <div class="label">MEMBER</div>
+                <div class="value">{{ $member->name }}</div>
+                <div class="label" style="margin-top:4pt;">STATUS</div>
+                <div class="value" style="font-size:10pt;">
+                    {{ strtoupper($member->status ?? 'active') }}
+                </div>
             </div>
-            
-            <!-- Additional info -->
-            {{-- <div class="additional-info">
-                <div class="bold">BANDY GYM MEMBER</div>
-                <div style="margin-top: 1mm;">
-                    Code: {{ $member->member_code }}
-                </div>
-                <div>
-                    Phone: {{ $member->phone ?? '-' }}
-                </div>
-                <div>
-                    Plan: {{ $member->membershipPlan->name ?? 'Standard' }}
-                </div>
-                @if($member->expiry_date)
-                <div class="bold">
-                    Valid until: {{ $member->expiry_date->format('M Y') }}
-                </div>
-                @endif
-            </div> --}}
-            
-            <!-- QR Code di kanan bawah -->
-            <div class="qr-container">
-                <img src="{{ $qrCodeBase64 }}" alt="QR Code for {{ $member->member_code }}">
-            </div>
-            
-            <!-- Scan text -->
-            <div class="scan-text">
-                SCAN FOR<br>CHECK-IN
+            <div class="qr">
+                <img src="{{ $qrCodeBase64 }}" alt="QR" style="width:100%; height:100%; object-fit:contain;">
             </div>
         </div>
     </div>

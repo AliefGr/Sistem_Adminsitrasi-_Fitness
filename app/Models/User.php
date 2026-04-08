@@ -37,6 +37,8 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    public function member() { return $this->hasOne(Member::class); }
+
     /**
      * Get the attributes that should be cast.
      *

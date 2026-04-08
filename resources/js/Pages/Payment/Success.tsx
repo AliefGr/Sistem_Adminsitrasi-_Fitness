@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -16,6 +16,7 @@ import {
     Copy,
     CreditCard,
     Download,
+    Home,
     Loader2,
     Printer,
     QrCode,
@@ -34,11 +35,18 @@ export default function Success({
     member: initialMember,
     title,
 }: any) {
+    const { auth } = usePage().props;
     const [transaction, setTransaction] = useState(initialTransaction);
     const [member, setMember] = useState(initialMember);
     const [pollingCount, setPollingCount] = useState(0);
     const [error, setError] = useState(null);
     const [copied, setCopied] = useState(false);
+
+    // Cek role user
+    const isStaff = auth?.user?.roles?.some((role: string) =>
+        ['super-admin', 'admin', 'kasir'].includes(role),
+    );
+    const isMember = auth?.user?.roles?.includes('member');
 
     // Animasi variants
     const fadeIn = {
@@ -52,16 +60,12 @@ export default function Success({
 
     // Polling untuk cek status
     useEffect(() => {
-        // Kalau sudah completed, stop
         if (
             transaction?.status === 'completed' ||
             transaction?.payment_status === 'paid'
         ) {
-            console.log('✅ Payment already completed');
             return;
         }
-
-        console.log('🔄 Starting polling for transaction:', transaction?.id);
 
         const interval = setInterval(async () => {
             try {
@@ -77,37 +81,24 @@ export default function Success({
                     },
                 );
 
-                console.log('📡 Polling response:', response.data);
-
                 if (response.data.success) {
                     const newStatus = response.data.transaction?.status;
 
-                    // Update state
                     setTransaction((prev) => ({
                         ...prev,
                         status: newStatus,
                         payment_status: newStatus,
                     }));
 
-                    // Update member jika ada
                     if (response.data.member) {
                         setMember(response.data.member);
                     }
 
-                    // Kalau sudah completed, stop polling dan kasih notif
                     if (newStatus === 'completed' || newStatus === 'paid') {
-                        console.log('✅ Payment completed! Stopping polling.');
                         clearInterval(interval);
-
                         toast.success('Pembayaran berhasil dikonfirmasi!', {
                             description: 'Transaksi telah selesai diproses.',
-                            icon: '🎉',
                         });
-
-                        // Trigger confetti
-                        if (typeof window !== 'undefined') {
-                            // Bisa tambah confetti library kalau mau
-                        }
                     }
 
                     setPollingCount((prev) => prev + 1);
@@ -122,7 +113,6 @@ export default function Success({
             }
         }, 2000);
 
-        // Stop setelah 5 menit
         const timeout = setTimeout(() => {
             clearInterval(interval);
             setError('Waktu tunggu habis. Silakan refresh halaman.');
@@ -141,9 +131,7 @@ export default function Success({
     const handleCopyInvoice = () => {
         navigator.clipboard.writeText(transaction?.transaction_code || '');
         setCopied(true);
-        toast.success('Transaction code copied!', {
-            description: 'Kode transaksi telah disalin ke clipboard.',
-        });
+        toast.success('Transaction code copied!');
         setTimeout(() => setCopied(false), 2000);
     };
 
@@ -192,16 +180,34 @@ export default function Success({
     // Get status text
     const getStatusText = () => {
         if (isCompleted) return 'Completed';
-        if (isPending) return 'Processing';
+        if (isPending) return 'Pending';
         if (isFailed) return 'Failed';
         return 'Unknown';
+    };
+
+    // Get redirect link berdasarkan role
+    const getRedirectLink = () => {
+        if (isStaff) return '/kasir';
+        if (isMember) return '/member/dashboard';
+        return '/dashboard';
+    };
+
+    const getRedirectText = () => {
+        if (isStaff) return 'Back to Kasir';
+        if (isMember) return 'Back to Member Dashboard';
+        return 'Back to Dashboard';
+    };
+
+    const getRedirectIcon = () => {
+        if (isStaff) return <ArrowRight className="h-5 w-5" />;
+        return <Home className="h-5 w-5" />;
     };
 
     return (
         <AppLayout>
             <Head title={title || 'Payment Status'} />
 
-            <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 p-4 md:p-6">
+            <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 p-4 md:p-6 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
                 <div className="mx-auto max-w-3xl">
                     {/* Animated Progress Bar untuk pending */}
                     <AnimatePresence>
@@ -212,18 +218,18 @@ export default function Success({
                                 exit={{ opacity: 0, y: -20 }}
                                 className="mb-6"
                             >
-                                <Card className="border-2 border-yellow-200 bg-gradient-to-r from-yellow-50 to-amber-50">
+                                <Card className="border-2 border-yellow-200 bg-gradient-to-r from-yellow-50 to-amber-50 dark:border-yellow-800 dark:from-yellow-950 dark:to-amber-950">
                                     <CardContent className="p-4">
                                         <div className="flex items-center gap-3">
                                             <div className="rounded-full bg-yellow-500 p-2">
                                                 <Loader2 className="h-5 w-5 animate-spin text-white" />
                                             </div>
                                             <div className="flex-1">
-                                                <p className="font-semibold text-yellow-800">
+                                                <p className="font-semibold text-yellow-800 dark:text-yellow-200">
                                                     Menunggu Konfirmasi
                                                     Pembayaran
                                                 </p>
-                                                <p className="text-sm text-yellow-600">
+                                                <p className="text-sm text-yellow-600 dark:text-yellow-400">
                                                     Polling ke-{pollingCount} •
                                                     Status:{' '}
                                                     {transaction?.status}
@@ -250,11 +256,11 @@ export default function Success({
                                 exit={{ opacity: 0, scale: 0.9 }}
                                 className="mb-6"
                             >
-                                <Card className="border-2 border-red-200 bg-red-50">
+                                <Card className="border-2 border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950">
                                     <CardContent className="p-4">
                                         <div className="flex items-center gap-3">
-                                            <XCircle className="h-5 w-5 text-red-500" />
-                                            <p className="text-red-700">
+                                            <XCircle className="h-5 w-5 text-red-500 dark:text-red-400" />
+                                            <p className="text-red-700 dark:text-red-300">
                                                 {error}
                                             </p>
                                             <Button
@@ -282,7 +288,7 @@ export default function Success({
                         className="mb-8 pt-8 text-center"
                     >
                         <motion.div
-                            className="mb-4 inline-flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-green-400 to-green-600 shadow-lg"
+                            className="mb-4 inline-flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-green-400 to-green-600 shadow-lg dark:from-green-600 dark:to-green-800"
                             animate={{ scale: [1, 1.1, 1] }}
                             transition={{ duration: 0.5, delay: 0.2 }}
                         >
@@ -296,7 +302,7 @@ export default function Success({
                         </motion.div>
 
                         <motion.h1
-                            className="mb-2 bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-4xl font-bold text-transparent"
+                            className="mb-2 bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-4xl font-bold text-transparent dark:from-gray-200 dark:to-gray-400"
                             variants={fadeIn}
                         >
                             {isCompleted
@@ -306,7 +312,10 @@ export default function Success({
                                   : 'Payment Receipt'}
                         </motion.h1>
 
-                        <motion.p className="text-gray-600" variants={fadeIn}>
+                        <motion.p
+                            className="text-gray-600 dark:text-gray-400"
+                            variants={fadeIn}
+                        >
                             {isCompleted
                                 ? 'Thank you for your payment. Transaction has been completed.'
                                 : isPending
@@ -321,10 +330,10 @@ export default function Success({
                         initial="hidden"
                         animate="visible"
                     >
-                        <Card className="overflow-hidden border-0 shadow-xl">
+                        <Card className="overflow-hidden border-0 shadow-xl dark:bg-gray-800">
                             {/* Card Header with Gradient */}
-                            <div className="bg-gradient-to-r from-gray-900 to-gray-800 p-6 text-white">
-                                <div className="flex items-start justify-between">
+                            <div className="bg-gradient-to-r from-gray-900 to-gray-800 p-6 text-white dark:from-gray-950 dark:to-gray-900">
+                                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                                     <motion.div variants={fadeIn}>
                                         <h2 className="text-2xl font-bold">
                                             Payment Receipt
@@ -335,9 +344,9 @@ export default function Success({
                                     </motion.div>
                                     <motion.div
                                         variants={fadeIn}
-                                        className="text-right"
+                                        className="text-left sm:text-right"
                                     >
-                                        <div className="rounded-lg bg-white/10 px-4 py-2 font-mono text-lg">
+                                        <div className="rounded-lg bg-white/10 px-4 py-2 font-mono text-sm sm:text-lg">
                                             {transaction?.transaction_code}
                                         </div>
                                         <Badge
@@ -364,40 +373,45 @@ export default function Success({
                                             className="grid grid-cols-1 gap-6 md:grid-cols-2"
                                         >
                                             <div className="space-y-2">
-                                                <div className="flex items-center gap-2 text-gray-600">
+                                                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
                                                     <User className="h-4 w-4" />
                                                     <span className="font-medium">
                                                         Member Information
                                                     </span>
                                                 </div>
-                                                <div className="rounded-lg border bg-gray-50 p-4">
-                                                    <p className="text-lg font-semibold">
+                                                <div className="rounded-lg border bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
+                                                    <p className="text-lg font-semibold dark:text-white">
                                                         {member?.name}
                                                     </p>
-                                                    <p className="text-sm text-gray-500">
+                                                    <p className="text-sm text-gray-500 dark:text-gray-400">
                                                         {member?.member_code}
                                                     </p>
-                                                    <p className="text-sm text-gray-500">
+                                                    <p className="text-sm text-gray-500 dark:text-gray-400">
                                                         {member?.email}
                                                     </p>
                                                 </div>
                                             </div>
 
                                             <div className="space-y-2">
-                                                <div className="flex items-center gap-2 text-gray-600">
+                                                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
                                                     <Calendar className="h-4 w-4" />
                                                     <span className="font-medium">
                                                         Membership Status
                                                     </span>
                                                 </div>
-                                                <div className="rounded-lg border bg-gray-50 p-4">
+                                                <div className="rounded-lg border bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
                                                     <Badge
-                                                        className={`mb-2 ${member?.status === 'active' ? 'bg-green-500' : 'bg-yellow-500'}`}
+                                                        className={`mb-2 ${
+                                                            member?.status ===
+                                                            'active'
+                                                                ? 'bg-green-500'
+                                                                : 'bg-yellow-500'
+                                                        }`}
                                                     >
                                                         {member?.status?.toUpperCase()}
                                                     </Badge>
                                                     {member?.membership_expiry && (
-                                                        <p className="text-sm">
+                                                        <p className="text-sm dark:text-gray-300">
                                                             Valid until:{' '}
                                                             {new Date(
                                                                 member.membership_expiry,
@@ -420,16 +434,16 @@ export default function Success({
 
                                     {/* Payment Details */}
                                     <motion.div variants={fadeIn}>
-                                        <h3 className="mb-3 flex items-center gap-2 font-semibold">
+                                        <h3 className="mb-3 flex items-center gap-2 font-semibold dark:text-white">
                                             <CreditCard className="h-4 w-4" />
                                             Payment Details
                                         </h3>
-                                        <div className="space-y-3 rounded-lg border bg-gradient-to-br from-gray-50 to-white p-5">
-                                            <div className="flex justify-between">
-                                                <span className="text-gray-600">
+                                        <div className="space-y-3 rounded-lg border bg-gradient-to-br from-gray-50 to-white p-5 dark:border-gray-700 dark:from-gray-800 dark:to-gray-900">
+                                            <div className="flex flex-col justify-between gap-1 sm:flex-row">
+                                                <span className="text-gray-600 dark:text-gray-400">
                                                     Payment Method
                                                 </span>
-                                                <span className="flex items-center gap-1 font-medium capitalize">
+                                                <span className="flex items-center gap-1 font-medium capitalize dark:text-white">
                                                     {transaction?.payment_method ===
                                                     'midtrans' ? (
                                                         <>
@@ -443,11 +457,11 @@ export default function Success({
                                                 </span>
                                             </div>
 
-                                            <div className="flex justify-between">
-                                                <span className="text-gray-600">
+                                            <div className="flex flex-col justify-between gap-1 sm:flex-row">
+                                                <span className="text-gray-600 dark:text-gray-400">
                                                     Transaction Date
                                                 </span>
-                                                <span>
+                                                <span className="dark:text-gray-300">
                                                     {transaction?.paid_at
                                                         ? new Date(
                                                               transaction.paid_at,
@@ -478,13 +492,13 @@ export default function Success({
                                                 </span>
                                             </div>
 
-                                            <div className="flex justify-between">
-                                                <span className="text-gray-600">
+                                            <div className="flex flex-col justify-between gap-1 sm:flex-row">
+                                                <span className="text-gray-600 dark:text-gray-400">
                                                     Transaction Type
                                                 </span>
                                                 <Badge
                                                     variant="outline"
-                                                    className="capitalize"
+                                                    className="capitalize dark:border-gray-600 dark:text-gray-300"
                                                 >
                                                     {transaction?.type?.replace(
                                                         '_',
@@ -493,10 +507,12 @@ export default function Success({
                                                 </Badge>
                                             </div>
 
-                                            <Separator className="my-2" />
+                                            <Separator className="my-2 dark:bg-gray-700" />
 
-                                            <div className="flex justify-between text-2xl font-bold">
-                                                <span>Total Paid</span>
+                                            <div className="flex flex-col justify-between gap-1 text-2xl font-bold sm:flex-row">
+                                                <span className="dark:text-white">
+                                                    Total Paid
+                                                </span>
                                                 <span className="bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
                                                     Rp{' '}
                                                     {transaction?.total_amount?.toLocaleString(
@@ -509,14 +525,14 @@ export default function Success({
 
                                     {/* Quick Actions */}
                                     <motion.div variants={fadeIn}>
-                                        <h3 className="mb-3 flex items-center gap-2 font-semibold">
+                                        <h3 className="mb-3 flex items-center gap-2 font-semibold dark:text-white">
                                             <Sparkles className="h-4 w-4" />
                                             Quick Actions
                                         </h3>
                                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                             <Button
                                                 variant="outline"
-                                                className="h-auto flex-col gap-1 py-3 hover:border-green-500 hover:text-green-600"
+                                                className="h-auto flex-col gap-1 py-3 hover:border-green-500 hover:text-green-600 dark:border-gray-700 dark:hover:border-green-500 dark:hover:text-green-400"
                                                 onClick={handlePrint}
                                             >
                                                 <Printer className="h-5 w-5" />
@@ -527,7 +543,7 @@ export default function Success({
 
                                             <Button
                                                 variant="outline"
-                                                className="h-auto flex-col gap-1 py-3 hover:border-blue-500 hover:text-blue-600"
+                                                className="h-auto flex-col gap-1 py-3 hover:border-blue-500 hover:text-blue-600 dark:border-gray-700 dark:hover:border-blue-500 dark:hover:text-blue-400"
                                                 onClick={handleCopyInvoice}
                                             >
                                                 <Copy className="h-5 w-5" />
@@ -540,7 +556,7 @@ export default function Success({
 
                                             <Button
                                                 variant="outline"
-                                                className="h-auto flex-col gap-1 py-3 hover:border-purple-500 hover:text-purple-600"
+                                                className="h-auto flex-col gap-1 py-3 hover:border-purple-500 hover:text-purple-600 dark:border-gray-700 dark:hover:border-purple-500 dark:hover:text-purple-400"
                                                 onClick={handleDownloadReceipt}
                                             >
                                                 <Download className="h-5 w-5" />
@@ -551,7 +567,7 @@ export default function Success({
 
                                             <Button
                                                 variant="outline"
-                                                className="h-auto flex-col gap-1 py-3 hover:border-orange-500 hover:text-orange-600"
+                                                className="h-auto flex-col gap-1 py-3 hover:border-orange-500 hover:text-orange-600 dark:border-gray-700 dark:hover:border-orange-500 dark:hover:text-orange-400"
                                                 onClick={handleShare}
                                             >
                                                 <Share2 className="h-5 w-5" />
@@ -562,27 +578,26 @@ export default function Success({
                                         </div>
                                     </motion.div>
 
-                                    {/* QR Code for Daily Visitor */}
-                                    {transaction?.type === 'daily_visitor' &&
-                                        transaction?.qr_code && (
-                                            <motion.div variants={fadeIn}>
-                                                <h3 className="mb-3 flex items-center gap-2 font-semibold">
-                                                    <QrCode className="h-4 w-4" />
-                                                    QR Code Check-in
-                                                </h3>
-                                                <div className="flex justify-center rounded-lg border-2 border-dashed bg-white p-6">
-                                                    <div className="text-center">
-                                                        <QrCode className="mx-auto h-32 w-32 text-gray-800" />
-                                                        <p className="mt-2 text-sm text-gray-600">
-                                                            Show this QR code at
-                                                            the gym entrance
-                                                        </p>
-                                                    </div>
+                                    {/* QR Code untuk Daily Visitor */}
+                                    {transaction?.type === 'daily_visitor' && (
+                                        <motion.div variants={fadeIn}>
+                                            <h3 className="mb-3 flex items-center gap-2 font-semibold dark:text-white">
+                                                <QrCode className="h-4 w-4" />
+                                                QR Code Check-in
+                                            </h3>
+                                            <div className="flex justify-center rounded-lg border-2 border-dashed bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+                                                <div className="text-center">
+                                                    <QrCode className="mx-auto h-32 w-32 text-gray-800 dark:text-gray-300" />
+                                                    <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                                                        Show this QR code at the
+                                                        gym entrance
+                                                    </p>
                                                 </div>
-                                            </motion.div>
-                                        )}
+                                            </div>
+                                        </motion.div>
+                                    )}
 
-                                    {/* Navigation */}
+                                    {/* Navigation - ROLE BASED */}
                                     <motion.div
                                         variants={fadeIn}
                                         className="pt-6"
@@ -591,9 +606,9 @@ export default function Success({
                                             asChild
                                             className="h-12 w-full gap-2 bg-gradient-to-r from-green-600 to-emerald-600 text-lg hover:from-green-700 hover:to-emerald-700"
                                         >
-                                            <Link href="/kasir">
-                                                Back to Kasir Dashboard
-                                                <ArrowRight className="h-5 w-5" />
+                                            <Link href={getRedirectLink()}>
+                                                {getRedirectText()}
+                                                {getRedirectIcon()}
                                             </Link>
                                         </Button>
                                     </motion.div>
@@ -601,7 +616,7 @@ export default function Success({
                                     {/* Footer */}
                                     <motion.div
                                         variants={fadeIn}
-                                        className="pt-4 text-center text-sm text-gray-500"
+                                        className="pt-4 text-center text-sm text-gray-500 dark:text-gray-500"
                                     >
                                         <p>
                                             This receipt has been recorded in
@@ -611,7 +626,7 @@ export default function Success({
                                             Please keep this information for
                                             your records.
                                         </p>
-                                        <p className="mt-2 text-xs text-gray-400">
+                                        <p className="mt-2 text-xs text-gray-400 dark:text-gray-600">
                                             Transaction ID: {transaction?.id} •{' '}
                                             {new Date().toLocaleString()}
                                         </p>
@@ -627,11 +642,11 @@ export default function Success({
             <style>
                 {`
                     @media print {
+                        body {
+                            background: white !important;
+                        }
                         .no-print {
                             display: none !important;
-                        }
-                        body {
-                            background: white;
                         }
                         .print-only {
                             display: block !important;
