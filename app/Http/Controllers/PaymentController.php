@@ -7,9 +7,13 @@ use App\Models\Member;
 use App\Models\DailyVisitor;
 use App\Models\RenewalTransaction;
 use App\Models\Invoice;
+use App\Models\User;
+use App\Mail\WelcomeMemberMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Midtrans\Config;
 use Midtrans\Snap;
@@ -371,10 +375,48 @@ class PaymentController extends Controller
             'status' => 'active',
             'payment_status' => 'paid',
         ]);
-        
-        // Send welcome email
-        // $this->sendWelcomeEmail($member);
-        
+
+        // Kirim welcome email dengan temporary password baru
+        try {
+            $user = $member->user;
+            if ($user) {
+                $newPassword = Str::random(12);
+                $user->update(['password' => Hash::make($newPassword)]);
+
+                $plan = $member->membershipPlan;
+                $emailData = [
+                    'user' => ['name' => $user->name, 'email' => $user->email],
+                    'password' => $newPassword,
+                    'member' => [
+                        'member_code' => $member->member_code,
+                        'card_number' => $member->card_number,
+                        'membership_expiry' => $member->membership_expiry 
+                            ? $member->membership_expiry->format('d F Y') 
+                            : '-',
+                        'join_date' => $member->join_date 
+                            ? $member->join_date->format('d F Y') 
+                            : now()->format('d F Y'),
+                    ],
+                    'membership_plan' => [
+                        'name' => $plan ? $plan->name : 'Member',
+                        'price' => $plan ? 'Rp ' . number_format($plan->price, 0, ',', '.') : '-',
+                        'duration' => $plan ? $plan->duration_days . ' hari' : '-',
+                    ],
+                    'gym_info' => [
+                        'name' => 'Bandy Gym',
+                        'address' => 'Jl. Contoh No. 123, Kota Anda',
+                        'phone' => '(021) 1234-5678',
+                    ],
+                ];
+
+                Mail::to($user->email)->send(new WelcomeMemberMail($emailData));
+                Log::info('✅ Welcome email sent after Midtrans payment: ' . $user->email);
+            }
+        } catch (\Exception $e) {
+            Log::error('❌ Failed to send welcome email after payment: ' . $e->getMessage());
+            // Email gagal tidak boleh rollback transaksi
+        }
+
         Log::info('Member registration completed:', [
             'member_id' => $member->id,
             'transaction_id' => $transaction->id,
@@ -677,14 +719,18 @@ public function success(Transaction $transaction)
     
     // Get payable
     $payable = $this->getPayableFromTransaction($transaction);
+
+    // Ambil email_sent dari session (dikirim oleh MemberRegistrationController)
+    $emailSent = session('email_sent', null);
     
     return Inertia::render('Payment/Success', [
         'transaction' => $transaction,
-        'member' => $payable, // ✅ Kirim sebagai 'member' untuk Success.tsx
+        'member' => $payable,
         'payable' => $payable,
         'payment_method' => $transaction->payment_method,
         'type' => $transaction->type,
         'title' => 'Pembayaran Berhasil!',
+        'email_sent' => $emailSent, // ✅ null = email sent by Midtrans callback, true/false = cash payment
     ]);
 }
     

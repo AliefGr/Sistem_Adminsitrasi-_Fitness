@@ -1,17 +1,66 @@
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link } from '@inertiajs/react';
-import { Calendar, Mail, Phone, Plus } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    Calendar,
+    ChevronLeft,
+    ChevronRight,
+    Edit,
+    Eye,
+    Plus,
+    Search,
+    Trash2,
+    X,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+
+// Simple debounce hook
+function useDebounce<T>(value: T, delay: number): T {
+    const [debouncedValue, setDebouncedValue] = useState<T>(value);
+
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setDebouncedValue(value);
+        }, delay);
+
+        return () => {
+            clearTimeout(handler);
+        };
+    }, [value, delay]);
+
+    return debouncedValue;
+}
 
 interface Member {
     id: string;
@@ -23,6 +72,7 @@ interface Member {
     status: string;
     member_type: string;
     membership_expiry: string;
+    photo_url?: string;
     membership_plan: {
         name: string;
     };
@@ -35,15 +85,44 @@ interface Props {
     members: {
         data: Member[];
         links: any[];
-        meta: any;
+        current_page: number;
+        last_page: number;
+        total: number;
+        per_page: number;
     };
+    stats: {
+        total: number;
+        active: number;
+        expired: number;
+        trainer_assigned: number;
+    };
+    filters: {
+        search?: string;
+        status?: string;
+        plan?: string;
+    };
+    membershipPlans: Array<{ id: string; name: string }>;
 }
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Members', href: '/members' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Members', href: '/members' }];
 
-export default function MembersIndex({ members }: Props) {
+export default function MembersIndex({
+    members,
+    stats,
+    filters,
+    membershipPlans,
+}: Props) {
+    const [search, setSearch] = useState(filters.search || '');
+    const [deleteId, setDeleteId] = useState<string | null>(null);
+    const debouncedSearch = useDebounce(search, 500);
+
+    // Effect to trigger search when debounced value changes
+    useEffect(() => {
+        if (debouncedSearch !== (filters.search || '')) {
+            handleFilterChange('search', debouncedSearch);
+        }
+    }, [debouncedSearch]);
+
     const getStatusColor = (status: string) => {
         const colors = {
             active: 'bg-green-100 text-green-800',
@@ -66,14 +145,52 @@ export default function MembersIndex({ members }: Props) {
     };
 
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('id-ID');
+        return new Date(date).toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+        });
+    };
+
+    const handleFilterChange = (key: string, value: string) => {
+        const newFilters = { ...filters, [key]: value };
+        if (!value) delete newFilters[key as keyof typeof newFilters];
+
+        router.get('/members', newFilters, {
+            preserveState: true,
+            replace: true,
+        });
+    };
+
+    const onSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setSearch(e.target.value);
+    };
+
+    const clearFilters = () => {
+        setSearch('');
+        router.get('/members', {}, { replace: true });
+    };
+
+    const handleDelete = () => {
+        if (!deleteId) return;
+
+        router.delete(`/members/${deleteId}`, {
+            onSuccess: () => {
+                toast.success('Member deleted successfully');
+                setDeleteId(null);
+            },
+            onError: () => {
+                toast.error('Failed to delete member');
+                setDeleteId(null);
+            },
+        });
     };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Members" />
 
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
+            <div className="flex h-full flex-1 flex-col gap-6 p-4">
                 {/* Header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1">
@@ -100,16 +217,14 @@ export default function MembersIndex({ members }: Props) {
                             <CardTitle className="text-sm font-medium">
                                 Total Members
                             </CardTitle>
-                            <div className="h-4 w-4 text-muted-foreground">
-                                👥
-                            </div>
+                            <span className="text-xl">👥</span>
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">
-                                {members?.meta?.total ?? 0}
+                                {stats.total}
                             </div>
                             <p className="text-xs text-muted-foreground">
-                                All registered members
+                                Registered in system
                             </p>
                         </CardContent>
                     </Card>
@@ -119,17 +234,11 @@ export default function MembersIndex({ members }: Props) {
                             <CardTitle className="text-sm font-medium">
                                 Active Members
                             </CardTitle>
-                            <div className="h-4 w-4 text-muted-foreground">
-                                ✅
-                            </div>
+                            <span className="text-xl">✅</span>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">
-                                {
-                                    members.data.filter(
-                                        (m) => m.status === 'active',
-                                    ).length
-                                }
+                            <div className="text-2xl font-bold text-green-600">
+                                {stats.active}
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 Currently active
@@ -142,17 +251,11 @@ export default function MembersIndex({ members }: Props) {
                             <CardTitle className="text-sm font-medium">
                                 Expired
                             </CardTitle>
-                            <div className="h-4 w-4 text-muted-foreground">
-                                ⚠️
-                            </div>
+                            <span className="text-xl">⚠️</span>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">
-                                {
-                                    members.data.filter((m) =>
-                                        isExpired(m.membership_expiry),
-                                    ).length
-                                }
+                            <div className="text-2xl font-bold text-red-600">
+                                {stats.expired}
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 Need renewal
@@ -165,13 +268,11 @@ export default function MembersIndex({ members }: Props) {
                             <CardTitle className="text-sm font-medium">
                                 Trainer Assigned
                             </CardTitle>
-                            <div className="h-4 w-4 text-muted-foreground">
-                                💪
-                            </div>
+                            <span className="text-xl">💪</span>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">
-                                {members.data.filter((m) => m.trainer).length}
+                            <div className="text-2xl font-bold text-blue-600">
+                                {stats.trainer_assigned}
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 With personal trainer
@@ -180,126 +281,305 @@ export default function MembersIndex({ members }: Props) {
                     </Card>
                 </div>
 
-                {/* Members List */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Member List</CardTitle>
-                        <CardDescription>
-                            All registered members of your gym
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-4">
-                            {members.data.map((member) => (
-                                <div
-                                    key={member.id}
-                                    className="flex items-center justify-between rounded-lg border p-4"
-                                >
-                                    <div className="flex items-center gap-4">
-                                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                                            {member.name
-                                                .charAt(0)
-                                                .toUpperCase()}
-                                        </div>
-                                        <div className="space-y-1">
-                                            <div className="flex items-center gap-2">
-                                                <h4 className="font-semibold">
-                                                    {member.name}
-                                                </h4>
-                                                <Badge
-                                                    variant="secondary"
-                                                    className={getStatusColor(
-                                                        member.status,
-                                                    )}
-                                                >
-                                                    {member.status}
-                                                </Badge>
-                                                <Badge
-                                                    variant="outline"
-                                                    className={getTypeColor(
-                                                        member.member_type,
-                                                    )}
-                                                >
-                                                    {member.member_type}
-                                                </Badge>
-                                                {isExpired(
-                                                    member.membership_expiry,
-                                                ) && (
-                                                    <Badge variant="destructive">
-                                                        Expired
-                                                    </Badge>
-                                                )}
-                                            </div>
-                                            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                                                <div className="flex items-center gap-1">
-                                                    <Mail className="h-3 w-3" />
-                                                    {member.email}
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                    <Phone className="h-3 w-3" />
-                                                    {member.phone}
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                    <Calendar className="h-3 w-3" />
-                                                    Expires:{' '}
-                                                    {formatDate(
-                                                        member.membership_expiry,
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div className="text-xs text-muted-foreground">
-                                                Plan:{' '}
-                                                {member.membership_plan.name} •
-                                                Code: {member.member_code}
-                                                {member.trainer &&
-                                                    ` • Trainer: ${member.trainer.name}`}
-                                            </div>
-                                        </div>
-                                    </div>
+                {/* Filters */}
+                <div className="flex flex-col gap-4 md:flex-row md:items-center">
+                    <div className="relative flex-1">
+                        <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            placeholder="Search name, email, or code..."
+                            value={search}
+                            onChange={onSearchChange}
+                            className="pl-10"
+                        />
+                    </div>
 
-                                    <div className="flex items-center gap-2">
-                                        <Link href={`/members/${member.id}`}>
-                                            <Button variant="outline" size="sm">
-                                                View
-                                            </Button>
-                                        </Link>
-                                        <Link
-                                            href={`/members/${member.id}/edit`}
-                                        >
-                                            <Button variant="outline" size="sm">
-                                                Edit
-                                            </Button>
-                                        </Link>
-                                    </div>
-                                </div>
+                    <Select
+                        value={filters.status || 'all'}
+                        onValueChange={(v) =>
+                            handleFilterChange('status', v === 'all' ? '' : v)
+                        }
+                    >
+                        <SelectTrigger className="w-full md:w-[160px]">
+                            <SelectValue placeholder="Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Status</SelectItem>
+                            <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="expired">Expired</SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    <Select
+                        value={filters.plan || 'all'}
+                        onValueChange={(v) =>
+                            handleFilterChange('plan', v === 'all' ? '' : v)
+                        }
+                    >
+                        <SelectTrigger className="w-full md:w-[200px]">
+                            <SelectValue placeholder="Plan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Plans</SelectItem>
+                            {membershipPlans.map((plan) => (
+                                <SelectItem
+                                    key={plan.id}
+                                    value={plan.id.toString()}
+                                >
+                                    {plan.name}
+                                </SelectItem>
                             ))}
-                        </div>
+                        </SelectContent>
+                    </Select>
 
-                        {members.data.length === 0 && (
-                            <div className="py-12 text-center">
-                                <div className="mx-auto h-12 w-12 text-muted-foreground">
-                                    👥
-                                </div>
-                                <h3 className="mt-4 text-lg font-semibold">
-                                    No members found
-                                </h3>
-                                <p className="mt-2 text-sm text-muted-foreground">
-                                    Get started by adding your first member.
-                                </p>
-                                <Link
-                                    href="/members/create"
-                                    className="mt-4 inline-block"
-                                >
-                                    <Button className="gap-2">
-                                        <Plus className="h-4 w-4" />
-                                        Add Member
-                                    </Button>
-                                </Link>
+                    {(filters.search || filters.status || filters.plan) && (
+                        <Button
+                            variant="ghost"
+                            onClick={clearFilters}
+                            className="gap-2"
+                        >
+                            <X className="h-4 w-4" />
+                            Clear
+                        </Button>
+                    )}
+                </div>
+
+                {/* Members Table */}
+                <Card className="overflow-hidden">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[100px]">
+                                    Code
+                                </TableHead>
+                                <TableHead>Member</TableHead>
+                                <TableHead className="hidden md:table-cell">
+                                    Plan
+                                </TableHead>
+                                <TableHead className="hidden text-center lg:table-cell">
+                                    Status
+                                </TableHead>
+                                <TableHead className="hidden sm:table-cell">
+                                    Expiry
+                                </TableHead>
+                                <TableHead className="pr-6 text-right">
+                                    Actions
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {members.data.map((member) => (
+                                <TableRow key={member.id} className="group">
+                                    <TableCell className="font-mono text-xs font-bold text-muted-foreground">
+                                        {member.member_code}
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-3">
+                                            <Avatar className="h-9 w-9 border">
+                                                <AvatarImage
+                                                    src={member.photo_url}
+                                                    alt={member.name}
+                                                />
+                                                <AvatarFallback className="bg-primary/10 text-xs text-primary">
+                                                    {member.name
+                                                        .substring(0, 2)
+                                                        .toUpperCase()}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="flex flex-col">
+                                                <span className="mb-1 text-sm leading-none font-semibold">
+                                                    {member.name}
+                                                </span>
+                                                <span className="hidden text-xs text-muted-foreground sm:inline">
+                                                    {member.email}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="hidden md:table-cell">
+                                        <div className="text-sm">
+                                            {member.membership_plan.name}
+                                        </div>
+                                        {member.trainer && (
+                                            <div className="text-[10px] text-muted-foreground italic">
+                                                Trainer: {member.trainer.name}
+                                            </div>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="hidden text-center lg:table-cell">
+                                        <div className="flex flex-col items-center gap-1">
+                                            <Badge
+                                                variant="secondary"
+                                                className={`px-1.5 py-0 text-[10px] ${getStatusColor(member.status)}`}
+                                            >
+                                                {member.status.toUpperCase()}
+                                            </Badge>
+                                            {isExpired(
+                                                member.membership_expiry,
+                                            ) && (
+                                                <Badge
+                                                    variant="destructive"
+                                                    className="px-1.5 py-0 text-[10px]"
+                                                >
+                                                    EXPIRED
+                                                </Badge>
+                                            )}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="hidden sm:table-cell">
+                                        <div className="flex items-center gap-1.5 text-xs">
+                                            <Calendar className="h-3 w-3 text-muted-foreground" />
+                                            {formatDate(
+                                                member.membership_expiry,
+                                            )}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="pr-4 text-right">
+                                        <div className="flex justify-end gap-1">
+                                            <Link
+                                                href={`/members/${member.id}`}
+                                            >
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-8 w-8"
+                                                >
+                                                    <Eye className="h-4 w-4" />
+                                                </Button>
+                                            </Link>
+                                            <Link
+                                                href={`/members/${member.id}/edit`}
+                                            >
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-8 w-8 text-blue-600"
+                                                >
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                            </Link>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                                onClick={() =>
+                                                    setDeleteId(member.id)
+                                                }
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+
+                    {members.data.length === 0 && (
+                        <div className="flex flex-col items-center justify-center bg-muted/20 py-20">
+                            <div className="mb-4 h-12 w-12 text-3xl text-muted-foreground/50">
+                                👥
                             </div>
-                        )}
-                    </CardContent>
+                            <h3 className="text-lg font-semibold">
+                                No members found
+                            </h3>
+                            <p className="mb-4 max-w-[250px] text-center text-sm text-muted-foreground">
+                                Try adjusting your search or filters to find
+                                what you're looking for.
+                            </p>
+                            <Button
+                                variant="outline"
+                                onClick={clearFilters}
+                                size="sm"
+                            >
+                                Clear Filters
+                            </Button>
+                        </div>
+                    )}
                 </Card>
+
+                {/* Pagination */}
+                {members.last_page > 1 && (
+                    <div className="flex items-center justify-between px-2">
+                        <div className="text-xs text-muted-foreground">
+                            Showing{' '}
+                            <span className="font-medium">
+                                {(members.current_page - 1) * members.per_page +
+                                    1}
+                            </span>{' '}
+                            to{' '}
+                            <span className="font-medium">
+                                {Math.min(
+                                    members.current_page * members.per_page,
+                                    members.total,
+                                )}
+                            </span>{' '}
+                            of{' '}
+                            <span className="font-medium">{members.total}</span>{' '}
+                            results
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                disabled={members.current_page === 1}
+                                onClick={() => router.get(members.links[0].url)}
+                            >
+                                <ChevronLeft className="h-4 w-4" />
+                            </Button>
+
+                            <div className="flex items-center px-3 text-xs font-medium">
+                                Page {members.current_page} of{' '}
+                                {members.last_page}
+                            </div>
+
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                disabled={
+                                    members.current_page === members.last_page
+                                }
+                                onClick={() =>
+                                    router.get(
+                                        members.links[members.links.length - 1]
+                                            .url,
+                                    )
+                                }
+                            >
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    </div>
+                )}
             </div>
+
+            <AlertDialog
+                open={!!deleteId}
+                onOpenChange={(open) => !open && setDeleteId(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Are you absolutely sure?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently
+                            delete the member's data and all related information
+                            from the system.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleDelete}
+                            className="bg-red-600 hover:bg-red-700"
+                        >
+                            Delete Member
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </AppLayout>
     );
 }

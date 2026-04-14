@@ -124,22 +124,41 @@ class Transaction extends Model
         return 'Rp ' . number_format($this->total_amount, 0, ',', '.');
     }
 
-    // Generate transaction code
+    // Generate transaction code — safe dari race condition
     public static function generateCode(string $type): string
     {
         $prefix = match($type) {
             'member_registration' => 'REG',
-            'member_renewal' => 'REN',
-            'daily_visitor' => 'VIS',
-            default => 'TRX'
+            'member_renewal'      => 'REN',
+            'daily_visitor'       => 'VIS',
+            default               => 'TRX'
         };
 
         $date = date('Ymd');
-        $sequence = self::whereDate('created_at', today())
-                       ->where('type', $type)
-                       ->count() + 1;
 
-        return sprintf('%s-%s-%04d', $prefix, $date, $sequence);
+        // Retry loop: jika kode sudah ada (race condition), generate lagi
+        $maxAttempts = 10;
+        for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+            // Gunakan sequence + microseconds suffix untuk uniqueness
+            $sequence = self::whereDate('created_at', today())
+                           ->where('type', $type)
+                           ->count() + 1 + $attempt;
+            $micro = substr((string) microtime(true) * 100, -3); // 3 digit microseconds
+            $code = sprintf('%s-%s-%04d', $prefix, $date, $sequence);
+
+            // Kalau sequence sudah ada, tambahkan micro suffix
+            if ($attempt > 0) {
+                $code = sprintf('%s-%s-%04d%s', $prefix, $date, $sequence, $micro);
+            }
+
+            // Cek unik
+            if (!self::where('transaction_code', $code)->exists()) {
+                return $code;
+            }
+        }
+
+        // Fallback ultimate: UUID-based (tidak mungkin duplicate)
+        return sprintf('%s-%s-%s', $prefix, $date, strtoupper(substr(md5(uniqid('', true)), 0, 8)));
     }
 
     public function payable()

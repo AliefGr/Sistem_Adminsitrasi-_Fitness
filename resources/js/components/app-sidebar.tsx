@@ -31,7 +31,7 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
 
     const staffItems: MainNavItem[] = [
         {
-            title: 'Kasir System',
+            title: 'Kasir Systemm',
             icon: CreditCard,
             roles: ['admin', 'super-admin'],
             href: '/kasir',
@@ -106,7 +106,7 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
                     title: 'Manage Users',
                     href: '/users',
                     icon: Dumbbell,
-                    roles: ['super-admin', 'admin'],
+                    roles: ['super-admin'],
                 },
             ],
         },
@@ -202,7 +202,7 @@ export function AppSidebar() {
                                 </div>
                                 <div className="flex flex-col text-left">
                                     <span className="text-sm font-bold">
-                                        FitPro Gym
+                                        Bandy Gym
                                     </span>
                                     <span className="text-xs text-gray-500">
                                         {user?.roles[0]

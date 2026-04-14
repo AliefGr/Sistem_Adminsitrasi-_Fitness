@@ -58,15 +58,15 @@ class KasirController extends Controller
         $todayMemberCheckinsCount = MemberCheckin::whereDate('check_in_time', today())->count();
         $todayDailyVisitorsCount = DailyVisitor::whereDate('check_in_time', today())->count();
         $todayRevenue = DailyVisitor::whereDate('check_in_time', today())->sum('price');
-        
+
         // Hitung expired members
         $expiredMembersCount = Member::where(function ($query) {
-                $query->where('status', 'active')
-                      ->orWhere('status', 'inactive');
-            })
+            $query->where('status', 'active')
+                ->orWhere('status', 'inactive');
+        })
             ->whereDate('membership_expiry', '<', now())
             ->count();
-        
+
         // Today's renewals
         $todayRenewalsCount = RenewalTransaction::whereDate('created_at', today())->count();
         $todayRenewalRevenue = RenewalTransaction::whereDate('created_at', today())->sum('amount');
@@ -112,21 +112,22 @@ class KasirController extends Controller
                 return [
                     'id' => $checkin->id,
                     'member_id' => $checkin->member_id,
-                    'member_name' => $checkin->member->name ?? 'Unknown',
-                    'member_code' => $checkin->member->member_code ?? 'N/A',
-                    'staff_name' => $checkin->staff->name ?? 'System',
-                    'check_in_time' => $checkin->check_in_time->format('Y-m-d H:i:s'),
-                    'check_in_time_formatted' => $checkin->check_in_time->format('H:i'),
+                    'member_name' => $checkin->member?->name ?? 'Unknown',
+                    'member_code' => $checkin->member?->member_code ?? 'N/A',
+                    'photo_url' => $checkin->member?->photo_url ?? null,
+                    'membership_plan_name' => $checkin->member?->membershipPlan?->name ?? '-',
+                    'staff_name' => $checkin->staff?->name ?? 'System',
+                    'check_in_time' => $checkin->check_in_time->format('H:i'),
+                    'check_in_time_full' => $checkin->check_in_time->format('Y-m-d H:i:s'),
                     'method' => $checkin->check_in_method,
                     'card_number' => $checkin->card_number,
                     'notes' => $checkin->notes,
-                    'created_at' => $checkin->created_at->format('Y-m-d H:i:s'),
                 ];
             });
 
         // 🔥 6. TODAY'S RENEWALS (RENEWAL TAB STATS)
         $todayRenewals = [];
-        
+
         // Cek dulu apakah tabel renewal_transactions ada
         if (Schema::hasTable('renewal_transactions')) {
             $todayRenewals = RenewalTransaction::with(['member', 'plan', 'staff'])
@@ -175,7 +176,7 @@ class KasirController extends Controller
             'price_formatted' => session('price_formatted'),
             'visitor_type' => session('visitor_type'),
             'amount' => session('amount'),
-            
+
             // Scan Member Tab
             'scan_success' => session('scan_success'),
             'scan_error' => session('scan_error'),
@@ -183,7 +184,7 @@ class KasirController extends Controller
             'checkin_count_today' => session('checkin_count_today'),
             'member_info' => session('member_info'),
             'checkin_info' => session('checkin_info'),
-            
+
             // Renewal Tab
             'renewal_success' => session('renewal_success'),
             'renewal_error' => session('renewal_error'),
@@ -203,7 +204,7 @@ class KasirController extends Controller
             'todayRenewals' => $todayRenewals,
             'summary' => $summary,
             'membership_plans' => $membershipPlans,
-            
+
             // Additional data for debugging
             'debug' => [
                 'membership_plans_count' => $membershipPlans->count(),
@@ -212,6 +213,49 @@ class KasirController extends Controller
                 'has_invoices_table' => Schema::hasTable('invoices'),
             ],
         ], $flashMessages));
+    }
+
+    /**
+     * Real-time stats endpoint (JSON) — untuk polling dari frontend
+     */
+    public function stats()
+    {
+        $todayMemberCheckins = MemberCheckin::whereDate('check_in_time', today())->count();
+        $todayDailyVisitors = DailyVisitor::whereDate('check_in_time', today())->count();
+        $dailyVisitorRevenue = DailyVisitor::whereDate('check_in_time', today())->sum('price');
+        $renewalRevenue = RenewalTransaction::whereDate('created_at', today())
+            ->where('status', 'completed')->sum('amount');
+
+        // Revenue dari registrasi member (transaction type member_registration, completed hari ini)
+        $registrationRevenue = 0;
+        if (class_exists(\App\Models\Transaction::class)) {
+            $registrationRevenue = \App\Models\Transaction::where('type', 'member_registration')
+                ->where('status', 'completed')
+                ->whereDate('created_at', today())
+                ->sum('total_amount');
+        }
+
+        $totalRevenue = $dailyVisitorRevenue + $renewalRevenue + $registrationRevenue;
+
+        $expiredMembers = \App\Models\Member::whereIn('status', ['active', 'inactive'])
+            ->whereDate('membership_expiry', '<', now())
+            ->count();
+
+        $todayRenewals = RenewalTransaction::whereDate('created_at', today())
+            ->where('status', 'completed')->count();
+
+        return response()->json([
+            'today_member_checkins' => $todayMemberCheckins,
+            'today_daily_visitors' => $todayDailyVisitors,
+            'today_revenue' => $totalRevenue,
+            'today_revenue_formatted' => 'Rp ' . number_format($totalRevenue, 0, ',', '.'),
+            'daily_visitor_revenue' => $dailyVisitorRevenue,
+            'renewal_revenue' => $renewalRevenue,
+            'registration_revenue' => $registrationRevenue,
+            'expired_members' => $expiredMembers,
+            'today_renewals' => $todayRenewals,
+            'generated_at' => now()->format('H:i:s'),
+        ]);
     }
 
     /**

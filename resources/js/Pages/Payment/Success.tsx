@@ -34,13 +34,32 @@ export default function Success({
     transaction: initialTransaction,
     member: initialMember,
     title,
+    email_sent,
 }: any) {
-    const { auth } = usePage().props;
+    const { auth } = usePage<any>().props;
     const [transaction, setTransaction] = useState(initialTransaction);
     const [member, setMember] = useState(initialMember);
     const [pollingCount, setPollingCount] = useState(0);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
+
+    // Toast notifikasi email saat halaman dimuat
+    useEffect(() => {
+        if (initialTransaction?.type === 'member_registration') {
+            if (email_sent === true) {
+                toast.success('✅ Email selamat datang telah dikirim!', {
+                    description: `Password login sudah dikirim ke ${initialMember?.email ?? 'email member'}.`,
+                    duration: 8000,
+                });
+            } else if (email_sent === false) {
+                toast.error('⚠️ Gagal mengirim email', {
+                    description: 'Member berhasil didaftarkan, tapi email password gagal terkirim. Informasikan password secara manual.',
+                    duration: 10000,
+                });
+            }
+            // email_sent === null berarti pembayaran Midtrans — email dikirim via callback
+        }
+    }, []);
 
     // Cek role user
     const isStaff = auth?.user?.roles?.some((role: string) =>
@@ -84,7 +103,7 @@ export default function Success({
                 if (response.data.success) {
                     const newStatus = response.data.transaction?.status;
 
-                    setTransaction((prev) => ({
+                    setTransaction((prev: any) => ({
                         ...prev,
                         status: newStatus,
                         payment_status: newStatus,
@@ -136,7 +155,77 @@ export default function Success({
     };
 
     const handleDownloadReceipt = () => {
-        toast.info('Fitur download receipt akan segera tersedia');
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            toast.error('Popup diblokir browser. Izinkan popup untuk mencetak.');
+            return;
+        }
+
+        const memberName = member?.name ?? transaction?.visitor_name ?? 'Pelanggan';
+        const txCode    = transaction?.transaction_code ?? '-';
+        const amount    = (transaction?.total_amount ?? 0).toLocaleString('id-ID');
+        const method    = transaction?.payment_method === 'online'
+            ? 'Midtrans Online'
+            : (transaction?.payment_method ?? 'Cash').toUpperCase();
+        const date      = transaction?.paid_at
+            ? new Date(transaction.paid_at).toLocaleString('id-ID')
+            : new Date().toLocaleString('id-ID');
+        const plan      = transaction?.plan_name ?? transaction?.type ?? '-';
+        const memberCode = member?.member_code ?? '-';
+        const expiry    = member?.membership_expiry
+            ? new Date(member.membership_expiry).toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' })
+            : '-';
+
+        printWindow.document.write(`
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>Receipt ${txCode}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #fff; color: #111; padding: 32px; max-width: 480px; margin: 0 auto; }
+  .logo { text-align: center; margin-bottom: 24px; }
+  .logo h1 { font-size: 26px; font-weight: bold; color: #d3d622; letter-spacing: 2px; }
+  .logo p { font-size: 12px; color: #666; }
+  .divider { border: none; border-top: 2px dashed #d3d622; margin: 16px 0; }
+  .title { text-align: center; font-size: 14px; font-weight: bold; color: #333; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1px; }
+  .row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+  .row .label { color: #555; }
+  .row .value { font-weight: bold; text-align: right; max-width: 55%; }
+  .total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; margin-top: 8px; }
+  .total-row .value { color: #d3d622; }
+  .footer { text-align: center; font-size: 11px; color: #999; margin-top: 28px; }
+  @media print { body { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="logo">
+  <h1>BANDY GYM</h1>
+  <p>Fitness & Wellness Center</p>
+</div>
+<hr class="divider" />
+<div class="title">Bukti Pembayaran</div>
+<div class="row"><span class="label">No. Transaksi</span><span class="value" style="font-family:monospace">${txCode}</span></div>
+<div class="row"><span class="label">Tanggal</span><span class="value">${date}</span></div>
+<hr class="divider" />
+<div class="row"><span class="label">Nama</span><span class="value">${memberName}</span></div>
+<div class="row"><span class="label">Kode Member</span><span class="value" style="font-family:monospace">${memberCode}</span></div>
+<div class="row"><span class="label">Paket / Layanan</span><span class="value">${plan}</span></div>
+${expiry !== '-' ? `<div class="row"><span class="label">Berlaku s/d</span><span class="value" style="color:#16a34a">${expiry}</span></div>` : ''}
+<hr class="divider" />
+<div class="row"><span class="label">Metode Bayar</span><span class="value">${method}</span></div>
+<div class="total-row"><span class="label">TOTAL</span><span class="value">Rp ${amount}</span></div>
+<hr class="divider" />
+<div class="footer">
+  <p>Terima kasih telah menggunakan layanan Bandy Gym</p>
+  <p>Simpan struk ini sebagai bukti pembayaran Anda</p>
+  <p style="margin-top:8px; color:#d3d622; font-weight:bold">www.bandygym.com</p>
+</div>
+<script>window.onload = function() { window.print(); }</script>
+</body>
+</html>`);
+        printWindow.document.close();
     };
 
     const handleShare = () => {

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\Storage;
 
 class MemberController extends Controller
 {
@@ -15,20 +16,51 @@ class MemberController extends Controller
      * Display a listing of the resource.
      */
     use AuthorizesRequests;
-    public function index()
+    public function index(Request $request)
     {
-        //
-         $this->authorize('view members');
-        
-        // $members = Member::with(['membershipPlan', 'trainer'])
-        //     ->latest()
-        //     ->paginate(10);
-        $members = Member::with('membershipPlan')->latest()->paginate(10);
+        $this->authorize('view members');
+
+        $query = Member::with(['membershipPlan', 'user']);
+
+        // Search
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('member_code', 'like', "%{$search}%")
+                    ->orWhere('card_number', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter by Status
+        if ($request->filled('status')) {
+            if ($request->status === 'expired') {
+                $query->where('membership_expiry', '<', now());
+            } elseif ($request->status === 'active') {
+                $query->where('status', 'active')
+                    ->where('membership_expiry', '>=', now());
+            }
+        }
+
+        // Stats (Calculated on ALL records, not just paginated)
+        $stats = [
+            'total' => Member::count(),
+            'active' => Member::where('status', 'active')
+                ->where('membership_expiry', '>=', now())
+                ->count(),
+            'expired' => Member::where('membership_expiry', '<', now())->count(),
+            'trainer_assigned' => Member::whereNotNull('user_id')->count(), // Assuming user_id links to trainer if relevant
+        ];
+
+        $members = $query->latest()->paginate(10)->withQueryString();
 
         return Inertia::render('Members/Index', [
             'members' => $members,
+            'stats' => $stats,
+            'filters' => $request->only(['search', 'status', 'plan']),
+            'membershipPlans' => MembershipPlan::active()->get(['id', 'name']),
         ]);
-       
     }
     /**
      * Show the form for creating a new resource.
@@ -36,7 +68,7 @@ class MemberController extends Controller
     public function create()
     {
         $this->authorize('create members');
-        
+
         return Inertia::render('Members/Create', [
             'membershipPlans' => MembershipPlan::active()->get(),
             // 'trainers' => User::role('trainer')->get(),
@@ -46,39 +78,39 @@ class MemberController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-public function store(Request $request)
-{
-    $this->authorize('create members');
-    
-    $validated = $request->validate([
-        'name' => 'required|string|max:255',
-        'email' => 'required|email|unique:members',
-        'phone' => 'required|string',
-        // 'birth_date' => 'required|date',
-        'gender' => 'required|in:laki-laki,perempuan',
-        'address' => 'required|string',
-        'membership_plan_id' => 'required|exists:membership_plans,id',
-        // 'trainer_id' => 'nullable|exists:users,id',
-        'member_type' => 'required|in:member,non_member',
-        'photo' => 'nullable|image|max:2048', // 2MB max
-    ]);
+    public function store(Request $request)
+    {
+        $this->authorize('create members');
 
-    // Calculate expiry date based on membership plan
-    $plan = MembershipPlan::find($validated['membership_plan_id']);
-    $validated['membership_expiry'] = now()->addDays($plan->duration_days);
-    $validated['join_date'] = now();
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:members',
+            'phone' => 'required|string',
+            // 'birth_date' => 'required|date',
+            'gender' => 'required|in:laki-laki,perempuan',
+            'address' => 'required|string',
+            'membership_plan_id' => 'required|exists:membership_plans,id',
+            // 'trainer_id' => 'nullable|exists:users,id',
+            'member_type' => 'required|in:member,non_member',
+            'photo' => 'nullable|image|max:2048', // 2MB max
+        ]);
 
-    // Handle photo upload
-    if ($request->hasFile('photo')) {
-        $validated['photo'] = $request->file('photo')->store('member-photos', 'public');
+        // Calculate expiry date based on membership plan
+        $plan = MembershipPlan::find($validated['membership_plan_id']);
+        $validated['membership_expiry'] = now()->addDays($plan->duration_days);
+        $validated['join_date'] = now();
+
+        // Handle photo upload
+        if ($request->hasFile('photo')) {
+            $validated['photo'] = $request->file('photo')->store('member-photos', 'public');
+        }
+
+        // Create member (auto-generate member_code, card_number, qr_code via model boot)
+        $member = Member::create($validated);
+
+        return redirect()->route('members.show', $member)
+            ->with('success', 'Member created successfully!');
     }
-
-    // Create member (auto-generate member_code, card_number, qr_code via model boot)
-    $member = Member::create($validated);
-
-    return redirect()->route('members.show', $member)
-        ->with('success', 'Member created successfully!');
-}
 
     /**
      * Display the specified resource.
@@ -86,7 +118,7 @@ public function store(Request $request)
     public function show(Member $member)
     {
         $this->authorize('view members');
-        
+
         $member->load([
             'membershipPlan',
             // 'payments' => function($query) {
@@ -109,11 +141,11 @@ public function store(Request $request)
     {
         //
         $this->authorize('edit members');
-        
+
         return Inertia::render('Members/Edit', [
             'member' => $member,
             'membershipPlans' => MembershipPlan::active()->get(),
-            'trainers' => User::role('trainer')->get(),
+            // 'trainers' => User::role('trainer')->get(),
         ]);
     }
 
@@ -122,20 +154,26 @@ public function store(Request $request)
      */
     public function update(Request $request, Member $member)
     {
-        //
-          $this->authorize('edit members');
-        
+        $this->authorize('edit members');
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:members,email,' . $member->id,
             'phone' => 'required|string',
-            'birth_date' => 'required|date',
-            'gender' => 'required|in:male,female',
+            'gender' => 'required|in:laki-laki,perempuan',
             'address' => 'required|string',
             'membership_plan_id' => 'required|exists:membership_plans,id',
-            'trainer_id' => 'nullable|exists:users,id',
             'status' => 'required|in:active,inactive,suspended',
+            'photo' => 'nullable|image|max:2048',
         ]);
+
+        if ($request->hasFile('photo')) {
+            // Delete old photo
+            if ($member->photo) {
+                Storage::disk('public')->delete($member->photo);
+            }
+            $validated['photo'] = $request->file('photo')->store('member-photos', 'public');
+        }
 
         $member->update($validated);
 
@@ -147,8 +185,26 @@ public function store(Request $request)
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Member $member)
     {
-        //
+        $this->authorize('delete members');
+
+        try {
+            // Delete related QR code if exists
+            if ($member->qr_code_path && Storage::disk('public')->exists($member->qr_code_path)) {
+                Storage::disk('public')->delete($member->qr_code_path);
+            }
+
+            // Delete photo if exists
+            if ($member->photo && Storage::disk('public')->exists($member->photo)) {
+                Storage::disk('public')->delete($member->photo);
+            }
+
+            $member->delete();
+
+            return back()->with('success', 'Member deleted successfully');
+        } catch (\Exception $e) {
+            return back()->with('error', 'Failed to delete member: ' . $e->getMessage());
+        }
     }
 }

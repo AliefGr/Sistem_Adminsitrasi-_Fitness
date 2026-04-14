@@ -30,8 +30,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])
         ->name('dashboard');
-     Route::get('/payment/{transaction}/success', [PaymentController::class, 'success'])
-    ->name('payment.success');
+    Route::get('/payment/{transaction}/success', [PaymentController::class, 'success'])
+        ->name('payment.success');
 
     Route::get('/payment/{transaction}/error', [PaymentController::class, 'error'])->name('payment.error');
 
@@ -59,12 +59,16 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     Route::get('/members/create', [MemberController::class, 'create'])->name('members.create');
     Route::post('/members', [MemberController::class, 'store'])->name('members.store');
     Route::get('/members/{member}', [MemberController::class, 'show'])->name('members.show');
+    Route::get('/members/{member}/edit', [MemberController::class, 'edit'])->name('members.edit');
+    Route::put('/members/{member}', [MemberController::class, 'update'])->name('members.update');
+    Route::delete('/members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
     Route::get('/members/{member}/print-card', [MemberCardController::class, 'print'])->name('members.print-card');
 
     // Kasir
-     // Kasir System
+    // Kasir System
     // Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
     Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
+    Route::get('/kasir/stats', [KasirController::class, 'stats'])->name('kasir.stats');
     // Route::post('/members/scan', [MemberScanController::class, 'scan']);
     Route::get('/scan', [MemberScanController::class, 'index'])->name('scan.index');
     // Scan Member
@@ -72,31 +76,31 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     Route::post('/scan/validate', [MemberScanController::class, 'validateCard'])->name('scan.validate');
     Route::post('/scan/checkin', [MemberScanController::class, 'checkIn'])->name('scan.checkin');
     Route::post('/scan/clear', [MemberScanController::class, 'clearScan'])->name('scan.clear');
-    
+
     // Member Registration
     Route::post('/members/register', [MemberRegistrationController::class, 'register']);
 
-     // Create payment
+    // Create payment
     Route::post('/payment/create', [PaymentController::class, 'createPayment'])
-    ->name('payment.create');
+        ->name('payment.create');
 
     // Checkout page
     Route::get('/payment/checkout/{transaction}', function (Transaction $transaction) {
-    return Inertia::render('Payment/Checkout', [
-        'snap_token' => $transaction->snap_token,
-        'client_key' => config('services.midtrans.client_key'),
-        'order_id' => $transaction->gateway_order_id,
-        'transaction_id' => $transaction->id,
-        'type' => $transaction->type,
-        'is_production' => config('services.midtrans.is_production', false),
-    ]);
-})->name('payment.checkout');
+        return Inertia::render('Payment/Checkout', [
+            'snap_token' => $transaction->snap_token,
+            'client_key' => config('services.midtrans.client_key'),
+            'order_id' => $transaction->gateway_order_id,
+            'transaction_id' => $transaction->id,
+            'type' => $transaction->type,
+            'is_production' => config('services.midtrans.is_production', false),
+        ]);
+    })->name('payment.checkout');
     // Status pages
-   
+
     Route::get('/payment/{transaction}/status', [PaymentController::class, 'checkStatus'])->name('payment.status');
 
     Route::get('/payment/finish', [PaymentController::class, 'finish'])
-    ->name('payment.finish');
+        ->name('payment.finish');
     // Midtrans callback 
     Route::post('/payment/callback', [PaymentController::class, 'handleCallback'])
         ->name('payment.callback')->withoutMiddleware(['auth', 'verified']);
@@ -109,12 +113,12 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
     // ->name('daily-visitors.checkin');
     Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
-    ->name('daily-visitors.checkin');
+        ->name('daily-visitors.checkin');
     Route::get('/daily-visitors/statistics', [DailyVisitorController::class, 'statistics'])
         ->name('daily-visitors.statistics');
 
 
-        // Renewal routes
+    // Renewal routes
     // Route::prefix('renewal')->group(function () {
     //     Route::get('/plans', [RenewalController::class, 'getPlans'])->name('renewal.plans');
     //     Route::post('/calculate', [RenewalController::class, 'calculate'])->name('renewal.calculate');
@@ -126,12 +130,13 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // });
 
     // Route::post('/renewal/process', [RenewalController::class, 'renew'])->name('renewal.process');
-     Route::post('/renewal/search', [RenewalController::class, 'search'])->name('renewal.search');
+    Route::post('/renewal/search', [RenewalController::class, 'search'])->name('renewal.search');
     Route::post('/renewal/calculate', [RenewalController::class, 'calculate'])->name('renewal.calculate');
     Route::post('/renewal/process', [RenewalController::class, 'renew'])->name('renewal.process');
     Route::get('/renewal/recent', [RenewalController::class, 'recent'])->name('renewal.recent');
     Route::get('/renewal/stats', [RenewalController::class, 'stats'])->name('renewal.stats');
-    
+    Route::get('/renewal/expired-members', [RenewalController::class, 'expiredMembers'])->name('renewal.expired-members');
+
     // Payment callback
     // Payment routes
     // Route::post('/payment/create', [PaymentController::class, 'createPayment'])->name('payment.create');
@@ -141,8 +146,8 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Route::get('/payment/pending', [PaymentController::class, 'pending'])->name('payment.pending');
     // Route::get('/payment/status/{renewal}', [PaymentController::class, 'checkStatus'])->name('payment.status');
 
-  // Email Templates Management
-   Route::resource('email-templates', \App\Http\Controllers\Admin\EmailTemplateController::class);
+    // Email Templates Management
+    Route::resource('email-templates', \App\Http\Controllers\Admin\EmailTemplateController::class);
     Route::get('email-templates/{emailTemplate}/preview', [EmailTemplateController::class, 'preview'])
         ->name('admin.email-templates.preview');
     Route::post('email-templates/{emailTemplate}/send-test', [EmailTemplateController::class, 'sendTest'])
@@ -153,70 +158,70 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
         ->name('admin.email-templates.restore');
 });
 
-    Route::get('/reports/revenue', [App\Http\Controllers\ReportController::class, 'revenue'])
-            ->name('reports.revenue');
-            
-    Route::get('/reports/members', [App\Http\Controllers\ReportController::class, 'members'])
-        ->name('reports.members');
+Route::get('/reports/revenue', [App\Http\Controllers\ReportController::class, 'revenue'])
+    ->name('reports.revenue');
 
-    Route::get('/reports/visitors', [App\Http\Controllers\ReportController::class, 'visitors'])
-        ->name('reports.visitors');
+Route::get('/reports/members', [App\Http\Controllers\ReportController::class, 'members'])
+    ->name('reports.members');
 
-        // NEW: Renewal Report
-    Route::get('/reports/renewals', [App\Http\Controllers\ReportController::class, 'renewals'])
-        ->name('reports.renewals');
+Route::get('/reports/visitors', [App\Http\Controllers\ReportController::class, 'visitors'])
+    ->name('reports.visitors');
 
-    Route::get('/reports/export/excel', [ReportController::class, 'exportExcel'])
-        ->name('reports.export.excel');
+// NEW: Renewal Report
+Route::get('/reports/renewals', [App\Http\Controllers\ReportController::class, 'renewals'])
+    ->name('reports.renewals');
 
-    Route::get('/reports/export/pdf', [ReportController::class, 'exportPDF'])
-        ->name('reports.export.pdf');
+Route::get('/reports/export/excel', [ReportController::class, 'exportExcel'])
+    ->name('reports.export.excel');
 
-      // Export Members
-    Route::get('/reports/members/export/excel', [App\Http\Controllers\ReportController::class, 'exportMembersExcel'])
-        ->name('reports.members.export.excel');
-    
-    Route::get('/reports/members/export/pdf', [App\Http\Controllers\ReportController::class, 'exportMembersPDF'])
-        ->name('reports.members.export.pdf');
+Route::get('/reports/export/pdf', [ReportController::class, 'exportPDF'])
+    ->name('reports.export.pdf');
 
-    Route::get('/reports/visitors/export/excel', [App\Http\Controllers\ReportController::class, 'exportVisitorsExcel'])
-        ->name('reports.visitors.export.excel');
-    
-    Route::get('/reports/visitors/export/pdf', [App\Http\Controllers\ReportController::class, 'exportVisitorsPDF'])
-        ->name('reports.visitors.export.pdf');
+// Export Members
+Route::get('/reports/members/export/excel', [App\Http\Controllers\ReportController::class, 'exportMembersExcel'])
+    ->name('reports.members.export.excel');
 
-    Route::get('/reports/renewals/export/excel', [App\Http\Controllers\ReportController::class, 'exportRenewalsExcel'])
-        ->name('reports.renewals.export.excel');
-    
-    Route::get('/reports/renewals/export/pdf', [App\Http\Controllers\ReportController::class, 'exportRenewalsPDF'])
-        ->name('reports.renewals.export.pdf');
+Route::get('/reports/members/export/pdf', [App\Http\Controllers\ReportController::class, 'exportMembersPDF'])
+    ->name('reports.members.export.pdf');
 
-          
-    // USER MANAGEMENT
-    // USER MANAGEMENT
-    Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
-    Route::get('/users/create', [UserManagementController::class, 'create'])->name('users.create');
-    Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
-    Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->name('users.edit');
-    Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
-    Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
-    Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
-    Route::post('/users/bulk-action', [UserManagementController::class, 'bulkAction'])->name('users.bulk-action');
+Route::get('/reports/visitors/export/excel', [App\Http\Controllers\ReportController::class, 'exportVisitorsExcel'])
+    ->name('reports.visitors.export.excel');
 
-    Route::get('/profile/download-card', [MemberProfileController::class, 'downloadCard'])
-        ->name('profile.download-card');
+Route::get('/reports/visitors/export/pdf', [App\Http\Controllers\ReportController::class, 'exportVisitorsPDF'])
+    ->name('reports.visitors.export.pdf');
+
+Route::get('/reports/renewals/export/excel', [App\Http\Controllers\ReportController::class, 'exportRenewalsExcel'])
+    ->name('reports.renewals.export.excel');
+
+Route::get('/reports/renewals/export/pdf', [App\Http\Controllers\ReportController::class, 'exportRenewalsPDF'])
+    ->name('reports.renewals.export.pdf');
+
+
+// USER MANAGEMENT
+// USER MANAGEMENT
+Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
+Route::get('/users/create', [UserManagementController::class, 'create'])->name('users.create');
+Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
+Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->name('users.edit');
+Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
+Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
+Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
+Route::post('/users/bulk-action', [UserManagementController::class, 'bulkAction'])->name('users.bulk-action');
+
+Route::get('/profile/download-card', [MemberProfileController::class, 'downloadCard'])
+    ->name('profile.download-card');
 
 Route::get('/debug/midtrans/{transaction}', function ($transactionId) {
     $transaction = \App\Models\Transaction::find($transactionId);
-    
+
     if (!$transaction) {
         return response()->json(['error' => 'Transaction not found']);
     }
-    
+
     // Coba generate token lagi
     $controller = new \App\Http\Controllers\PaymentController();
     $token = $controller->generateMidtransToken($transaction);
-    
+
     return response()->json([
         'transaction' => [
             'id' => $transaction->id,
@@ -238,11 +243,11 @@ Route::get('/debug/midtrans/{transaction}', function ($transactionId) {
 // Route untuk test callback simulation
 Route::get('/test-callback/{transaction}', function ($transactionId) {
     $transaction = \App\Models\Transaction::find($transactionId);
-    
+
     if (!$transaction) {
         return 'Transaction not found';
     }
-    
+
     // Simulate Midtrans callback
     $mockData = [
         'order_id' => $transaction->transaction_code,
@@ -253,10 +258,10 @@ Route::get('/test-callback/{transaction}', function ($transactionId) {
         'transaction_id' => 'mock-' . time(),
         'payment_type' => 'credit_card',
     ];
-    
+
     // Hit callback endpoint
     $client = new \GuzzleHttp\Client();
-    
+
     try {
         $response = $client->post(url('/payment/callback'), [
             'form_params' => $mockData,
@@ -264,13 +269,13 @@ Route::get('/test-callback/{transaction}', function ($transactionId) {
                 'Accept' => 'application/json',
             ]
         ]);
-        
+
         return response()->json([
             'status' => $response->getStatusCode(),
             'body' => json_decode($response->getBody(), true),
             'mock_data' => $mockData,
         ]);
-        
+
     } catch (\Exception $e) {
         return response()->json([
             'error' => $e->getMessage(),
@@ -282,7 +287,7 @@ Route::get('/test-callback/{transaction}', function ($transactionId) {
 
 Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->group(function () {
     Route::get('/dashboard', [MemberDashboardController::class, 'index'])->name('dashboard');
-       // Self Renewal
+    // Self Renewal
     Route::get('/renew', [App\Http\Controllers\Member\MemberRenewalController::class, 'index'])
         ->name('renew');
     Route::post('/renew/calculate', [App\Http\Controllers\Member\MemberRenewalController::class, 'calculate'])
@@ -292,7 +297,7 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
     Route::get('/renew/finish', [App\Http\Controllers\Member\MemberRenewalController::class, 'finish'])
         ->name('renew.finish');
 
-          // Profile
+    // Profile
     Route::get('/profile', [App\Http\Controllers\Member\MemberProfileController::class, 'edit'])
         ->name('profile');
     Route::post('/profile', [App\Http\Controllers\Member\MemberProfileController::class, 'update'])
@@ -303,10 +308,10 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
         ->name('profile.delete-photo');
     Route::post('/profile/update-password', [App\Http\Controllers\Member\MemberProfileController::class, 'updatePassword'])
         ->name('profile.update-password');
-     Route::get('/profile/download-card', [App\Http\Controllers\Member\MemberProfileController::class, 'downloadCard'])
+    Route::get('/profile/download-card', [App\Http\Controllers\Member\MemberProfileController::class, 'downloadCard'])
         ->name('profile.download-card');
 
-         // Transactions
+    // Transactions
     Route::get('/transactions', [App\Http\Controllers\Member\MemberTransactionController::class, 'index'])
         ->name('transactions');
     Route::get('/transactions/{id}', [App\Http\Controllers\Member\MemberTransactionController::class, 'show'])
@@ -314,7 +319,7 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
     Route::get('/transactions/{id}/download', [App\Http\Controllers\Member\MemberTransactionController::class, 'download'])
         ->name('transactions.download');
 
-  // Check-ins
+    // Check-ins
     Route::get('/checkins', [App\Http\Controllers\Member\MemberCheckinController::class, 'index'])
         ->name('checkins');
     Route::get('/checkins/{id}', [App\Http\Controllers\Member\MemberCheckinController::class, 'show'])
@@ -324,4 +329,4 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
 });
 
 
-require __DIR__.'/settings.php';
+require __DIR__ . '/settings.php';

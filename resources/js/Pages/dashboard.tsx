@@ -3,17 +3,17 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { 
+import {
     LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
-    XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer 
+    XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
-import { 
-    DollarSign, 
-    Users, 
-    RefreshCw, 
-    UserPlus, 
-    TrendingUp, 
-    Calendar, 
+import {
+    DollarSign,
+    Users,
+    RefreshCw,
+    UserPlus,
+    TrendingUp,
+    Calendar,
     Download,
     CreditCard,
     Dumbbell,
@@ -58,11 +58,11 @@ export default function Dashboard({
     recentCheckins,
     memberTransactions
 }: DashboardProps) {
-    
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Dashboard" />
-            
+
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Welcome Section */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between">
@@ -74,6 +74,7 @@ export default function Dashboard({
                             Role: {user?.roles?.join(', ')} • Last login: {new Date().toLocaleDateString('id-ID')}
                         </p>
                     </div>
+
                     {isStaff && (
                         <div className="mt-4 flex gap-2 md:mt-0">
                             <Button variant="outline" size="sm">
@@ -86,6 +87,7 @@ export default function Dashboard({
                             </Button>
                         </div>
                     )}
+
                 </div>
 
                 {/* STAFF VIEW */}
@@ -188,10 +190,10 @@ export default function Dashboard({
                                                 <YAxis />
                                                 <Tooltip formatter={(value) => `Rp ${value.toLocaleString()}`} />
                                                 <Legend />
-                                                <Line 
-                                                    type="monotone" 
-                                                    dataKey="revenue" 
-                                                    stroke="#8884d8" 
+                                                <Line
+                                                    type="monotone"
+                                                    dataKey="revenue"
+                                                    stroke="#8884d8"
                                                     activeDot={{ r: 8 }}
                                                     name="Revenue"
                                                 />
@@ -289,9 +291,8 @@ export default function Dashboard({
                                     </div>
                                     <div className="flex justify-between border-b pb-2">
                                         <span className="text-gray-600">Status:</span>
-                                        <span className={`font-semibold ${
-                                            member.status === 'active' ? 'text-green-600' : 'text-yellow-600'
-                                        }`}>
+                                        <span className={`font-semibold ${member.status === 'active' ? 'text-green-600' : 'text-yellow-600'
+                                            }`}>
                                             {member.status}
                                         </span>
                                     </div>
@@ -342,13 +343,13 @@ export default function Dashboard({
                                         <div>
                                             <p className="font-medium">Last Check-in</p>
                                             <p className="text-sm text-gray-500">
-                                                {recentCheckins?.[0]?.created_at 
+                                                {recentCheckins?.[0]?.created_at
                                                     ? new Date(recentCheckins[0].created_at).toLocaleString('id-ID')
                                                     : 'No check-in yet'}
                                             </p>
                                         </div>
                                     </div>
-                                    
+
                                     <h4 className="font-medium mt-4">Recent Payments</h4>
                                     {memberTransactions?.map((transaction) => (
                                         <div key={transaction.id} className="flex justify-between items-center border-b pb-2">

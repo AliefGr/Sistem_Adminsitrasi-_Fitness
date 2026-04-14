@@ -20,38 +20,38 @@ class MemberScanController extends Controller
         ]);
 
         $cardNumber = trim($request->card_number);
-        
-        // Cari member
+
+        // Cari member by card_number atau member_code
         $member = Member::where('card_number', $cardNumber)
-        ->orWhere('member_code', $cardNumber)
-        ->with('membershipPlan')
-        ->first();
+            ->orWhere('member_code', $cardNumber)
+            ->with('membershipPlan')
+            ->first();
 
         if (!$member) {
-            return redirect()->back()->with('scan_error', '❌ Member tidak ditemukan. Periksa nomor kartu.');
+            return redirect()->back()->with('scan_error', '❌ Member tidak ditemukan. Periksa nomor kartu atau kode member.');
         }
 
-        // Cek status member
-        $errors = [];
-        
-        if (!$member->isActive()) {
-            $errors[] = 'Member tidak aktif';
-        }
-        
+        // Selalu kirim member_info agar frontend bisa tampilkan modal (termasuk tombol Perpanjang)
+        $memberData = $member->toInertiaArray();
+
+        // Expired — prioritas utama, tampilkan modal dengan tombol Perpanjang
         if ($member->isExpired()) {
-            $errors[] = 'Membership expired sejak ' . $member->membership_expiry->diffForHumans();
-        }
-
-        if (!empty($errors)) {
             return redirect()->back()
-                ->with('scan_error', implode(', ', $errors))
-                ->with('member_info', $member->toInertiaArray());
+                ->with('scan_error', '⚠️ Membership expired ' . $member->membership_expiry->diffForHumans() . '. Silakan perpanjang.')
+                ->with('member_info', $memberData);
         }
 
-        // Valid, kirim data member
+        // Status non-aktif (suspended / inactive) — bukan soal expired
+        if ($member->status !== 'active') {
+            return redirect()->back()
+                ->with('scan_error', '🚫 Akun member tidak aktif (status: ' . $member->status . '). Hubungi admin.')
+                ->with('member_info', $memberData);
+        }
+
+        // Semua OK — member valid
         return redirect()->back()
             ->with('scan_success', '✅ Member valid: ' . $member->name)
-            ->with('member_info', $member->toInertiaArray());
+            ->with('member_info', $memberData);
     }
 
     /**
@@ -68,9 +68,9 @@ class MemberScanController extends Controller
 
         try {
             DB::beginTransaction();
-            
+
             $member = Member::findOrFail($request->member_id);
-            
+
             // Validasi ulang
             if (!$member->canCheckIn()) {
                 return redirect()->route('kasir.index', ['tab' => 'scan-member'])
@@ -91,7 +91,7 @@ class MemberScanController extends Controller
 
             // Update last_checkin
             $member->update(['last_checkin' => now()]);
-            
+
             DB::commit();
 
             return redirect()->route('kasir.index', ['tab' => 'scan-member'])
@@ -105,7 +105,7 @@ class MemberScanController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return redirect()->route('kasir.index', ['tab' => 'scan-member'])
                 ->with('scan_error', '❌ Gagal check-in: ' . $e->getMessage())
                 ->withInput();

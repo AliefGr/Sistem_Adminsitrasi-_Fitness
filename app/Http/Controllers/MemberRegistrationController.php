@@ -20,7 +20,7 @@ class MemberRegistrationController extends Controller
     public function register(Request $request)
     {
         Log::info('Registration attempt:', $request->all());
-        
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email|unique:members,email',
@@ -42,7 +42,7 @@ class MemberRegistrationController extends Controller
                 'email' => $validated['email'],
                 'password' => Hash::make($randomPassword),
             ]);
-            
+
             $user->assignRole('member');
 
             // 2. GENERATE MEMBER CODE
@@ -56,14 +56,14 @@ class MemberRegistrationController extends Controller
 
             // 4. GET MEMBERSHIP PLAN
             $membershipPlan = MembershipPlan::findOrFail($validated['membership_plan_id']);
-            
+
             // Calculate expiry date
             $joinDate = now();
             $expiryDate = $joinDate->copy()->addDays($membershipPlan->duration_days);
 
             // 5. DETERMINE STATUSES
             $isOnlinePayment = $validated['payment_method'] === 'midtrans';
-            
+
             $memberStatus = $isOnlinePayment ? 'pending' : 'active';
             $paymentStatus = $isOnlinePayment ? 'pending' : 'paid';
 
@@ -87,7 +87,7 @@ class MemberRegistrationController extends Controller
 
             // 7. CREATE TRANSACTION
             $transaction = $this->createTransaction($member, $membershipPlan, $validated);
-            
+
             // Link transaction to member
             $member->update(['registration_transaction_id' => $transaction->id]);
 
@@ -96,11 +96,11 @@ class MemberRegistrationController extends Controller
             // 8. RESPONSE BERDASARKAN PAYMENT METHOD
             return $this->handleRegistrationResponse(
                 $request,
-                $isOnlinePayment, 
-                $transaction, 
-                $member, 
-                $user, 
-                $randomPassword, 
+                $isOnlinePayment,
+                $transaction,
+                $member,
+                $user,
+                $randomPassword,
                 $membershipPlan
             );
 
@@ -108,7 +108,7 @@ class MemberRegistrationController extends Controller
             DB::rollBack();
             Log::error('Registration error: ' . $e->getMessage());
             Log::error($e->getTraceAsString());
-            
+
             return back()->withErrors([
                 'registration' => 'Registration failed: ' . $e->getMessage(),
             ])->withInput();
@@ -185,7 +185,7 @@ class MemberRegistrationController extends Controller
 
             $snapToken = \Midtrans\Snap::getSnapToken($params);
             return $snapToken;
-            
+
         } catch (\Exception $e) {
             Log::error('Midtrans token error: ' . $e->getMessage());
             return null;
@@ -198,11 +198,11 @@ class MemberRegistrationController extends Controller
      */
     private function handleRegistrationResponse(
         Request $request,
-        bool $isOnlinePayment, 
-        Transaction $transaction, 
-        Member $member, 
-        User $user, 
-        string $password, 
+        bool $isOnlinePayment,
+        Transaction $transaction,
+        Member $member,
+        User $user,
+        string $password,
         MembershipPlan $plan
     ) {
         // 🔵 UNTUK ONLINE PAYMENT - redirect ke checkout
@@ -213,17 +213,17 @@ class MemberRegistrationController extends Controller
         // 🟢 UNTUK OFFLINE PAYMENT (cash, transfer, e_money)
         // Kirim email welcome
         $emailSent = $this->sendWelcomeEmail($user, $password, $member, $plan);
-        
+
         // 🎯 SEMUA REDIRECT KE SUCCESS PAGE (konsisten!)
         return redirect()->route('payment.success', [
             'transaction' => $transaction->id
         ])->with([
-            'payment_type' => 'registration',
-            'payment_method' => $transaction->payment_method,
-            'email_sent' => $emailSent,
-            'member_name' => $member->name,
-            'member_code' => $member->member_code,
-        ]);
+                    'payment_type' => 'registration',
+                    'payment_method' => $transaction->payment_method,
+                    'email_sent' => $emailSent,
+                    'member_name' => $member->name,
+                    'member_code' => $member->member_code,
+                ]);
     }
 
     /**
@@ -234,18 +234,18 @@ class MemberRegistrationController extends Controller
         $prefix = 'FIT';
         $year = date('y');
         $month = date('m');
-        
+
         $lastMember = Member::where('member_code', 'like', $prefix . $year . $month . '%')
-                           ->orderBy('member_code', 'desc')
-                           ->first();
-        
+            ->orderBy('member_code', 'desc')
+            ->first();
+
         if ($lastMember) {
             $lastNumber = intval(substr($lastMember->member_code, -3));
             $nextNumber = str_pad($lastNumber + 1, 3, '0', STR_PAD_LEFT);
         } else {
             $nextNumber = '001';
         }
-        
+
         return $prefix . $year . $month . $nextNumber;
     }
 
@@ -258,7 +258,7 @@ class MemberRegistrationController extends Controller
         $month = date('m');
         $day = date('d');
         $random = rand(1000, 9999);
-        
+
         return "BG-{$year}-{$month}{$day}-{$random}";
     }
 
@@ -293,23 +293,23 @@ class MemberRegistrationController extends Controller
             ];
 
             Mail::to($user->email)->send(new WelcomeMemberMail($emailData));
-            
+
             Log::info('✅ Email sent to: ' . $user->email);
             return true;
-            
+
         } catch (\Exception $e) {
             Log::error('❌ Failed to send email: ' . $e->getMessage());
             return false;
         }
     }
-    
+
     /**
      * Payment success callback
      */
     public function paymentSuccess(Request $request)
     {
         Log::info('Payment finish request:', $request->all());
-        
+
         try {
             $orderId = $request->get('order_id');
             $transaction = Transaction::where('transaction_code', $orderId)->firstOrFail();
