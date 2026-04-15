@@ -105,6 +105,10 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     Route::post('/payment/callback', [PaymentController::class, 'handleCallback'])
         ->name('payment.callback')->withoutMiddleware(['auth', 'verified']);
 
+    // Retry payment
+    Route::post('/payments/{transaction}/retry', [PaymentController::class, 'retryPayment'])
+        ->name('payments.retry');
+
 
 
     // Route::post('/members/{member}/check-in', [MemberScanController::class, 'checkIn']);

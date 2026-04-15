@@ -79,6 +79,10 @@ interface Member {
     trainer?: {
         name: string;
     };
+    transactions?: Array<{
+        id: string;
+        status: string;
+    }>;
 }
 
 interface Props {
@@ -94,6 +98,7 @@ interface Props {
         total: number;
         active: number;
         expired: number;
+        pending: number;
         trainer_assigned: number;
     };
     filters: {
@@ -142,6 +147,56 @@ export default function MembersIndex({
 
     const isExpired = (expiryDate: string) => {
         return new Date(expiryDate) < new Date();
+    };
+
+    const getMemberStatus = (member: Member) => {
+        // Check if member has pending payment first
+        const hasPendingPayment = member.transactions?.some(
+            (t) => t.status === 'pending',
+        );
+
+        if (hasPendingPayment) {
+            return {
+                label: 'PENDING',
+                className: 'bg-orange-100 text-orange-800 border-orange-200',
+                variant: 'secondary' as const,
+            };
+        }
+
+        const expired = isExpired(member.membership_expiry);
+
+        if (expired) {
+            return {
+                label: 'EXPIRED',
+                className: 'bg-red-100 text-red-800 border-red-200',
+                variant: 'destructive' as const,
+            };
+        }
+
+        const statusMap: Record<string, { label: string; className: string }> =
+            {
+                active: {
+                    label: 'ACTIVE',
+                    className: 'bg-green-100 text-green-800 border-green-200',
+                },
+                inactive: {
+                    label: 'INACTIVE',
+                    className: 'bg-gray-100 text-gray-800 border-gray-200',
+                },
+                suspended: {
+                    label: 'SUSPENDED',
+                    className: 'bg-red-100 text-red-800 border-red-200',
+                },
+            };
+
+        return {
+            label:
+                statusMap[member.status]?.label || member.status.toUpperCase(),
+            className:
+                statusMap[member.status]?.className ||
+                'bg-gray-100 text-gray-800 border-gray-200',
+            variant: 'secondary' as const,
+        };
     };
 
     const formatDate = (date: string) => {
@@ -249,6 +304,23 @@ export default function MembersIndex({
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
+                                Pending Payment
+                            </CardTitle>
+                            <span className="text-xl">⏳</span>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-orange-600">
+                                {stats.pending}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Awaiting payment
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">
                                 Expired
                             </CardTitle>
                             <span className="text-xl">⚠️</span>
@@ -306,6 +378,9 @@ export default function MembersIndex({
                             <SelectItem value="all">All Status</SelectItem>
                             <SelectItem value="active">Active</SelectItem>
                             <SelectItem value="expired">Expired</SelectItem>
+                            <SelectItem value="pending">
+                                Pending Payment
+                            </SelectItem>
                         </SelectContent>
                     </Select>
 
@@ -348,9 +423,7 @@ export default function MembersIndex({
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="w-[100px]">
-                                    Code
-                                </TableHead>
+                                <TableHead className="w-[80px]">No</TableHead>
                                 <TableHead>Member</TableHead>
                                 <TableHead className="hidden md:table-cell">
                                     Plan
@@ -367,10 +440,13 @@ export default function MembersIndex({
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {members.data.map((member) => (
+                            {members.data.map((member, index) => (
                                 <TableRow key={member.id} className="group">
-                                    <TableCell className="font-mono text-xs font-bold text-muted-foreground">
-                                        {member.member_code}
+                                    <TableCell className="w-[80px] text-center text-xs font-medium text-muted-foreground">
+                                        {(members.current_page - 1) *
+                                            members.per_page +
+                                            index +
+                                            1}
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-3">
@@ -406,24 +482,11 @@ export default function MembersIndex({
                                         )}
                                     </TableCell>
                                     <TableCell className="hidden text-center lg:table-cell">
-                                        <div className="flex flex-col items-center gap-1">
-                                            <Badge
-                                                variant="secondary"
-                                                className={`px-1.5 py-0 text-[10px] ${getStatusColor(member.status)}`}
-                                            >
-                                                {member.status.toUpperCase()}
-                                            </Badge>
-                                            {isExpired(
-                                                member.membership_expiry,
-                                            ) && (
-                                                <Badge
-                                                    variant="destructive"
-                                                    className="px-1.5 py-0 text-[10px]"
-                                                >
-                                                    EXPIRED
-                                                </Badge>
-                                            )}
-                                        </div>
+                                        <Badge
+                                            className={`px-2 py-0 text-[10px] ${getMemberStatus(member).className}`}
+                                        >
+                                            {getMemberStatus(member).label}
+                                        </Badge>
                                     </TableCell>
                                     <TableCell className="hidden sm:table-cell">
                                         <div className="flex items-center gap-1.5 text-xs">
@@ -477,14 +540,17 @@ export default function MembersIndex({
                     {members.data.length === 0 && (
                         <div className="flex flex-col items-center justify-center bg-muted/20 py-20">
                             <div className="mb-4 h-12 w-12 text-3xl text-muted-foreground/50">
-                                👥
+                                {filters.status === 'pending' ? '⏳' : '👥'}
                             </div>
                             <h3 className="text-lg font-semibold">
-                                No members found
+                                {filters.status === 'pending'
+                                    ? 'No Pending Payments'
+                                    : 'No members found'}
                             </h3>
-                            <p className="mb-4 max-w-[250px] text-center text-sm text-muted-foreground">
-                                Try adjusting your search or filters to find
-                                what you're looking for.
+                            <p className="mb-4 max-w-[300px] text-center text-sm text-muted-foreground">
+                                {filters.status === 'pending'
+                                    ? 'Great! There are no members with pending payments at the moment.'
+                                    : "Try adjusting your search or filters to find what you're looking for."}
                             </p>
                             <Button
                                 variant="outline"

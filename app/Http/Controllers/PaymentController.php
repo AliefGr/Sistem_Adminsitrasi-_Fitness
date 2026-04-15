@@ -857,5 +857,40 @@ public function finish(Request $request)
     return redirect()->route('payment.success', $transaction->id);
 }
 
+/**
+ * Retry payment for pending transactions
+ */
+public function retryPayment(Transaction $transaction)
+{
+    // Only allow retry for pending transactions
+    if ($transaction->status !== 'pending') {
+        return back()->with('error', 'Only pending payments can be retried');
+    }
+
+    // Check if expired
+    if ($transaction->expired_at && $transaction->expired_at->isPast()) {
+        // Extend expiration
+        $transaction->update([
+            'expired_at' => now()->addHours(24),
+        ]);
+    }
+
+    // Regenerate Midtrans token
+    $snapToken = $this->generateMidtransToken($transaction);
+
+    if (!$snapToken) {
+        return back()->with('error', 'Failed to generate payment token. Please try again.');
+    }
+
+    // Update transaction
+    $transaction->update([
+        'snap_token' => $snapToken,
+        'gateway_order_id' => $transaction->transaction_code,
+    ]);
+
+    // Redirect to checkout
+    return redirect()->route('payment.checkout', ['transaction' => $transaction->id]);
+}
+
 
 }

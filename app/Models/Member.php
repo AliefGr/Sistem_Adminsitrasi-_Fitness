@@ -63,6 +63,12 @@ class Member extends Model
         return $this->belongsTo(User::class);
     }
 
+    // ✅ Relationship ke Transactions
+    public function transactions()
+    {
+        return $this->hasMany(Transaction::class, 'member_id');
+    }
+
     // ✅ TAMBAH INI: Relationship ke MemberCheckin
     public function checkins()
     {

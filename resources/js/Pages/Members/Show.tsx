@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { dashboard } from '@/routes';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     Activity,
     ArrowLeft,
@@ -112,6 +112,47 @@ export default function MemberShow({ member }: Props) {
         (new Date(member.membership_expiry).getTime() - new Date().getTime()) /
             (1000 * 60 * 60 * 24),
     );
+
+    const hasPendingPayment = member.payments?.some(
+        (p) => p.status === 'pending',
+    );
+
+    const getMemberStatus = () => {
+        if (hasPendingPayment) {
+            return {
+                label: 'PENDING PAYMENT',
+                className: 'bg-orange-100 text-orange-800 border-orange-200',
+            };
+        }
+        if (!isActive || new Date(member.membership_expiry) < new Date()) {
+            return {
+                label: 'EXPIRED',
+                className: 'bg-red-100 text-red-800 border-red-200',
+            };
+        }
+        const statusMap: Record<string, { label: string; className: string }> =
+            {
+                active: {
+                    label: 'ACTIVE',
+                    className: 'bg-green-100 text-green-800 border-green-200',
+                },
+                inactive: {
+                    label: 'INACTIVE',
+                    className: 'bg-gray-100 text-gray-800 border-gray-200',
+                },
+                suspended: {
+                    label: 'SUSPENDED',
+                    className: 'bg-red-100 text-red-800 border-red-200',
+                },
+            };
+        return {
+            label:
+                statusMap[member.status]?.label || member.status.toUpperCase(),
+            className:
+                statusMap[member.status]?.className ||
+                'bg-gray-100 text-gray-800 border-gray-200',
+        };
+    };
 
     const getStatusColor = (status: string) => {
         const colors = {
@@ -320,20 +361,11 @@ export default function MemberShow({ member }: Props) {
                                             <p className="text-sm font-medium">
                                                 Membership Status
                                             </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <Badge
-                                                    className={getStatusColor(
-                                                        member.status,
-                                                    )}
-                                                >
-                                                    {member.status}
-                                                </Badge>
-                                                {!isActive && (
-                                                    <Badge variant="destructive">
-                                                        Expired
-                                                    </Badge>
-                                                )}
-                                            </div>
+                                            <Badge
+                                                className={`mt-1 ${getMemberStatus().className}`}
+                                            >
+                                                {getMemberStatus().label}
+                                            </Badge>
                                         </div>
 
                                         <div>
@@ -547,6 +579,42 @@ export default function MemberShow({ member }: Props) {
                                         Renew Membership
                                     </Button>
                                 </Link>
+
+                                {hasPendingPayment && (
+                                    <Button
+                                        variant="outline"
+                                        className="w-full justify-start gap-2 text-orange-600 hover:bg-orange-50 hover:text-orange-700"
+                                        onClick={() => {
+                                            const pendingTx =
+                                                member.payments?.find(
+                                                    (p) =>
+                                                        p.status === 'pending',
+                                                );
+                                            if (pendingTx) {
+                                                router.post(
+                                                    `/payments/${pendingTx.id}/retry`,
+                                                    {},
+                                                    {
+                                                        onSuccess: () => {
+                                                            toast.success(
+                                                                'Payment retry initiated!',
+                                                            );
+                                                            window.location.reload();
+                                                        },
+                                                        onError: () => {
+                                                            toast.error(
+                                                                'Failed to retry payment',
+                                                            );
+                                                        },
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <RefreshCw className="h-4 w-4" />
+                                        Retry Payment
+                                    </Button>
+                                )}
                             </CardContent>
                         </Card>
 

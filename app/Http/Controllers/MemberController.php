@@ -20,7 +20,7 @@ class MemberController extends Controller
     {
         $this->authorize('view members');
 
-        $query = Member::with(['membershipPlan', 'user']);
+        $query = Member::with(['membershipPlan', 'user', 'transactions']);
 
         // Search
         if ($request->filled('search')) {
@@ -37,9 +37,14 @@ class MemberController extends Controller
         if ($request->filled('status')) {
             if ($request->status === 'expired') {
                 $query->where('membership_expiry', '<', now());
+            } elseif ($request->status === 'pending') {
+                // Filter members with pending payment transactions
+                $query->whereHas('transactions', function ($q) {
+                    $q->where('status', 'pending');
+                });
             } elseif ($request->status === 'active') {
                 $query->where('status', 'active')
-                    ->where('membership_expiry', '>=', now());
+                      ->where('membership_expiry', '>=', now());
             }
         }
 
@@ -50,7 +55,10 @@ class MemberController extends Controller
                 ->where('membership_expiry', '>=', now())
                 ->count(),
             'expired' => Member::where('membership_expiry', '<', now())->count(),
-            'trainer_assigned' => Member::whereNotNull('user_id')->count(), // Assuming user_id links to trainer if relevant
+            'pending' => Member::whereHas('transactions', function ($q) {
+                $q->where('status', 'pending');
+            })->count(),
+            'trainer_assigned' => Member::whereNotNull('user_id')->count(),
         ];
 
         $members = $query->latest()->paginate(10)->withQueryString();
