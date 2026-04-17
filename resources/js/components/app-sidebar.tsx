@@ -42,12 +42,12 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
             icon: Users,
             roles: ['super-admin', 'admin', 'kasir'],
         },
-        //    {
-        //        title: 'Payment History',
-        //        href: '/payments',
-        //        icon: Receipt,
-        //        roles: ['super-admin', 'admin', 'kasir'],
-        //    },
+        {
+            title: 'Payment History',
+            href: '/admin/payments',
+            icon: Receipt,
+            roles: ['super-admin', 'admin', 'kasir'],
+        },
     ];
 
     const SuperAdminItems: NavItem[] = [

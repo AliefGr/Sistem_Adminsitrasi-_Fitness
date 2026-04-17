@@ -41,18 +41,22 @@ class MemberCardController extends Controller
     // ========== 1. LOAD RELATIONS ==========
     $member->load('membershipPlan', 'user');
     
-    // ========== 2. SETUP PATHS ==========
-    $backgroundFront = public_path('images/member-card/front.png');
-    $backgroundBack = public_path('images/member-card/back.png');
+    // ========== 2. SETUP PATHS & CONVERT TO BASE64 ==========
+    $pathFront = public_path('images/member-card/front.png');
+    $pathBack = public_path('images/member-card/back.png');
     
     // Cek jika background images ada
-    if (!file_exists($backgroundFront)) {
-        $backgroundFront = $this->createFallbackBackground('front');
+    if (!file_exists($pathFront)) {
+        $pathFront = $this->createFallbackBackground('front');
     }
     
-    if (!file_exists($backgroundBack)) {
-        $backgroundBack = $this->createFallbackBackground('back');
+    if (!file_exists($pathBack)) {
+        $pathBack = $this->createFallbackBackground('back');
     }
+
+    // Convert to base64 for better compatibility with DomPDF
+    $backgroundFront = 'data:image/png;base64,' . base64_encode(file_get_contents($pathFront));
+    $backgroundBack = 'data:image/png;base64,' . base64_encode(file_get_contents($pathBack));
     
     // ========== 3. GENERATE QR CODE AS BASE64 ==========
     $qrCodeBase64 = $this->generateQRCodeBase64($member->member_code);
@@ -63,7 +67,6 @@ class MemberCardController extends Controller
     // ========== 5. UPDATE PRINT STATUS ==========
     $member->update([
         'card_printed_at' => now(),
-        'last_card_print' => now(),
     ]);
     
     // ========== 6. PREPARE DATA FOR VIEW ==========
@@ -78,7 +81,7 @@ class MemberCardController extends Controller
     
     // ========== 7. GENERATE PDF ==========
     $pdf = Pdf::loadView('members.card', $data)
-              ->setPaper([0, 0, 242.65, 153.07], 'portrait')
+              ->setPaper([0, 0, 216, 136], 'landscape')
               ->setOption('dpi', 300)
               ->setOption('defaultFont', 'Arial')
               ->setOption('isHtml5ParserEnabled', true)
@@ -169,8 +172,8 @@ private function createSimpleTextQR(string $text): string
      */
     public function getMemberPhotoBase64(Member $member): ?string
     {
-        // Cek field name yang digunakan (bisa 'photo', 'photo_path', 'avatar', dll)
-        $photoField = 'photo_path'; // Ganti sesuai field di database Anda
+        // Cek field name yang digunakan di database
+        $photoField = 'photo'; 
         
         if (empty($member->$photoField)) {
             return null;
@@ -247,13 +250,27 @@ private function createSimpleTextQR(string $text): string
         $this->authorize('print cards');
         
         $member->load('membershipPlan');
+        
+        // Setup background images
+        $pathFront = public_path('images/member-card/front.png');
+        $pathBack = public_path('images/member-card/back.png');
+        
+        if (!file_exists($pathFront)) $pathFront = $this->createFallbackBackground('front');
+        if (!file_exists($pathBack)) $pathBack = $this->createFallbackBackground('back');
+        
+        $backgroundFront = 'data:image/png;base64,' . base64_encode(file_get_contents($pathFront));
+        $backgroundBack = 'data:image/png;base64,' . base64_encode(file_get_contents($pathBack));
+        
         $qrCodeBase64 = $this->generateQRCodeBase64($member->member_code);
         $photoBase64 = $this->getMemberPhotoBase64($member);
         
-        return view('members.card-preview', [
+        return view('members.card', [
             'member' => $member,
             'qrCodeBase64' => $qrCodeBase64,
             'photoBase64' => $photoBase64,
+            'backgroundFront' => $backgroundFront,
+            'backgroundBack' => $backgroundBack,
+            'printDate' => now()->format('d F Y H:i'),
         ]);
     }
     /**

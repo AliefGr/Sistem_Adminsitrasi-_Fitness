@@ -20,7 +20,9 @@ class MemberController extends Controller
     {
         $this->authorize('view members');
 
-        $query = Member::with(['membershipPlan', 'user', 'transactions']);
+        $query = Member::with(['membershipPlan', 'user', 'transactions' => function($q) {
+            $q->latest();
+        }]);
 
         // Search
         if ($request->filled('search')) {
@@ -42,10 +44,29 @@ class MemberController extends Controller
                 $query->whereHas('transactions', function ($q) {
                     $q->where('status', 'pending');
                 });
-            } elseif ($request->status === 'active') {
+            } elseif ($request->status === 'failed') {
+                // Filter members with failed payment transactions
+                $query->whereHas('transactions', function ($q) {
+                    $q->where('status', 'failed');
+                });
+            } elseif ($request->status === 'cancelled') {
+                // Filter members with cancelled payment transactions
+                $query->whereHas('transactions', function ($q) {
+                    $q->where('status', 'cancelled');
+                });
+            } elseif ($request->status === 'active' || $request->status === 'completed') {
                 $query->where('status', 'active')
                       ->where('membership_expiry', '>=', now());
+            } elseif ($request->status === 'inactive') {
+                $query->where('status', 'inactive');
+            } elseif ($request->status === 'suspended') {
+                $query->where('status', 'suspended');
             }
+        }
+
+        // Filter by Plan
+        if ($request->filled('plan')) {
+            $query->where('membership_plan_id', $request->plan);
         }
 
         // Stats (Calculated on ALL records, not just paginated)
@@ -58,6 +79,14 @@ class MemberController extends Controller
             'pending' => Member::whereHas('transactions', function ($q) {
                 $q->where('status', 'pending');
             })->count(),
+            'failed' => Member::whereHas('transactions', function ($q) {
+                $q->where('status', 'failed');
+            })->count(),
+            'cancelled' => Member::whereHas('transactions', function ($q) {
+                $q->where('status', 'cancelled');
+            })->count(),
+            'inactive' => Member::where('status', 'inactive')->count(),
+            'suspended' => Member::where('status', 'suspended')->count(),
             'trainer_assigned' => Member::whereNotNull('user_id')->count(),
         ];
 
@@ -70,6 +99,20 @@ class MemberController extends Controller
             'membershipPlans' => MembershipPlan::active()->get(['id', 'name']),
         ]);
     }
+    public function bulkDelete(Request $request)
+    {
+        $this->authorize('delete members');
+
+        $request->validate([
+            'ids' => 'required|array',
+            'ids.*' => 'exists:members,id',
+        ]);
+
+        Member::whereIn('id', $request->ids)->delete();
+
+        return redirect()->back()->with('success', count($request->ids) . ' members deleted successfully.');
+    }
+
     /**
      * Show the form for creating a new resource.
      */

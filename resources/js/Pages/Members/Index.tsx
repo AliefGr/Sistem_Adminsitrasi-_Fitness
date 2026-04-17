@@ -99,6 +99,10 @@ interface Props {
         active: number;
         expired: number;
         pending: number;
+        failed: number;
+        cancelled: number;
+        inactive: number;
+        suspended: number;
         trainer_assigned: number;
     };
     filters: {
@@ -119,6 +123,8 @@ export default function MembersIndex({
 }: Props) {
     const [search, setSearch] = useState(filters.search || '');
     const [deleteId, setDeleteId] = useState<string | null>(null);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [isBulkDeleting, setIsBulkDeleting] = useState(false);
     const debouncedSearch = useDebounce(search, 500);
 
     // Effect to trigger search when debounced value changes
@@ -150,15 +156,29 @@ export default function MembersIndex({
     };
 
     const getMemberStatus = (member: Member) => {
-        // Check if member has pending payment first
-        const hasPendingPayment = member.transactions?.some(
-            (t) => t.status === 'pending',
-        );
+        // Check if member has special transaction status first (prioritize latest)
+        const latestTransaction = member.transactions?.[0];
 
-        if (hasPendingPayment) {
+        if (latestTransaction && latestTransaction.status === 'pending') {
             return {
                 label: 'PENDING',
                 className: 'bg-orange-100 text-orange-800 border-orange-200',
+                variant: 'secondary' as const,
+            };
+        }
+
+        if (latestTransaction && latestTransaction.status === 'failed') {
+            return {
+                label: 'FAILED',
+                className: 'bg-red-100 text-red-800 border-red-200',
+                variant: 'destructive' as const,
+            };
+        }
+
+        if (latestTransaction && latestTransaction.status === 'cancelled') {
+            return {
+                label: 'CANCELLED',
+                className: 'bg-gray-100 text-gray-800 border-gray-200',
                 variant: 'secondary' as const,
             };
         }
@@ -241,6 +261,50 @@ export default function MembersIndex({
         });
     };
 
+    const toggleSelect = (id: string) => {
+        setSelectedIds((prev) =>
+            prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
+        );
+    };
+
+    const toggleSelectAll = () => {
+        if (selectedIds.length === members.data.length) {
+            setSelectedIds([]);
+        } else {
+            setSelectedIds(members.data.map((m) => m.id));
+        }
+    };
+
+    const handleBulkDelete = () => {
+        if (selectedIds.length === 0) return;
+
+        if (
+            !confirm(
+                `Are you sure you want to delete ${selectedIds.length} members? This action cannot be undone.`,
+            )
+        )
+            return;
+
+        setIsBulkDeleting(true);
+        router.post(
+            '/members/bulk-delete',
+            { ids: selectedIds },
+            {
+                onSuccess: () => {
+                    toast.success(
+                        `${selectedIds.length} members deleted successfully`,
+                    );
+                    setSelectedIds([]);
+                    setIsBulkDeleting(false);
+                },
+                onError: () => {
+                    toast.error('Failed to delete some members');
+                    setIsBulkDeleting(false);
+                },
+            },
+        );
+    };
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Members" />
@@ -266,11 +330,11 @@ export default function MembersIndex({
                 </div>
 
                 {/* Stats */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
-                                Total Members
+                                Total
                             </CardTitle>
                             <span className="text-xl">👥</span>
                         </CardHeader>
@@ -278,16 +342,13 @@ export default function MembersIndex({
                             <div className="text-2xl font-bold">
                                 {stats.total}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                Registered in system
-                            </p>
                         </CardContent>
                     </Card>
 
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
-                                Active Members
+                                Active
                             </CardTitle>
                             <span className="text-xl">✅</span>
                         </CardHeader>
@@ -295,16 +356,13 @@ export default function MembersIndex({
                             <div className="text-2xl font-bold text-green-600">
                                 {stats.active}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                Currently active
-                            </p>
                         </CardContent>
                     </Card>
 
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
-                                Pending Payment
+                                Pending
                             </CardTitle>
                             <span className="text-xl">⏳</span>
                         </CardHeader>
@@ -312,9 +370,34 @@ export default function MembersIndex({
                             <div className="text-2xl font-bold text-orange-600">
                                 {stats.pending}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                Awaiting payment
-                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">
+                                Failed
+                            </CardTitle>
+                            <span className="text-xl">❌</span>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-red-600">
+                                {stats.failed}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">
+                                Cancelled
+                            </CardTitle>
+                            <span className="text-xl">🚫</span>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-gray-600">
+                                {stats.cancelled}
+                            </div>
                         </CardContent>
                     </Card>
 
@@ -329,16 +412,41 @@ export default function MembersIndex({
                             <div className="text-2xl font-bold text-red-600">
                                 {stats.expired}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                Need renewal
-                            </p>
                         </CardContent>
                     </Card>
 
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
-                                Trainer Assigned
+                                Inactive
+                            </CardTitle>
+                            <span className="text-xl">💤</span>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-gray-400">
+                                {stats.inactive}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">
+                                Suspended
+                            </CardTitle>
+                            <span className="text-xl">⛔</span>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-red-800">
+                                {stats.suspended}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">
+                                PT Assigned
                             </CardTitle>
                             <span className="text-xl">💪</span>
                         </CardHeader>
@@ -346,9 +454,6 @@ export default function MembersIndex({
                             <div className="text-2xl font-bold text-blue-600">
                                 {stats.trainer_assigned}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                With personal trainer
-                            </p>
                         </CardContent>
                     </Card>
                 </div>
@@ -377,10 +482,19 @@ export default function MembersIndex({
                         <SelectContent>
                             <SelectItem value="all">All Status</SelectItem>
                             <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="completed">Completed</SelectItem>
                             <SelectItem value="expired">Expired</SelectItem>
                             <SelectItem value="pending">
                                 Pending Payment
                             </SelectItem>
+                            <SelectItem value="failed">
+                                Failed Payment
+                            </SelectItem>
+                            <SelectItem value="cancelled">
+                                Cancelled Payment
+                            </SelectItem>
+                            <SelectItem value="inactive">Inactive</SelectItem>
+                            <SelectItem value="suspended">Suspended</SelectItem>
                         </SelectContent>
                     </Select>
 
@@ -418,13 +532,54 @@ export default function MembersIndex({
                     )}
                 </div>
 
+                {selectedIds.length > 0 && (
+                    <div className="flex animate-in items-center gap-4 rounded-lg bg-muted/50 p-4 fade-in slide-in-from-top-2">
+                        <span className="text-sm font-medium">
+                            {selectedIds.length} members selected
+                        </span>
+                        <div className="h-4 w-px bg-border" />
+                        <Button
+                            variant="destructive"
+                            size="sm"
+                            className="gap-2"
+                            onClick={handleBulkDelete}
+                            disabled={isBulkDeleting}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                            Delete Selected
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedIds([])}
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                )}
+
                 {/* Members Table */}
                 <Card className="overflow-hidden">
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead className="w-[50px]">
+                                    <input
+                                        type="checkbox"
+                                        className="rounded border-gray-300"
+                                        checked={
+                                            selectedIds.length ===
+                                                members.data.length &&
+                                            members.data.length > 0
+                                        }
+                                        onChange={toggleSelectAll}
+                                    />
+                                </TableHead>
                                 <TableHead className="w-[80px]">No</TableHead>
                                 <TableHead>Member</TableHead>
+                                <TableHead className="hidden lg:table-cell">
+                                    Contact
+                                </TableHead>
                                 <TableHead className="hidden md:table-cell">
                                     Plan
                                 </TableHead>
@@ -442,6 +597,18 @@ export default function MembersIndex({
                         <TableBody>
                             {members.data.map((member, index) => (
                                 <TableRow key={member.id} className="group">
+                                    <TableCell>
+                                        <input
+                                            type="checkbox"
+                                            className="rounded border-gray-300"
+                                            checked={selectedIds.includes(
+                                                member.id,
+                                            )}
+                                            onChange={() =>
+                                                toggleSelect(member.id)
+                                            }
+                                        />
+                                    </TableCell>
                                     <TableCell className="w-[80px] text-center text-xs font-medium text-muted-foreground">
                                         {(members.current_page - 1) *
                                             members.per_page +
@@ -465,10 +632,18 @@ export default function MembersIndex({
                                                 <span className="mb-1 text-sm leading-none font-semibold">
                                                     {member.name}
                                                 </span>
-                                                <span className="hidden text-xs text-muted-foreground sm:inline">
+                                                <span className="hidden text-xs text-muted-foreground sm:inline lg:hidden">
                                                     {member.email}
                                                 </span>
                                             </div>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="hidden lg:table-cell">
+                                        <div className="text-sm font-medium">
+                                            {member.phone}
+                                        </div>
+                                        <div className="text-[10px] text-muted-foreground">
+                                            {member.email}
                                         </div>
                                     </TableCell>
                                     <TableCell className="hidden md:table-cell">
@@ -540,17 +715,37 @@ export default function MembersIndex({
                     {members.data.length === 0 && (
                         <div className="flex flex-col items-center justify-center bg-muted/20 py-20">
                             <div className="mb-4 h-12 w-12 text-3xl text-muted-foreground/50">
-                                {filters.status === 'pending' ? '⏳' : '👥'}
+                                {['pending', 'failed', 'cancelled'].includes(
+                                    filters.status || '',
+                                )
+                                    ? '⏳'
+                                    : '👥'}
                             </div>
                             <h3 className="text-lg font-semibold">
                                 {filters.status === 'pending'
                                     ? 'No Pending Payments'
-                                    : 'No members found'}
+                                    : filters.status === 'failed'
+                                      ? 'No Failed Payments'
+                                      : filters.status === 'cancelled'
+                                        ? 'No Cancelled Payments'
+                                        : filters.status === 'inactive'
+                                          ? 'No Inactive Members'
+                                          : filters.status === 'suspended'
+                                            ? 'No Suspended Members'
+                                            : 'No members found'}
                             </h3>
                             <p className="mb-4 max-w-[300px] text-center text-sm text-muted-foreground">
                                 {filters.status === 'pending'
                                     ? 'Great! There are no members with pending payments at the moment.'
-                                    : "Try adjusting your search or filters to find what you're looking for."}
+                                    : filters.status === 'failed'
+                                      ? 'Excellent! No members have failed payments.'
+                                      : filters.status === 'cancelled'
+                                        ? 'All good! No members have cancelled payments.'
+                                        : filters.status === 'inactive'
+                                          ? 'There are no inactive members currently.'
+                                          : filters.status === 'suspended'
+                                            ? 'Great! No members are currently suspended.'
+                                            : "Try adjusting your search or filters to find what you're looking for."}
                             </p>
                             <Button
                                 variant="outline"

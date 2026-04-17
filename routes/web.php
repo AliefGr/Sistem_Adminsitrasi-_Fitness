@@ -56,6 +56,7 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
 
     // Members
     Route::get('/members', [MemberController::class, 'index'])->name('members.index');
+    Route::post('/members/bulk-delete', [MemberController::class, 'bulkDelete'])->name('members.bulk-delete');
     Route::get('/members/create', [MemberController::class, 'create'])->name('members.create');
     Route::post('/members', [MemberController::class, 'store'])->name('members.store');
     Route::get('/members/{member}', [MemberController::class, 'show'])->name('members.show');
@@ -108,6 +109,23 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Retry payment
     Route::post('/payments/{transaction}/retry', [PaymentController::class, 'retryPayment'])
         ->name('payments.retry');
+
+
+    // ========== PAYMENT HISTORY ==========
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('/payments', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'index'])
+            ->name('payments.index');
+        Route::get('/payments/create', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'create'])
+            ->name('payments.create');
+        Route::post('/payments', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'store'])
+            ->name('payments.store');
+        Route::get('/payments/{id}', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'show'])
+            ->name('payments.show');
+        Route::put('/payments/{id}/status', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'updateStatus'])
+            ->name('payments.update-status');
+        Route::delete('/payments/{id}', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'destroy'])
+            ->name('payments.destroy');
+    });
 
 
 

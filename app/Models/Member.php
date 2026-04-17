@@ -33,6 +33,7 @@ class Member extends Model
         'card_number', // DITAMBAHKAN (jika mau pakai)
         'qr_code_path', // DITAMBAHKAN untuk path QR code
         'membership_plan_id',
+        'payment_status', // DITAMBAHKAN
         'user_id', // DITAMBAHKAN jika terkait dengan user account
         'birth_date', // DITAMBAHKAN jika perlu
         'emergency_contact', // DITAMBAHKAN opsional
