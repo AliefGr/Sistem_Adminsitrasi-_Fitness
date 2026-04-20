@@ -48,14 +48,14 @@ export default function MemberDashboard({
                                     </p>
                                     <Badge
                                         className={
-                                            member.is_active
+                                            member.display_status?.badge ||
+                                            (member.is_active
                                                 ? 'bg-green-100 text-green-800'
-                                                : 'bg-yellow-100 text-yellow-800'
+                                                : 'bg-yellow-100 text-yellow-800')
                                         }
                                     >
-                                        {member.is_active
-                                            ? 'Active'
-                                            : 'Pending'}
+                                        {member.display_status?.label ||
+                                            (member.is_active ? 'Active' : 'Pending')}
                                     </Badge>
                                 </div>
                                 <div className="rounded-full bg-blue-100 p-3">
@@ -112,7 +112,7 @@ export default function MemberDashboard({
                                         Days Left
                                     </p>
                                     <p className="text-2xl font-bold">
-                                        {Math.max(0, Math.round(Number(member.days_remaining) || 0))}
+                                        {Math.max(0, Math.round(Number(member.days_remaining ?? member.days_until_expiry) || 0))}
                                     </p>
                                 </div>
                                 <div className="rounded-full bg-orange-100 p-3">
@@ -132,12 +132,12 @@ export default function MemberDashboard({
                         <div className="space-y-2">
                             <div className="flex justify-between text-sm">
                                 <span>Join: {member.join_date}</span>
-                                <span>Expiry: {member.membership_expiry}</span>
+                                <span>Expiry: {member.membership_expiry_formatted ?? member.membership_expiry}</span>
                             </div>
                             <Progress
                                 value={
-                                    member.days_remaining > 0
-                                        ? (member.days_remaining / 365) * 100
+                                    (member.days_remaining ?? member.days_until_expiry) > 0
+                                        ? ((member.days_remaining ?? member.days_until_expiry) / 365) * 100
                                         : 0
                                 }
                                 className="h-2"

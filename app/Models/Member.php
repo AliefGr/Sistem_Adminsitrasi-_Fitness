@@ -42,13 +42,12 @@ class Member extends Model
     ];
 
     protected $casts = [
-        'birth_date' => 'date',
-        'join_date' => 'date',
-        'membership_expiry' => 'date',
-        'card_printed_at' => 'datetime',
-        'membership_expiry' => 'datetime',
-        'last_checkin' => 'datetime',
-        'date_of_birth' => 'date',
+        'birth_date'       => 'date',
+        'date_of_birth'    => 'date',
+        'join_date'        => 'date',
+        'membership_expiry'=> 'datetime',
+        'card_printed_at'  => 'datetime',
+        'last_checkin'     => 'datetime',
     ];
 
 
@@ -103,27 +102,83 @@ class Member extends Model
     //         ->first();
     // }
 
-    // ✅ TAMBAH Method untuk Inertia props
-    public function toInertiaArray()
+    // ✅ Helper: get human-readable status with badge class
+    public function getDisplayStatus(): array
     {
+        if ($this->status === 'pending') {
+            return [
+                'label'  => 'Menunggu Pembayaran',
+                'badge'  => 'bg-yellow-100 text-yellow-800 border border-yellow-300',
+                'color'  => 'yellow',
+                'status' => 'pending',
+            ];
+        }
+
+        if ($this->status === 'suspended') {
+            return [
+                'label'  => 'Diblokir',
+                'badge'  => 'bg-red-100 text-red-800 border border-red-300',
+                'color'  => 'red',
+                'status' => 'suspended',
+            ];
+        }
+
+        if ($this->isExpired()) {
+            return [
+                'label'  => 'Expired',
+                'badge'  => 'bg-orange-100 text-orange-800 border border-orange-300',
+                'color'  => 'orange',
+                'status' => 'expired',
+            ];
+        }
+
+        if ($this->isActive()) {
+            return [
+                'label'  => 'Aktif',
+                'badge'  => 'bg-green-100 text-green-800 border border-green-300',
+                'color'  => 'green',
+                'status' => 'active',
+            ];
+        }
+
+        // Fallback: inactive
         return [
-            'id' => $this->id,
-            'member_code' => $this->member_code,
-            'name' => $this->name,
-            'email' => $this->email,
-            'phone' => $this->phone,
-            'photo_url' => $this->photo_url, // dari accessor
+            'label'  => 'Tidak Aktif',
+            'badge'  => 'bg-gray-100 text-gray-700 border border-gray-300',
+            'color'  => 'gray',
             'status' => $this->status,
-            'membership_expiry' => $this->membership_expiry,
+        ];
+    }
+
+    // ✅ TAMBAH Method untuk Inertia props
+    public function toInertiaArray(): array
+    {
+        $displayStatus = $this->getDisplayStatus();
+
+        return [
+            'id'                          => $this->id,
+            'member_code'                 => $this->member_code,
+            'name'                        => $this->name,
+            'email'                       => $this->email,
+            'phone'                       => $this->phone,
+            'gender'                      => $this->gender,
+            'member_type'                 => $this->member_type,
+            'photo_url'                   => $this->photo_url,
+            'status'                      => $this->status,
+            'payment_status'              => $this->payment_status,
+            'display_status'              => $displayStatus,
+            'membership_expiry'           => $this->membership_expiry?->toIso8601String(),
             'membership_expiry_formatted' => $this->membership_expiry?->format('d M Y'),
-            'is_active' => $this->isActive(),
-            'is_expired' => $this->isExpired(),
-            'days_until_expiry' => $this->daysUntilExpiry(),
-            'membership_plan_name' => $this->membershipPlan?->name ?? 'No Plan',
-            'card_number' => $this->card_number,
-            'qr_code_url' => $this->qr_code_url,
-            'last_checkin' => $this->last_checkin,
-            'last_checkin_formatted' => $this->last_checkin?->format('d M Y H:i'),
+            'is_active'                   => $this->isActive(),
+            'is_expired'                  => $this->isExpired(),
+            'days_until_expiry'           => $this->daysUntilExpiry(),
+            'membership_plan_name'        => $this->membershipPlan?->name ?? 'No Plan',
+            'membership_plan_id'          => $this->membership_plan_id,
+            'card_number'                 => $this->card_number,
+            'qr_code_url'                 => $this->qr_code_url,
+            'join_date'                   => $this->join_date?->format('d M Y'),
+            'last_checkin'                => $this->last_checkin?->toIso8601String(),
+            'last_checkin_formatted'      => $this->last_checkin?->format('d M Y H:i'),
         ];
     }
 
@@ -426,9 +481,9 @@ class Member extends Model
                 $member->card_number = $member->generateCardNumber();
             }
 
-            // Set default status jika tidak ada
+            // Set default status: pending sampai pembayaran selesai
             if (!$member->status) {
-                $member->status = 'active';
+                $member->status = 'pending';
             }
 
             // Set join date jika tidak ada

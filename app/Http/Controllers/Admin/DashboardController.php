@@ -91,25 +91,29 @@ class DashboardController extends Controller
 
         $data = [
             'member' => [
-                'id' => $member->id,
-                'name' => $member->name,
-                'member_code' => $member->member_code,
-                'email' => $member->email,
-                'phone' => $member->phone,
-                'photo_url' => $member->photo_url,
-                'status' => $member->status,
-                'is_active' => $member->isActive(),
-                'join_date' => $member->join_date->isoFormat('DD MMMM YYYY'),
-                'membership_expiry' => $member->membership_expiry?->isoFormat('DD MMMM YYYY'),
-                'days_remaining' => $daysRemaining,
+                'id'                          => $member->id,
+                'name'                        => $member->name,
+                'member_code'                 => $member->member_code,
+                'email'                       => $member->email,
+                'phone'                       => $member->phone,
+                'photo_url'                   => $member->photo_url,
+                'status'                      => $member->status,
+                'display_status'              => $member->getDisplayStatus(),
+                'is_active'                   => $member->isActive(),
+                'is_expired'                  => $member->isExpired(),
+                'join_date'                   => $member->join_date?->isoFormat('DD MMMM YYYY'),
+                'membership_expiry'           => $member->membership_expiry?->isoFormat('DD MMMM YYYY'),
+                'membership_expiry_formatted' => $member->membership_expiry?->format('d M Y'),
+                'days_remaining'              => $daysRemaining,
+                'days_until_expiry'           => $member->daysUntilExpiry(),
                 'plan' => $member->membershipPlan ? [
                     'name' => $member->membershipPlan->name,
                 ] : null,
             ],
             'stats' => [
-                'total_checkins' => $totalCheckins,
-                'checkins_this_month' => $checkinsThisMonth,
-                'last_checkin' => $lastCheckin ? [
+                'total_checkins'       => $totalCheckins,
+                'checkins_this_month'  => $checkinsThisMonth,
+                'last_checkin'         => $lastCheckin ? [
                     'date' => $lastCheckin->created_at->isoFormat('DD MMM YYYY, HH:mm'),
                 ] : null,
             ],
