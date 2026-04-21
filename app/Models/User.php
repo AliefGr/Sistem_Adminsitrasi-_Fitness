@@ -13,16 +13,16 @@ class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable, HasRoles;
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
-    
+
     protected $fillable = [
         'name',
         'email',
         'password',
+        'phone',
+        'address',
+        'avatar',
+        'is_active',
+        'last_login_at',
     ];
 
     /**
@@ -39,6 +39,12 @@ class User extends Authenticatable
 
     public function member() { return $this->hasOne(Member::class); }
 
+    /** URL avatar — fallback ke null (frontend pakai inisial) */
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return $this->avatar ? asset('storage/' . $this->avatar) : null;
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -47,9 +53,11 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'email_verified_at'       => 'datetime',
+            'password'                => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'last_login_at'           => 'datetime',
+            'is_active'               => 'boolean',
         ];
     }
 }

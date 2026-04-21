@@ -172,18 +172,48 @@ class MemberController extends Controller
 
         $member->load([
             'membershipPlan',
-            // 'payments' => function($query) {
-            //     $query->latest()->take(10);
-            // },
-            // 'attendances' => function($query) {
-            //     $query->latest()->take(10);
-            // }
+            'transactions' => function ($q) {
+                $q->latest()->take(20);
+            },
+            'checkins' => function ($q) {
+                $q->orderBy('check_in_time', 'desc')->take(30);
+            },
+        ]);
+
+        // Bangun data lengkap untuk Inertia
+        $memberData = array_merge($member->toInertiaArray(), [
+            'birth_date'      => $member->birth_date?->format('Y-m-d'),
+            'card_printed_at' => $member->card_printed_at?->toIso8601String(),
+            'member_type'     => $member->member_type,
+            'membership_plan' => $member->membershipPlan ? [
+                'id'    => $member->membershipPlan->id,
+                'name'  => $member->membershipPlan->name,
+                'type'  => $member->membershipPlan->type,
+                'price' => (float) $member->membershipPlan->price,
+            ] : ['id' => '', 'name' => 'No Plan', 'type' => '-', 'price' => 0],
+            'transactions' => $member->transactions->map(fn($tx) => [
+                'id'               => $tx->id,
+                'transaction_code' => $tx->transaction_code,
+                'type'             => $tx->type,
+                'total_amount'     => (float) $tx->total_amount,
+                'payment_method'   => $tx->payment_method,
+                'status'           => $tx->status,
+                'created_at'       => $tx->created_at->toIso8601String(),
+                'paid_at'          => $tx->paid_at?->toIso8601String(),
+            ])->values()->all(),
+            'checkins' => $member->checkins->map(fn($c) => [
+                'id'            => $c->id,
+                'check_in_time' => $c->check_in_time instanceof \Carbon\Carbon
+                    ? $c->check_in_time->toIso8601String()
+                    : \Carbon\Carbon::parse($c->check_in_time)->toIso8601String(),
+            ])->values()->all(),
         ]);
 
         return Inertia::render('Members/Show', [
-            'member' => $member,
+            'member' => $memberData,
         ]);
     }
+
 
     /**
      * Show the form for editing the specified resource.

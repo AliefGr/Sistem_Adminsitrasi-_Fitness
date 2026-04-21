@@ -32,15 +32,19 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import {
+    Ban,
     Calendar,
+    CheckCircle,
     ChevronLeft,
     ChevronRight,
+    Clock,
     Edit,
     Eye,
     Plus,
     Search,
     Trash2,
     X,
+    XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -156,67 +160,30 @@ export default function MembersIndex({
     };
 
     const getMemberStatus = (member: Member) => {
-        // Check if member has special transaction status first (prioritize latest)
         const latestTransaction = member.transactions?.[0];
 
         if (latestTransaction && latestTransaction.status === 'pending') {
-            return {
-                label: 'PENDING',
-                className: 'bg-orange-100 text-orange-800 border-orange-200',
-                variant: 'secondary' as const,
-            };
+            return { label: 'Pending',   icon: Clock,         pill: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' };
         }
-
         if (latestTransaction && latestTransaction.status === 'failed') {
-            return {
-                label: 'FAILED',
-                className: 'bg-red-100 text-red-800 border-red-200',
-                variant: 'destructive' as const,
-            };
+            return { label: 'Failed',    icon: XCircle,       pill: 'bg-red-50 text-red-700 ring-1 ring-red-200' };
         }
-
         if (latestTransaction && latestTransaction.status === 'cancelled') {
-            return {
-                label: 'CANCELLED',
-                className: 'bg-gray-100 text-gray-800 border-gray-200',
-                variant: 'secondary' as const,
-            };
+            return { label: 'Cancelled', icon: Ban,           pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' };
         }
-
-        const expired = isExpired(member.membership_expiry);
-
-        if (expired) {
-            return {
-                label: 'EXPIRED',
-                className: 'bg-red-100 text-red-800 border-red-200',
-                variant: 'destructive' as const,
-            };
+        if (member.status === 'suspended') {
+            return { label: 'Suspended', icon: Ban,           pill: 'bg-red-50 text-red-700 ring-1 ring-red-200' };
         }
-
-        const statusMap: Record<string, { label: string; className: string }> =
-            {
-                active: {
-                    label: 'ACTIVE',
-                    className: 'bg-green-100 text-green-800 border-green-200',
-                },
-                inactive: {
-                    label: 'INACTIVE',
-                    className: 'bg-gray-100 text-gray-800 border-gray-200',
-                },
-                suspended: {
-                    label: 'SUSPENDED',
-                    className: 'bg-red-100 text-red-800 border-red-200',
-                },
-            };
-
-        return {
-            label:
-                statusMap[member.status]?.label || member.status.toUpperCase(),
-            className:
-                statusMap[member.status]?.className ||
-                'bg-gray-100 text-gray-800 border-gray-200',
-            variant: 'secondary' as const,
-        };
+        if (member.status === 'inactive') {
+            return { label: 'Inactive',  icon: XCircle,       pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' };
+        }
+        if (isExpired(member.membership_expiry)) {
+            return { label: 'Expired',   icon: Clock,         pill: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' };
+        }
+        if (member.status === 'active') {
+            return { label: 'Active',    icon: CheckCircle,   pill: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' };
+        }
+        return     { label: member.status, icon: null,        pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' };
     };
 
     const formatDate = (date: string) => {
@@ -251,11 +218,11 @@ export default function MembersIndex({
 
         router.delete(`/members/${deleteId}`, {
             onSuccess: () => {
-                toast.success('Member deleted successfully');
+                toast.success('Data member berhasil dihapus.');
                 setDeleteId(null);
             },
             onError: () => {
-                toast.error('Failed to delete member');
+                toast.error('Gagal menghapus member.');
                 setDeleteId(null);
             },
         });
@@ -277,13 +244,7 @@ export default function MembersIndex({
 
     const handleBulkDelete = () => {
         if (selectedIds.length === 0) return;
-
-        if (
-            !confirm(
-                `Are you sure you want to delete ${selectedIds.length} members? This action cannot be undone.`,
-            )
-        )
-            return;
+        if (!confirm(`Yakin hapus ${selectedIds.length} member? Tindakan ini tidak dapat dibatalkan.`)) return;
 
         setIsBulkDeleting(true);
         router.post(
@@ -291,14 +252,12 @@ export default function MembersIndex({
             { ids: selectedIds },
             {
                 onSuccess: () => {
-                    toast.success(
-                        `${selectedIds.length} members deleted successfully`,
-                    );
+                    toast.success(`${selectedIds.length} member berhasil dihapus.`);
                     setSelectedIds([]);
                     setIsBulkDeleting(false);
                 },
                 onError: () => {
-                    toast.error('Failed to delete some members');
+                    toast.error('Gagal menghapus sebagian member.');
                     setIsBulkDeleting(false);
                 },
             },
@@ -329,131 +288,36 @@ export default function MembersIndex({
                     </Link>
                 </div>
 
-                {/* Stats */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9">
+                {/* Stats — 5 yang paling informatif */}
+                <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                Total
-                            </CardTitle>
-                            <span className="text-xl">👥</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">
-                                {stats.total}
-                            </div>
+                        <CardContent className="p-4">
+                            <p className="text-xs text-muted-foreground">Total Member</p>
+                            <p className="text-2xl font-bold mt-1">{stats.total}</p>
                         </CardContent>
                     </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                Active
-                            </CardTitle>
-                            <span className="text-xl">✅</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-green-600">
-                                {stats.active}
-                            </div>
+                    <Card className="border-green-200">
+                        <CardContent className="p-4">
+                            <p className="text-xs text-muted-foreground">Aktif</p>
+                            <p className="text-2xl font-bold text-green-600 mt-1">{stats.active}</p>
                         </CardContent>
                     </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                Pending
-                            </CardTitle>
-                            <span className="text-xl">⏳</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-orange-600">
-                                {stats.pending}
-                            </div>
+                    <Card className="border-yellow-200">
+                        <CardContent className="p-4">
+                            <p className="text-xs text-muted-foreground">Pending Bayar</p>
+                            <p className="text-2xl font-bold text-yellow-600 mt-1">{stats.pending}</p>
                         </CardContent>
                     </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                Failed
-                            </CardTitle>
-                            <span className="text-xl">❌</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-red-600">
-                                {stats.failed}
-                            </div>
+                    <Card className="border-orange-200">
+                        <CardContent className="p-4">
+                            <p className="text-xs text-muted-foreground">Expired</p>
+                            <p className="text-2xl font-bold text-orange-600 mt-1">{stats.expired}</p>
                         </CardContent>
                     </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                Cancelled
-                            </CardTitle>
-                            <span className="text-xl">🚫</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-gray-600">
-                                {stats.cancelled}
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                Expired
-                            </CardTitle>
-                            <span className="text-xl">⚠️</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-red-600">
-                                {stats.expired}
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                Inactive
-                            </CardTitle>
-                            <span className="text-xl">💤</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-gray-400">
-                                {stats.inactive}
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                Suspended
-                            </CardTitle>
-                            <span className="text-xl">⛔</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-red-800">
-                                {stats.suspended}
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">
-                                PT Assigned
-                            </CardTitle>
-                            <span className="text-xl">💪</span>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-blue-600">
-                                {stats.trainer_assigned}
-                            </div>
+                    <Card className="border-red-200">
+                        <CardContent className="p-4">
+                            <p className="text-xs text-muted-foreground">Diblokir</p>
+                            <p className="text-2xl font-bold text-red-800 mt-1">{stats.suspended}</p>
                         </CardContent>
                     </Card>
                 </div>
@@ -480,21 +344,14 @@ export default function MembersIndex({
                             <SelectValue placeholder="Status" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">All Status</SelectItem>
-                            <SelectItem value="active">Active</SelectItem>
-                            <SelectItem value="completed">Completed</SelectItem>
+                            <SelectItem value="all">Semua Status</SelectItem>
+                            <SelectItem value="active">Aktif</SelectItem>
                             <SelectItem value="expired">Expired</SelectItem>
-                            <SelectItem value="pending">
-                                Pending Payment
-                            </SelectItem>
-                            <SelectItem value="failed">
-                                Failed Payment
-                            </SelectItem>
-                            <SelectItem value="cancelled">
-                                Cancelled Payment
-                            </SelectItem>
-                            <SelectItem value="inactive">Inactive</SelectItem>
-                            <SelectItem value="suspended">Suspended</SelectItem>
+                            <SelectItem value="pending">Pending Bayar</SelectItem>
+                            <SelectItem value="failed">Gagal Bayar</SelectItem>
+                            <SelectItem value="cancelled">Dibatalkan</SelectItem>
+                            <SelectItem value="inactive">Tidak Aktif</SelectItem>
+                            <SelectItem value="suspended">Diblokir</SelectItem>
                         </SelectContent>
                     </Select>
 
@@ -656,12 +513,17 @@ export default function MembersIndex({
                                             </div>
                                         )}
                                     </TableCell>
-                                    <TableCell className="hidden text-center lg:table-cell">
-                                        <Badge
-                                            className={`px-2 py-0 text-[10px] ${getMemberStatus(member).className}`}
-                                        >
-                                            {getMemberStatus(member).label}
-                                        </Badge>
+                                    <TableCell className="text-center">
+                                        {(() => {
+                                            const s = getMemberStatus(member);
+                                            const Icon = s.icon;
+                                            return (
+                                                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${s.pill}`}>
+                                                    {Icon && <Icon className="h-3 w-3" />}
+                                                    {s.label}
+                                                </span>
+                                            );
+                                        })()}
                                     </TableCell>
                                     <TableCell className="hidden sm:table-cell">
                                         <div className="flex items-center gap-1.5 text-xs">
@@ -714,45 +576,23 @@ export default function MembersIndex({
 
                     {members.data.length === 0 && (
                         <div className="flex flex-col items-center justify-center bg-muted/20 py-20">
-                            <div className="mb-4 h-12 w-12 text-3xl text-muted-foreground/50">
-                                {['pending', 'failed', 'cancelled'].includes(
-                                    filters.status || '',
-                                )
-                                    ? '⏳'
-                                    : '👥'}
+                            <div className="mb-4 text-4xl">
+                                {['pending', 'failed', 'cancelled'].includes(filters.status || '') ? '⏳' : '👥'}
                             </div>
                             <h3 className="text-lg font-semibold">
-                                {filters.status === 'pending'
-                                    ? 'No Pending Payments'
-                                    : filters.status === 'failed'
-                                      ? 'No Failed Payments'
-                                      : filters.status === 'cancelled'
-                                        ? 'No Cancelled Payments'
-                                        : filters.status === 'inactive'
-                                          ? 'No Inactive Members'
-                                          : filters.status === 'suspended'
-                                            ? 'No Suspended Members'
-                                            : 'No members found'}
+                                {filters.status === 'pending'    ? 'Tidak Ada Pembayaran Tertunda'
+                                : filters.status === 'failed'    ? 'Tidak Ada Pembayaran Gagal'
+                                : filters.status === 'cancelled' ? 'Tidak Ada Pembayaran Dibatalkan'
+                                : filters.status === 'inactive'  ? 'Tidak Ada Member Tidak Aktif'
+                                : filters.status === 'suspended' ? 'Tidak Ada Member Diblokir'
+                                : filters.status === 'expired'   ? 'Tidak Ada Member Expired'
+                                : 'Tidak ada member ditemukan'}
                             </h3>
                             <p className="mb-4 max-w-[300px] text-center text-sm text-muted-foreground">
-                                {filters.status === 'pending'
-                                    ? 'Great! There are no members with pending payments at the moment.'
-                                    : filters.status === 'failed'
-                                      ? 'Excellent! No members have failed payments.'
-                                      : filters.status === 'cancelled'
-                                        ? 'All good! No members have cancelled payments.'
-                                        : filters.status === 'inactive'
-                                          ? 'There are no inactive members currently.'
-                                          : filters.status === 'suspended'
-                                            ? 'Great! No members are currently suspended.'
-                                            : "Try adjusting your search or filters to find what you're looking for."}
+                                Coba ubah kata kunci pencarian atau filter untuk menemukan data yang Anda cari.
                             </p>
-                            <Button
-                                variant="outline"
-                                onClick={clearFilters}
-                                size="sm"
-                            >
-                                Clear Filters
+                            <Button variant="outline" onClick={clearFilters} size="sm">
+                                Reset Filter
                             </Button>
                         </div>
                     )}
@@ -762,21 +602,16 @@ export default function MembersIndex({
                 {members.last_page > 1 && (
                     <div className="flex items-center justify-between px-2">
                         <div className="text-xs text-muted-foreground">
-                            Showing{' '}
+                            Menampilkan{' '}
                             <span className="font-medium">
-                                {(members.current_page - 1) * members.per_page +
-                                    1}
-                            </span>{' '}
-                            to{' '}
+                                {(members.current_page - 1) * members.per_page + 1}
+                            </span>{' '}–{' '}
                             <span className="font-medium">
-                                {Math.min(
-                                    members.current_page * members.per_page,
-                                    members.total,
-                                )}
+                                {Math.min(members.current_page * members.per_page, members.total)}
                             </span>{' '}
-                            of{' '}
+                            dari{' '}
                             <span className="font-medium">{members.total}</span>{' '}
-                            results
+                            data
                         </div>
                         <div className="flex items-center gap-1">
                             <Button
@@ -790,8 +625,7 @@ export default function MembersIndex({
                             </Button>
 
                             <div className="flex items-center px-3 text-xs font-medium">
-                                Page {members.current_page} of{' '}
-                                {members.last_page}
+                                Halaman {members.current_page} / {members.last_page}
                             </div>
 
                             <Button
@@ -821,22 +655,18 @@ export default function MembersIndex({
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            Are you absolutely sure?
-                        </AlertDialogTitle>
+                        <AlertDialogTitle>Hapus Member?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This action cannot be undone. This will permanently
-                            delete the member's data and all related information
-                            from the system.
+                            Data member akan dihapus permanen dari sistem beserta semua informasi terkait. Tindakan ini tidak dapat dibatalkan.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>Batal</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={handleDelete}
                             className="bg-red-600 hover:bg-red-700"
                         >
-                            Delete Member
+                            Ya, Hapus
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

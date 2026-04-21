@@ -70,6 +70,10 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
     Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
     Route::get('/kasir/stats', [KasirController::class, 'stats'])->name('kasir.stats');
+    Route::get('/kasir/pending-members', [KasirController::class, 'pendingMembers'])->name('kasir.pending-members');
+    Route::post('/kasir/pending/{member}/confirm-cash', [KasirController::class, 'confirmPendingCash'])->name('kasir.confirm-pending-cash');
+    Route::post('/kasir/pending/{member}/cancel', [KasirController::class, 'cancelPending'])->name('kasir.cancel-pending');
+    Route::post('/kasir/pending/{member}/regenerate-token', [KasirController::class, 'regenerateToken'])->name('kasir.regenerate-token');
     // Route::post('/members/scan', [MemberScanController::class, 'scan']);
     Route::get('/scan', [MemberScanController::class, 'index'])->name('scan.index');
     // Scan Member

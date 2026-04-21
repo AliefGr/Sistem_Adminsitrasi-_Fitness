@@ -24,11 +24,22 @@ class PaymentController extends Controller
     public function __construct()
     {
         // Setup Midtrans config
-        Config::$serverKey = config('services.midtrans.server_key'); // FIX: 'services.midtrans'
-        Config::$clientKey = config('services.midtrans.client_key');
+        Config::$serverKey    = config('services.midtrans.server_key');
+        Config::$clientKey    = config('services.midtrans.client_key');
         Config::$isProduction = config('services.midtrans.is_production', false);
-        Config::$isSanitized = true;
-        Config::$is3ds = true;
+        Config::$isSanitized  = true;
+        Config::$is3ds        = true;
+
+        // Fix SSL di environment development.
+        // WAJIB sertakan CURLOPT_HTTPHEADER => [] karena Midtrans ApiRequestor
+        // mengakses Config::$curlOptions[CURLOPT_HTTPHEADER] tanpa cek isset.
+        if (!config('services.midtrans.is_production', false)) {
+            Config::$curlOptions = [
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYHOST => false,
+                CURLOPT_HTTPHEADER     => [],
+            ];
+        }
     }
     
     /**
@@ -303,9 +314,8 @@ class PaymentController extends Controller
         $snapToken = Snap::getSnapToken($params);
         
         $transaction->update([
-            'snap_token' => $snapToken,
+            'snap_token'       => $snapToken,
             'gateway_order_id' => $orderId,
-            'midtrans_order_id' => $orderId,
         ]);
         
         Log::info('Midtrans token created:', [
@@ -588,10 +598,9 @@ public function handleCallback(Request $request)
             }
         }
 
-        // Cari transaksi
+        // Cari transaksi berdasarkan order_id
         $transaction = Transaction::where('transaction_code', $orderId)
             ->orWhere('gateway_order_id', $orderId)
-            ->orWhere('midtrans_order_id', $orderId)
             ->first();
 
         if (!$transaction) {

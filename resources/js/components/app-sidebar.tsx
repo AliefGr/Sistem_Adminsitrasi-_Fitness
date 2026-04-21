@@ -13,7 +13,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { BarChart3, BookOpen, CreditCard, Dumbbell, Folder, LayoutGrid, Receipt, Scan, Settings, Users } from 'lucide-react';
+import { BarChart3, BookOpen, CreditCard, Dumbbell, Folder, LayoutGrid, Receipt, Scan, Settings, Shield, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 import { useAuth } from '@/hooks/useAuth';
 import { type MainNavItem } from '@/types';
@@ -31,9 +31,9 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
 
     const staffItems: MainNavItem[] = [
         {
-            title: 'Kasir Systemm',
+            title: 'Kasir',
             icon: CreditCard,
-            roles: ['admin', 'super-admin'],
+            roles: ['admin', 'super-admin', 'kasir'],
             href: '/kasir',
         },
         {
@@ -43,40 +43,40 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
             roles: ['super-admin', 'admin', 'kasir'],
         },
         {
-            title: 'Payment History',
+            title: 'Riwayat Pembayaran',
             href: '/admin/payments',
             icon: Receipt,
             roles: ['super-admin', 'admin', 'kasir'],
         },
     ];
 
-    const SuperAdminItems: NavItem[] = [
+    const adminItems: NavItem[] = [
         {
-            title: 'Reports',
+            title: 'Laporan',
             href: '/reports',
             icon: BarChart3,
             roles: ['super-admin', 'admin'],
             subItems: [
                 {
-                    title: 'Revenue',
+                    title: 'Pendapatan',
                     href: '/reports/revenue',
                     icon: Receipt,
                     roles: ['super-admin', 'admin'],
                 },
                 {
-                    title: 'Members',
+                    title: 'Data Member',
                     href: '/reports/members',
-                    icon: Receipt,
+                    icon: Users,
                     roles: ['super-admin', 'admin'],
                 },
                 {
-                    title: 'Visitors',
+                    title: 'Kunjungan',
                     href: '/reports/visitors',
-                    icon: Receipt,
+                    icon: Scan,
                     roles: ['super-admin', 'admin'],
                 },
                 {
-                    title: 'Renewals',
+                    title: 'Perpanjangan',
                     href: '/reports/renewals',
                     icon: Receipt,
                     roles: ['super-admin', 'admin'],
@@ -84,40 +84,19 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
             ],
         },
         {
-            title: 'Data Master',
+            title: 'Paket Membership',
             href: '/membership-plans',
             icon: Dumbbell,
-            roles: ['super-admin'],
-            subItems: [
-                {
-                    title: 'Manage Plans',
-                    href: '/membership-plans',
-                    icon: Dumbbell,
-                    roles: ['super-admin', 'admin'],
-                },
-            ],
-        },
-        {
-            title: 'User Management',
-            icon: Dumbbell,
-            roles: ['super-admin'],
-            subItems: [
-                {
-                    title: 'Manage Users',
-                    href: '/users',
-                    icon: Dumbbell,
-                    roles: ['super-admin'],
-                },
-            ],
-        },
-        {
-            title: 'Settings',
-            href: '/settings',
-            icon: Settings,
             roles: ['super-admin', 'admin'],
         },
         {
-            title: 'super admin',
+            title: 'Manajemen User',
+            href: '/users',
+            icon: Shield,
+            roles: ['super-admin'],
+        },
+        {
+            title: 'Pengaturan',
             href: '/settings',
             icon: Settings,
             roles: ['super-admin', 'admin'],
@@ -126,42 +105,35 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
 
     const memberItems: NavItem[] = [
         {
-            title: 'My Profilee',
+            title: 'Profil Saya',
             href: '/member/profile',
             icon: Users,
             roles: ['member'],
         },
         {
-            title: 'Renew Membership',
+            title: 'Perpanjang Membership',
             href: '/member/renew',
-            icon: Users,
+            icon: CreditCard,
             roles: ['member'],
         },
         {
-            title: 'Transaction History',
+            title: 'Riwayat Transaksi',
             href: '/member/transactions',
-            icon: Users,
-            roles: ['member'],
-        },
-        {
-            title: 'Chekins History',
-            href: '/member/checkins',
-            icon: Users,
-            roles: ['member'],
-        },
-        {
-            title: 'My Payments Member',
-            href: '/my-payments',
             icon: Receipt,
+            roles: ['member'],
+        },
+        {
+            title: 'Riwayat Check-in',
+            href: '/member/checkins',
+            icon: Scan,
             roles: ['member'],
         },
     ];
 
-    // Gabungkan semua items dan filter berdasarkan role user
     return [
         ...baseItems,
         ...staffItems,
-        ...SuperAdminItems,
+        ...adminItems,
         ...memberItems,
     ].filter((item) => item.roles.some((role) => userRoles.includes(role)));
 }

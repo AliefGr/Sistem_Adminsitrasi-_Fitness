@@ -23,7 +23,7 @@ class PaymentHistoryController extends Controller
         $query = Transaction::with(['member', 'membershipPlan', 'user'])
             ->orderBy('created_at', 'desc');
 
-        // Search by member name or invoice
+        // Search by member name, member code, or invoice
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -38,6 +38,11 @@ class PaymentHistoryController extends Controller
         // Filter by status
         if ($request->filled('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
+        }
+
+        // Filter by type (registrasi, renewal, dll)
+        if ($request->filled('type') && $request->type !== 'all') {
+            $query->where('type', $request->type);
         }
 
         // Filter by payment method
@@ -56,28 +61,48 @@ class PaymentHistoryController extends Controller
         $transactions = $query->paginate(15)
             ->through(function ($transaction) {
                 return [
-                    'id' => $transaction->id,
-                    'invoice' => $transaction->transaction_code,
-                    'member_name' => $transaction->member->name ?? 'Guest',
-                    'member_code' => $transaction->member->member_code ?? '-',
-                    'date' => $transaction->created_at->isoFormat('DD MMM YYYY HH:mm'),
-                    'plan' => $transaction->membershipPlan->name ?? '-',
-                    'amount' => $transaction->total_amount,
+                    'id'               => $transaction->id,
+                    'invoice'          => $transaction->transaction_code,
+                    'member_name'      => $transaction->member->name ?? 'Guest',
+                    'member_code'      => $transaction->member->member_code ?? '-',
+                    'date'             => $transaction->created_at->isoFormat('DD MMM YYYY HH:mm'),
+                    'plan'             => $transaction->membershipPlan->name ?? '-',
+                    'type'             => $transaction->type,
+                    'amount'           => $transaction->total_amount,
                     'amount_formatted' => 'Rp ' . number_format((float) $transaction->total_amount, 0, ',', '.'),
-                    'payment_method' => $this->formatPaymentMethod($transaction->payment_method),
-                    'status' => $transaction->status,
-                    'type' => $transaction->type,
+                    'payment_method'   => $transaction->payment_method,
+                    'status'           => $transaction->status,
                 ];
             });
 
-        $statusOptions = ['pending', 'completed', 'failed', 'cancelled'];
+        // Stats ringkasan
+        $allTx = Transaction::selectRaw('
+            COUNT(*) as total,
+            SUM(CASE WHEN status = "completed" THEN 1 ELSE 0 END) as completed,
+            SUM(CASE WHEN status = "pending"   THEN 1 ELSE 0 END) as pending,
+            SUM(CASE WHEN status = "failed"    THEN 1 ELSE 0 END) as failed,
+            SUM(CASE WHEN status = "cancelled" THEN 1 ELSE 0 END) as cancelled,
+            SUM(CASE WHEN status = "completed" THEN total_amount ELSE 0 END) as revenue
+        ')->first();
+
+        $stats = [
+            'total'         => $allTx->total,
+            'completed'     => $allTx->completed,
+            'pending'       => $allTx->pending,
+            'failed'        => $allTx->failed,
+            'cancelled'     => $allTx->cancelled,
+            'total_revenue' => 'Rp ' . number_format((float) ($allTx->revenue ?? 0), 0, ',', '.'),
+        ];
+
+        $statusOptions        = ['pending', 'completed', 'failed', 'cancelled'];
         $paymentMethodOptions = ['cash', 'midtrans'];
 
         return Inertia::render('Admin/PaymentHistory/Index', [
-            'transactions' => $transactions,
-            'filters' => $request->only(['search', 'status', 'payment_method', 'start_date', 'end_date']),
-            'statusOptions' => $statusOptions,
+            'transactions'         => $transactions,
+            'filters'              => $request->only(['search', 'status', 'payment_method', 'type', 'start_date', 'end_date']),
+            'statusOptions'        => $statusOptions,
             'paymentMethodOptions' => $paymentMethodOptions,
+            'stats'                => $stats,
         ]);
     }
 
@@ -133,65 +158,81 @@ class PaymentHistoryController extends Controller
         $transaction = Transaction::with(['member', 'membershipPlan'])
             ->findOrFail($id);
 
-        // Only allow status change from pending
-        if ($transaction->status !== 'pending') {
-            return response()->json([
-                'error' => 'Only pending transactions can be updated',
-            ], 422);
-        }
-
-        $newStatus = $request->status;
+        $newStatus   = $request->status;
+        $oldStatus   = $transaction->status;
+        $updatedBy   = auth()->user()->name;
 
         DB::beginTransaction();
 
         try {
-            // If status becomes completed, activate member
             if ($newStatus === 'completed') {
-                $joinDate = now();
-                $expiryDate = $joinDate->copy()->addDays($transaction->membershipPlan->duration_days ?? 30);
-
+                // Aktifkan member saat transaksi dikonfirmasi berhasil
                 if ($transaction->member) {
+                    $duration    = $transaction->membershipPlan->duration_days ?? 30;
+                    $expiryDate  = now()->addDays($duration);
+
                     $transaction->member->update([
-                        'status' => 'active',
-                        'payment_status' => 'paid',
-                        'join_date' => $transaction->type === 'member_registration' ? $joinDate : $transaction->member->join_date,
-                        'membership_expiry' => $expiryDate,
+                        'status'             => 'active',
+                        'payment_status'     => 'paid',
+                        'join_date'          => $transaction->type === 'member_registration'
+                                                    ? now()
+                                                    : $transaction->member->join_date,
+                        'membership_expiry'  => $expiryDate,
                         'membership_plan_id' => $transaction->membership_plan_id,
                     ]);
                 }
 
                 $transaction->update([
-                    'status' => $newStatus,
-                    'paid_at' => now(),
+                    'status'           => $newStatus,
+                    'paid_at'          => now(),
                     'gateway_response' => array_merge(
                         $transaction->gateway_response ?? [],
-                        ['status_updated_by' => auth()->user()->name]
+                        ['status_updated_by' => $updatedBy, 'previous_status' => $oldStatus]
+                    ),
+                ]);
+            } elseif ($newStatus === 'pending') {
+                // Reset ke pending
+                if ($transaction->member && $transaction->member->status === 'active') {
+                    $transaction->member->update(['status' => 'pending']);
+                }
+                $transaction->update([
+                    'status'           => $newStatus,
+                    'paid_at'          => null,
+                    'gateway_response' => array_merge(
+                        $transaction->gateway_response ?? [],
+                        ['status_updated_by' => $updatedBy, 'previous_status' => $oldStatus]
                     ),
                 ]);
             } else {
-                // Failed or cancelled - just update status
+                // Failed / Cancelled — update saja
                 $transaction->update([
-                    'status' => $newStatus,
+                    'status'           => $newStatus,
                     'gateway_response' => array_merge(
                         $transaction->gateway_response ?? [],
-                        ['status_updated_by' => auth()->user()->name]
+                        ['status_updated_by' => $updatedBy, 'previous_status' => $oldStatus]
                     ),
                 ]);
             }
 
             DB::commit();
 
+            $statusLabels = [
+                'completed' => 'Berhasil',
+                'pending'   => 'Menunggu',
+                'failed'    => 'Gagal',
+                'cancelled' => 'Dibatalkan',
+            ];
+
             return response()->json([
                 'success' => true,
-                'message' => "Transaction status updated to " . ucfirst($newStatus),
+                'message' => 'Status transaksi diubah menjadi ' . ($statusLabels[$newStatus] ?? $newStatus) . '.',
             ]);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Update status error: ' . $e->getMessage());
-
+            Log::error('Update payment status error: ' . $e->getMessage());
             return response()->json([
-                'error' => 'Failed to update status: ' . $e->getMessage(),
+                'error' => 'Gagal memperbarui status: ' . $e->getMessage(),
             ], 500);
         }
     }

@@ -30,6 +30,7 @@ import { route } from 'ziggy-js';
 
 // Import tab components
 import DailyVisitorTab from '@/components/kasir/DailyVisitorTab';
+import PendingMemberTab from '@/components/kasir/PendingMemberTab';
 import RegisterMemberTab from '@/components/kasir/RegisterMemberTab';
 import RenewMemberTab from '@/components/kasir/RenewMemberTab';
 import ScanMemberTab from '@/components/kasir/ScanMemberTab';
@@ -48,6 +49,7 @@ interface Stats {
     renewal_revenue?: number;
     registration_revenue?: number;
     expired_members: number;
+    pending_members: number;
     today_renewals?: number;
     generated_at?: string;
 }
@@ -99,6 +101,7 @@ export default function KasirIndex() {
             today_daily_visitors: 0,
             today_revenue: 0,
             expired_members: 0,
+            pending_members: 0,
         },
         dailyPlans = [],
         todayVisitors = [],
@@ -167,11 +170,11 @@ export default function KasirIndex() {
         };
     }, []);
 
-    // Keyboard shortcuts: Alt+1/2/3/4 untuk switch tab
+    // Keyboard shortcuts: Alt+1/2/3/4/5 untuk switch tab
     useEffect(() => {
-        const tabIds = ['scan', 'register', 'daily', 'renew'];
+        const tabIds = ['scan', 'register', 'daily', 'renew', 'pending'];
         const handleKey = (e: KeyboardEvent) => {
-            if (e.altKey && ['1','2','3','4'].includes(e.key)) {
+            if (e.altKey && ['1','2','3','4','5'].includes(e.key)) {
                 e.preventDefault();
                 setActiveTab(tabIds[parseInt(e.key) - 1]);
             }
@@ -204,6 +207,12 @@ export default function KasirIndex() {
             label: 'Renewal',
             icon: CreditCard,
             component: RenewMemberTab,
+        },
+        {
+            id: 'pending',
+            label: 'Pending',
+            icon: AlertTriangle,
+            component: PendingMemberTab,
         },
     ];
 
@@ -377,14 +386,16 @@ export default function KasirIndex() {
                             onValueChange={setActiveTab}
                             className="w-full"
                         >
-                            <TabsList className="grid w-full grid-cols-4 rounded-none rounded-t-lg border-b bg-muted/50 p-1">
+                            <TabsList className="grid w-full grid-cols-5 rounded-none rounded-t-lg border-b bg-muted/50 p-1">
                                 {tabs.map((tab, idx) => {
                                     const badge =
-                                        tab.id === 'scan'  ? stats.today_member_checkins :
-                                        tab.id === 'daily' ? stats.today_daily_visitors :
-                                        tab.id === 'renew' ? (stats.expired_members ?? 0) :
+                                        tab.id === 'scan'    ? stats.today_member_checkins :
+                                        tab.id === 'daily'   ? stats.today_daily_visitors :
+                                        tab.id === 'renew'   ? (stats.expired_members ?? 0) :
+                                        tab.id === 'pending' ? (stats.pending_members ?? 0) :
                                         null;
                                     const isExpiredBadge = tab.id === 'renew' && (stats.expired_members ?? 0) > 0;
+                                    const isPendingBadge = tab.id === 'pending' && (stats.pending_members ?? 0) > 0;
                                     const isActive = activeTab === tab.id;
                                     return (
                                         <TabsTrigger
@@ -405,11 +416,13 @@ export default function KasirIndex() {
                                             <span className="hidden sm:inline">{tab.label}</span>
                                             {badge != null && badge > 0 && (
                                                 <span className={`ml-0.5 rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
-                                                    isExpiredBadge
-                                                        ? 'animate-pulse bg-red-500 text-white'
-                                                        : isActive
-                                                          ? 'bg-black/20 text-black'
-                                                          : 'bg-primary/20 text-primary'
+                                                    isPendingBadge
+                                                        ? 'animate-pulse bg-yellow-500 text-black'
+                                                        : isExpiredBadge
+                                                          ? 'animate-pulse bg-red-500 text-white'
+                                                          : isActive
+                                                            ? 'bg-black/20 text-black'
+                                                            : 'bg-primary/20 text-primary'
                                                 }`}>
                                                     {badge}
                                                 </span>
@@ -463,6 +476,10 @@ export default function KasirIndex() {
 
                                 {activeTab === 'renew' && (
                                     <RenewMemberTab prefillCardNumber={prefillRenewalCard} onPrefillConsumed={() => setPrefillRenewalCard('')} />
+                                )}
+
+                                {activeTab === 'pending' && (
+                                    <PendingMemberTab />
                                 )}
                             </div>
                         </Tabs>

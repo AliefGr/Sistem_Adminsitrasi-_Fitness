@@ -1,34 +1,41 @@
-// resources/js/pages/Members/Show.tsx
+// resources/js/Pages/Members/Show.tsx
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+    Table, TableBody, TableCell, TableHead, TableHeader, TableRow
+} from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { dashboard } from '@/routes';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
-    Activity,
-    ArrowLeft,
-    Calendar,
-    Clock,
-    CreditCard,
-    Download,
-    Edit,
-    Mail,
-    MapPin,
-    Phone,
-    Printer,
-    QrCode,
-    User,
+    Activity, ArrowLeft, Calendar, CheckCircle,
+    Clock, CreditCard, Download, Edit,
+    Mail, MapPin, Phone, Printer,
+    QrCode, ShieldCheck, User, XCircle
 } from 'lucide-react';
+import { useForm } from '@inertiajs/react';
 import { toast } from 'sonner';
+
+// ── Types ──────────────────────────────────────────────────────────
+interface Transaction {
+    id: string;
+    transaction_code: string;
+    type?: string;
+    total_amount: number;
+    payment_method: string;
+    status: string;
+    created_at: string;
+    paid_at?: string;
+}
+
+interface Checkin {
+    id: string;
+    check_in_time: string;
+}
 
 interface Member {
     id: string;
@@ -36,733 +43,392 @@ interface Member {
     name: string;
     email: string;
     phone: string;
-    birth_date: string;
+    birth_date?: string;
     gender: string;
     address: string;
     join_date: string;
     membership_expiry: string;
     status: string;
     member_type: string;
-    photo?: string;
+    photo_url?: string;
     card_number?: string;
-    qr_code?: string;
+    qr_code_url?: string;
     card_printed_at?: string;
-    membership_plan: {
-        id: string;
-        name: string;
-        type: string;
-        price: number;
-    };
-    trainer?: {
-        id: string;
-        name: string;
-        email: string;
-    };
-    payments?: Array<{
-        id: string;
-        amount: number;
-        payment_date: string;
-        status: string;
-        payment_method: string;
-    }>;
-    attendances?: Array<{
-        id: string;
-        check_in: string;
-        check_out?: string;
-    }>;
+    membership_plan: { id: string; name: string; type: string; price: number; };
+    trainer?: { id: string; name: string; email: string; };
+    transactions?: Transaction[];
+    checkins?: Checkin[];
 }
 
-interface Props {
-    member: Member;
-}
+// ── Status helpers ──────────────────────────────────────────────────
+const STATUS_TX: Record<string, { label: string; cls: string }> = {
+    completed: { label: 'Berhasil',   cls: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' },
+    pending:   { label: 'Menunggu',   cls: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300' },
+    failed:    { label: 'Gagal',      cls: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' },
+    cancelled: { label: 'Dibatalkan', cls: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300' },
+};
+const TYPE_TX: Record<string, string> = {
+    member_registration: 'Registrasi',
+    renewal:             'Perpanjangan',
+    daily_visit:         'Kunjungan Harian',
+};
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: dashboard() },
-    { title: 'Members', href: '/members' },
-];
+const fmt = (d: string) => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtLong = (d: string) => new Date(d).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fmtCur = (n: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n);
+const fmtTime = (d: string) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
-export default function MemberShow({ member }: Props) {
+// ── Component ───────────────────────────────────────────────────────
+export default function MemberShow({ member }: { member: Member }) {
     const { post, processing } = useForm();
 
-    // Update breadcrumbs dengan nama member
-    const currentBreadcrumbs = [
-        ...breadcrumbs,
+    const breadcrumbs: BreadcrumbItem[] = [
+        { title: 'Dashboard', href: dashboard() },
+        { title: 'Data Member', href: '/members' },
         { title: member.name, href: `/members/${member.id}` },
     ];
 
-    const handlePrintCard = () => {
-        post(`/members/${member.id}/print-card`, {
-            onSuccess: () => {
-                toast.success('Card printed successfully!');
-            },
-            onError: () => {
-                toast.error('Failed to print card');
-            },
-        });
+    const isExpired   = new Date(member.membership_expiry) < new Date();
+    const isActive    = member.status === 'active' && !isExpired;
+    const daysLeft    = Math.ceil((new Date(member.membership_expiry).getTime() - Date.now()) / 86_400_000);
+
+    const memberStatus = () => {
+        if (member.status === 'suspended') return { label: 'DIBLOKIR', cls: 'bg-red-100 text-red-800' };
+        if (member.status === 'inactive')  return { label: 'TIDAK AKTIF', cls: 'bg-gray-100 text-gray-700' };
+        if (member.status === 'pending')   return { label: 'PENDING BAYAR', cls: 'bg-yellow-100 text-yellow-800' };
+        if (isExpired)                     return { label: 'EXPIRED', cls: 'bg-orange-100 text-orange-800' };
+        return { label: 'AKTIF', cls: 'bg-green-100 text-green-800' };
     };
+    const ms = memberStatus();
 
-    const handleDownloadCard = () => {
-        window.open(`/members/${member.id}/print-card?download=1`, '_blank');
-    };
-
-    const isActive =
-        member.status === 'active' &&
-        new Date(member.membership_expiry) > new Date();
-    const daysUntilExpiry = Math.ceil(
-        (new Date(member.membership_expiry).getTime() - new Date().getTime()) /
-            (1000 * 60 * 60 * 24),
-    );
-
-    const hasPendingPayment = member.payments?.some(
-        (p) => p.status === 'pending',
-    );
-
-    const getMemberStatus = () => {
-        if (hasPendingPayment) {
-            return {
-                label: 'PENDING PAYMENT',
-                className: 'bg-orange-100 text-orange-800 border-orange-200',
-            };
-        }
-        if (!isActive || new Date(member.membership_expiry) < new Date()) {
-            return {
-                label: 'EXPIRED',
-                className: 'bg-red-100 text-red-800 border-red-200',
-            };
-        }
-        const statusMap: Record<string, { label: string; className: string }> =
-            {
-                active: {
-                    label: 'ACTIVE',
-                    className: 'bg-green-100 text-green-800 border-green-200',
-                },
-                inactive: {
-                    label: 'INACTIVE',
-                    className: 'bg-gray-100 text-gray-800 border-gray-200',
-                },
-                suspended: {
-                    label: 'SUSPENDED',
-                    className: 'bg-red-100 text-red-800 border-red-200',
-                },
-            };
-        return {
-            label:
-                statusMap[member.status]?.label || member.status.toUpperCase(),
-            className:
-                statusMap[member.status]?.className ||
-                'bg-gray-100 text-gray-800 border-gray-200',
-        };
-    };
-
-    const getStatusColor = (status: string) => {
-        const colors = {
-            active: 'bg-green-100 text-green-800',
-            inactive: 'bg-gray-100 text-gray-800',
-            suspended: 'bg-red-100 text-red-800',
-        };
-        return colors[status as keyof typeof colors];
-    };
-
-    const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('id-ID', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-        });
-    };
-
-    const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('id-ID', {
-            style: 'currency',
-            currency: 'IDR',
-            minimumFractionDigits: 0,
-        }).format(amount);
-    };
+    const handlePrint    = () => post(`/members/${member.id}/print-card`, {
+        onSuccess: () => toast.success('Kartu berhasil dicetak!'),
+        onError:   () => toast.error('Gagal mencetak kartu.'),
+    });
+    const handleDownload = () => window.open(`/members/${member.id}/print-card?download=1`, '_blank');
 
     return (
-        <AppLayout breadcrumbs={currentBreadcrumbs}>
-            <Head title={`Member - ${member.name}`} />
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title={`Detail Member — ${member.name}`} />
 
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                {/* Header */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <Link href="/members">
-                            <Button variant="outline" size="sm">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to Members
-                            </Button>
-                        </Link>
+            <div className="flex flex-col gap-6 p-4">
+
+                {/* ── Header ────────────────────────────────────────── */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href="/members">
+                                <ArrowLeft className="mr-2 h-4 w-4" />Kembali
+                            </Link>
+                        </Button>
                         <div>
-                            <h1 className="text-3xl font-bold tracking-tight">
-                                {member.name}
-                            </h1>
-                            <p className="text-muted-foreground">
-                                Member since {formatDate(member.join_date)}
+                            <h1 className="text-2xl font-bold">{member.name}</h1>
+                            <p className="text-sm text-muted-foreground">
+                                {member.member_code} • Bergabung {fmt(member.join_date)}
                             </p>
                         </div>
                     </div>
-
-                    <div className="flex items-center gap-2">
+                    <Button variant="outline" asChild>
                         <Link href={`/members/${member.id}/edit`}>
-                            <Button variant="outline" className="gap-2">
-                                <Edit className="h-4 w-4" />
-                                Edit
-                            </Button>
+                            <Edit className="mr-2 h-4 w-4" />Edit Data
                         </Link>
-                    </div>
+                    </Button>
                 </div>
 
+                {/* ── Grid utama ────────────────────────────────────── */}
                 <div className="grid gap-6 lg:grid-cols-3">
-                    {/* Left Column - Member Info & Card */}
+
+                    {/* ── Kolom kiri (2/3) ─────────────────────────── */}
                     <div className="space-y-6 lg:col-span-2">
-                        {/* Member Information */}
+
+                        {/* Informasi Pribadi */}
                         <Card>
-                            <CardHeader>
-                                <CardTitle>Member Information</CardTitle>
-                                <CardDescription>
-                                    Personal details and contact information
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="grid gap-4 md:grid-cols-2">
-                                    <div className="space-y-4">
-                                        <div className="flex items-center gap-3">
-                                            <User className="h-5 w-5 text-muted-foreground" />
-                                            <div>
-                                                <p className="text-sm font-medium">
-                                                    Full Name
-                                                </p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    {member.name}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-3">
-                                            <Mail className="h-5 w-5 text-muted-foreground" />
-                                            <div>
-                                                <p className="text-sm font-medium">
-                                                    Email
-                                                </p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    {member.email}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-3">
-                                            <Phone className="h-5 w-5 text-muted-foreground" />
-                                            <div>
-                                                <p className="text-sm font-medium">
-                                                    Phone
-                                                </p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    {member.phone}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-4">
-                                        <div className="flex items-center gap-3">
-                                            <Calendar className="h-5 w-5 text-muted-foreground" />
-                                            <div>
-                                                <p className="text-sm font-medium">
-                                                    Birth Date
-                                                </p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    {formatDate(
-                                                        member.birth_date,
-                                                    )}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-3">
-                                            <User className="h-5 w-5 text-muted-foreground" />
-                                            <div>
-                                                <p className="text-sm font-medium">
-                                                    Gender
-                                                </p>
-                                                <p className="text-sm text-muted-foreground capitalize">
-                                                    {member.gender}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-3">
-                                            <MapPin className="h-5 w-5 text-muted-foreground" />
-                                            <div>
-                                                <p className="text-sm font-medium">
-                                                    Address
-                                                </p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    {member.address}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Membership Details */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Membership Details</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="grid gap-4 md:grid-cols-2">
-                                    <div className="space-y-3">
-                                        <div>
-                                            <p className="text-sm font-medium">
-                                                Membership Plan
-                                            </p>
-                                            <p className="font-semibold">
-                                                {member.membership_plan.name}
-                                            </p>
-                                            <p className="text-sm text-muted-foreground capitalize">
-                                                {member.membership_plan.type} •{' '}
-                                                {formatCurrency(
-                                                    member.membership_plan
-                                                        .price,
-                                                )}
-                                            </p>
-                                        </div>
-
-                                        <div>
-                                            <p className="text-sm font-medium">
-                                                Join Date
-                                            </p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {formatDate(member.join_date)}
-                                            </p>
-                                        </div>
-
-                                        {member.trainer && (
-                                            <div>
-                                                <p className="text-sm font-medium">
-                                                    Personal Trainer
-                                                </p>
-                                                <p className="font-semibold">
-                                                    {member.trainer.name}
-                                                </p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    {member.trainer.email}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="space-y-3">
-                                        <div>
-                                            <p className="text-sm font-medium">
-                                                Membership Status
-                                            </p>
-                                            <Badge
-                                                className={`mt-1 ${getMemberStatus().className}`}
-                                            >
-                                                {getMemberStatus().label}
-                                            </Badge>
-                                        </div>
-
-                                        <div>
-                                            <p className="text-sm font-medium">
-                                                Expiry Date
-                                            </p>
-                                            <p
-                                                className={`font-semibold ${
-                                                    daysUntilExpiry <= 7
-                                                        ? 'text-red-600'
-                                                        : daysUntilExpiry <= 30
-                                                          ? 'text-orange-600'
-                                                          : 'text-green-600'
-                                                }`}
-                                            >
-                                                {formatDate(
-                                                    member.membership_expiry,
-                                                )}
-                                            </p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {daysUntilExpiry > 0
-                                                    ? `${daysUntilExpiry} days remaining`
-                                                    : `${Math.abs(daysUntilExpiry)} days expired`}
-                                            </p>
-                                        </div>
-
-                                        <div>
-                                            <p className="text-sm font-medium">
-                                                Member Type
-                                            </p>
-                                            <Badge
-                                                variant="outline"
-                                                className="capitalize"
-                                            >
-                                                {member.member_type}
-                                            </Badge>
-                                        </div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
-
-                    {/* Right Column - Card & Actions */}
-                    <div className="space-y-6">
-                        {/* Member Card Preview */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <QrCode className="h-5 w-5" />
-                                    Member Card
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base flex items-center gap-2">
+                                    <User className="h-4 w-4 text-muted-foreground" />
+                                    Informasi Pribadi
                                 </CardTitle>
-                                <CardDescription>
-                                    Print member identification card
-                                </CardDescription>
                             </CardHeader>
                             <CardContent>
-                                <div className="flex flex-col items-center gap-4">
-                                    {/* Card Preview */}
-                                    <div className="w-full max-w-xs rounded-xl border-2 border-gray-300 bg-white p-6 shadow-lg">
-                                        {/* Header */}
-                                        <div className="-mx-6 -mt-6 mb-4 rounded-t-xl bg-gradient-to-r from-blue-600 to-purple-600 py-3 text-center text-white">
-                                            <h3 className="text-sm font-bold">
-                                                FITPRO GYM
-                                            </h3>
-                                            <p className="text-xs opacity-90">
-                                                Fitness & Health Center
-                                            </p>
-                                        </div>
-
-                                        {/* Photo & Info */}
-                                        <div className="mb-4 flex gap-4">
-                                            <div className="flex h-20 w-16 items-center justify-center rounded-lg border-2 border-gray-300 bg-gray-200">
-                                                {member.photo ? (
-                                                    <img
-                                                        src={`/storage/${member.photo}`}
-                                                        alt={member.name}
-                                                        className="h-full w-full rounded-lg object-cover"
-                                                    />
-                                                ) : (
-                                                    <div className="text-center">
-                                                        <User className="mx-auto mb-1 h-6 w-6 text-gray-400" />
-                                                        <span className="text-xs text-gray-500">
-                                                            PHOTO
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            <div className="flex-1 text-left">
-                                                <h4 className="mb-1 text-sm leading-tight font-bold">
-                                                    {member.name}
-                                                </h4>
-                                                <p className="mb-1 text-xs text-gray-600">
-                                                    ID: {member.member_code}
-                                                </p>
-                                                <p className="mb-1 text-xs text-gray-600">
-                                                    {
-                                                        member.membership_plan
-                                                            .name
-                                                    }
-                                                </p>
-                                                <p className="text-xs text-gray-500">
-                                                    Exp:{' '}
-                                                    {new Date(
-                                                        member.membership_expiry,
-                                                    ).toLocaleDateString(
-                                                        'id-ID',
-                                                    )}
-                                                </p>
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    {[
+                                        { icon: User,    label: 'Nama Lengkap', val: member.name },
+                                        { icon: Mail,    label: 'Email',        val: member.email },
+                                        { icon: Phone,   label: 'No. HP',       val: member.phone || '—' },
+                                        { icon: User,    label: 'Jenis Kelamin',val: member.gender?.charAt(0).toUpperCase() + member.gender?.slice(1) || '—' },
+                                        { icon: Calendar,label: 'Tanggal Lahir',val: member.birth_date ? fmt(member.birth_date) : '—' },
+                                        { icon: MapPin,  label: 'Alamat',       val: member.address || '—' },
+                                    ].map(({ icon: Icon, label, val }) => (
+                                        <div key={label} className="flex items-start gap-3">
+                                            <Icon className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+                                            <div>
+                                                <p className="text-xs text-muted-foreground">{label}</p>
+                                                <p className="text-sm font-medium">{val}</p>
                                             </div>
                                         </div>
+                                    ))}
+                                </div>
+                            </CardContent>
+                        </Card>
 
-                                        {/* Barcode Area */}
-                                        <div className="border-t border-gray-200 pt-3 text-center">
-                                            <div className="mb-1 rounded bg-gray-100 py-1 font-mono text-sm tracking-widest">
-                                                {member.card_number ||
-                                                    member.member_code}
-                                            </div>
-                                            <div className="text-xs text-gray-500">
-                                                Scan for check-in
-                                            </div>
-                                        </div>
+                        {/* Detail Keanggotaan */}
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base flex items-center gap-2">
+                                    <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+                                    Detail Keanggotaan
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Paket Membership</p>
+                                        <p className="font-semibold">{member.membership_plan.name}</p>
+                                        <p className="text-xs text-muted-foreground capitalize mt-0.5">
+                                            {member.membership_plan.type} · {fmtCur(member.membership_plan.price)}
+                                        </p>
                                     </div>
-
-                                    {/* Print Actions */}
-                                    <div className="flex w-full gap-2">
-                                        <Button
-                                            onClick={handlePrintCard}
-                                            disabled={processing}
-                                            className="flex-1 gap-2"
-                                        >
-                                            <Printer className="h-4 w-4" />
-                                            {processing
-                                                ? 'Printing...'
-                                                : 'Print Card'}
-                                        </Button>
-
-                                        <Button
-                                            onClick={handleDownloadCard}
-                                            variant="outline"
-                                            className="gap-2"
-                                        >
-                                            <Download className="h-4 w-4" />
-                                        </Button>
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Status</p>
+                                        <Badge className={`mt-1 ${ms.cls}`}>{ms.label}</Badge>
                                     </div>
-
-                                    {/* Print Status */}
-                                    {member.card_printed_at ? (
-                                        <div className="w-full rounded-lg border border-green-200 bg-green-50 p-3 text-center">
-                                            <p className="text-sm text-green-800">
-                                                ✅ Card printed on{' '}
-                                                {new Date(
-                                                    member.card_printed_at,
-                                                ).toLocaleDateString()}
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        <div className="w-full rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-center">
-                                            <p className="text-sm text-yellow-800">
-                                                🎉 New member card! Please print
-                                                physical card.
-                                            </p>
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Tanggal Bergabung</p>
+                                        <p className="text-sm font-medium">{fmtLong(member.join_date)}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Masa Aktif Hingga</p>
+                                        <p className={`text-sm font-semibold ${daysLeft <= 7 ? 'text-red-600' : daysLeft <= 30 ? 'text-orange-600' : 'text-green-600'}`}>
+                                            {fmtLong(member.membership_expiry)}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {daysLeft > 0 ? `${daysLeft} hari lagi` : `${Math.abs(daysLeft)} hari yang lalu`}
+                                        </p>
+                                    </div>
+                                    {member.trainer && (
+                                        <div className="sm:col-span-2">
+                                            <p className="text-xs text-muted-foreground">Personal Trainer</p>
+                                            <p className="text-sm font-medium">{member.trainer.name}</p>
+                                            <p className="text-xs text-muted-foreground">{member.trainer.email}</p>
                                         </div>
                                     )}
                                 </div>
+
+                                {/* Stat ringkas */}
+                                <Separator className="my-4" />
+                                <div className="grid grid-cols-3 gap-4 text-center">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Total Transaksi</p>
+                                        <p className="text-xl font-bold">{member.transactions?.length ?? 0}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Total Check-in</p>
+                                        <p className="text-xl font-bold">{member.checkins?.length ?? 0}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Check-in Terakhir</p>
+                                        <p className="text-sm font-medium mt-1">
+                                            {member.checkins?.[0]
+                                                ? fmt(member.checkins[0].check_in_time)
+                                                : '—'}
+                                        </p>
+                                    </div>
+                                </div>
                             </CardContent>
                         </Card>
+                    </div>
 
-                        {/* Quick Actions */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Quick Actions</CardTitle>
+                    {/* ── Kolom kanan (1/3) ────────────────────────── */}
+                    <div className="space-y-6">
+
+                        {/* ── Member Card Preview — tampilan belakang ── */}
+                        <Card className="overflow-hidden">
+                            <CardHeader className="pb-2">
+                                <CardTitle className="text-base flex items-center gap-2">
+                                    <QrCode className="h-4 w-4 text-muted-foreground" />
+                                    Kartu Member
+                                </CardTitle>
                             </CardHeader>
-                            <CardContent className="space-y-3">
-                                <Link
-                                    href={`/payments/create?member_id=${member.id}`}
-                                    className="w-full"
-                                >
-                                    <Button
-                                        variant="outline"
-                                        className="w-full justify-start gap-2"
-                                    >
-                                        <CreditCard className="h-4 w-4" />
-                                        Record Payment
-                                    </Button>
-                                </Link>
+                            <CardContent className="flex flex-col items-center gap-4">
 
-                                <Link
-                                    href={`/attendance/check-in?member_id=${member.id}`}
-                                    className="w-full"
-                                >
-                                    <Button
-                                        variant="outline"
-                                        className="w-full justify-start gap-2"
-                                    >
-                                        <Activity className="h-4 w-4" />
-                                        Check-in Member
-                                    </Button>
-                                </Link>
+                                {/* ── Card Back Design ─────────────────────── */}
+                                <div className="w-full max-w-[280px] rounded-2xl overflow-hidden shadow-lg"
+                                     style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)', aspectRatio: '85.6/53.98' }}>
+                                    <div className="relative h-full p-4 flex flex-col justify-between">
 
-                                <Link
-                                    href={`/members/${member.id}/renew`}
-                                    className="w-full"
-                                >
-                                    <Button
-                                        variant="outline"
-                                        className="w-full justify-start gap-2"
-                                    >
-                                        <Clock className="h-4 w-4" />
-                                        Renew Membership
-                                    </Button>
-                                </Link>
+                                        {/* Top bar */}
+                                        <div className="flex items-start justify-between">
+                                            <div>
+                                                <p className="text-white font-bold text-sm leading-tight">BANDY GYM</p>
+                                                <p className="text-white/50 text-[9px] tracking-widest uppercase">Member Card</p>
+                                            </div>
+                                            <p className="text-white/40 text-[8px] tracking-widest uppercase">SCAN FOR CHECK-IN</p>
+                                        </div>
 
-                                {hasPendingPayment && (
-                                    <Button
-                                        variant="outline"
-                                        className="w-full justify-start gap-2 text-orange-600 hover:bg-orange-50 hover:text-orange-700"
-                                        onClick={() => {
-                                            const pendingTx =
-                                                member.payments?.find(
-                                                    (p) =>
-                                                        p.status === 'pending',
-                                                );
-                                            if (pendingTx) {
-                                                router.post(
-                                                    `/payments/${pendingTx.id}/retry`,
-                                                    {},
-                                                    {
-                                                        onSuccess: () => {
-                                                            toast.success(
-                                                                'Payment retry initiated!',
-                                                            );
-                                                            window.location.reload();
-                                                        },
-                                                        onError: () => {
-                                                            toast.error(
-                                                                'Failed to retry payment',
-                                                            );
-                                                        },
-                                                    },
-                                                );
-                                            }
-                                        }}
-                                    >
-                                        <RefreshCw className="h-4 w-4" />
-                                        Retry Payment
+                                        {/* Middle: QR + Info */}
+                                        <div className="flex items-center gap-3">
+                                            {/* QR code */}
+                                            <div className="bg-white rounded-lg p-1 shrink-0" style={{ width: 60, height: 60 }}>
+                                                {member.qr_code_url ? (
+                                                    <img src={member.qr_code_url} alt="QR" className="w-full h-full" />
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center">
+                                                        <QrCode className="h-8 w-8 text-gray-400" />
+                                                    </div>
+                                                )}
+                                            </div>
+                                            {/* Info */}
+                                            <div className="min-w-0">
+                                                <p className="text-[9px] text-white/50 uppercase tracking-wider">Nama Member</p>
+                                                <p className="text-white font-bold text-[11px] leading-snug truncate">{member.name}</p>
+                                                <p className="text-[9px] text-white/50 uppercase tracking-wider mt-1">Member ID</p>
+                                                <p className="text-white/80 font-mono text-[10px]">{member.member_code}</p>
+                                            </div>
+                                        </div>
+
+                                        {/* Footer */}
+                                        <div className="flex items-end justify-between">
+                                            <p className="text-white/30 text-[8px]">www.bandygym.com</p>
+                                            <p className="text-white/40 text-[8px]">Exp: {fmt(member.membership_expiry)}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Print actions */}
+                                <div className="flex w-full gap-2">
+                                    <Button onClick={handlePrint} disabled={processing} className="flex-1 gap-2" size="sm">
+                                        <Printer className="h-4 w-4" />
+                                        {processing ? 'Mencetak...' : 'Cetak Kartu'}
                                     </Button>
+                                    <Button onClick={handleDownload} variant="outline" size="sm">
+                                        <Download className="h-4 w-4" />
+                                    </Button>
+                                </div>
+
+                                {/* Print status notice */}
+                                {member.card_printed_at ? (
+                                    <p className="text-xs text-muted-foreground text-center">
+                                        ✅ Terakhir dicetak {fmt(member.card_printed_at)}
+                                    </p>
+                                ) : (
+                                    <p className="text-xs text-yellow-600 text-center">
+                                        ⚠️ Kartu fisik belum pernah dicetak
+                                    </p>
                                 )}
-                            </CardContent>
-                        </Card>
-
-                        {/* Member Stats */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Member Stats</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-3">
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-muted-foreground">
-                                        Total Payments:
-                                    </span>
-                                    <span className="font-medium">
-                                        {member.payments?.length || 0}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-muted-foreground">
-                                        Total Visits:
-                                    </span>
-                                    <span className="font-medium">
-                                        {member.attendances?.length || 0}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-muted-foreground">
-                                        Last Visit:
-                                    </span>
-                                    <span className="text-sm font-medium">
-                                        {member.attendances?.length
-                                            ? new Date(
-                                                  member.attendances[0].check_in,
-                                              ).toLocaleDateString()
-                                            : 'Never'}
-                                    </span>
-                                </div>
                             </CardContent>
                         </Card>
                     </div>
                 </div>
 
-                {/* Additional Tabs for Payments & Attendance */}
-                <Tabs defaultValue="payments" className="w-full">
+                {/* ── Tab Riwayat ───────────────────────────────────── */}
+                <Tabs defaultValue="transactions">
                     <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="payments">
-                            Payment History
+                        <TabsTrigger value="transactions" className="gap-2">
+                            <CreditCard className="h-4 w-4" />
+                            Riwayat Pembayaran
+                            {member.transactions && member.transactions.length > 0 && (
+                                <Badge variant="secondary" className="ml-1 text-xs">
+                                    {member.transactions.length}
+                                </Badge>
+                            )}
                         </TabsTrigger>
-                        <TabsTrigger value="attendance">
-                            Attendance History
+                        <TabsTrigger value="checkins" className="gap-2">
+                            <Activity className="h-4 w-4" />
+                            Riwayat Check-in
+                            {member.checkins && member.checkins.length > 0 && (
+                                <Badge variant="secondary" className="ml-1 text-xs">
+                                    {member.checkins.length}
+                                </Badge>
+                            )}
                         </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="payments">
+                    {/* Tab — Pembayaran */}
+                    <TabsContent value="transactions">
                         <Card>
-                            <CardHeader>
-                                <CardTitle>Payment History</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                {member.payments &&
-                                member.payments.length > 0 ? (
-                                    <div className="space-y-3">
-                                        {member.payments.map((payment) => (
-                                            <div
-                                                key={payment.id}
-                                                className="flex items-center justify-between rounded-lg border p-3"
-                                            >
-                                                <div>
-                                                    <p className="font-medium">
-                                                        {formatCurrency(
-                                                            payment.amount,
-                                                        )}
-                                                    </p>
-                                                    <p className="text-sm text-muted-foreground">
-                                                        {new Date(
-                                                            payment.payment_date,
-                                                        ).toLocaleDateString()}{' '}
-                                                        •
-                                                        {payment.payment_method}{' '}
-                                                        •
-                                                        <Badge
-                                                            variant={
-                                                                payment.status ===
-                                                                'paid'
-                                                                    ? 'default'
-                                                                    : 'secondary'
-                                                            }
-                                                            className="ml-2"
-                                                        >
-                                                            {payment.status}
-                                                        </Badge>
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
+                            <CardContent className="p-0">
+                                {member.transactions && member.transactions.length > 0 ? (
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Invoice</TableHead>
+                                                <TableHead>Tipe</TableHead>
+                                                <TableHead>Metode</TableHead>
+                                                <TableHead>Tanggal</TableHead>
+                                                <TableHead className="text-right">Jumlah</TableHead>
+                                                <TableHead>Status</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {member.transactions.map((tx) => {
+                                                const stx = STATUS_TX[tx.status];
+                                                return (
+                                                    <TableRow key={tx.id}>
+                                                        <TableCell className="font-mono text-xs text-muted-foreground">
+                                                            {tx.transaction_code}
+                                                        </TableCell>
+                                                        <TableCell className="text-sm">
+                                                            {TYPE_TX[tx.type ?? ''] ?? tx.type ?? '—'}
+                                                        </TableCell>
+                                                        <TableCell className="text-sm capitalize">
+                                                            {tx.payment_method === 'midtrans' ? 'Online' :
+                                                             tx.payment_method === 'cash' ? 'Tunai' : tx.payment_method}
+                                                        </TableCell>
+                                                        <TableCell className="text-sm whitespace-nowrap">
+                                                            {fmt(tx.created_at)}
+                                                        </TableCell>
+                                                        <TableCell className="text-right font-semibold text-sm whitespace-nowrap">
+                                                            {fmtCur(tx.total_amount)}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Badge className={stx?.cls ?? 'bg-gray-100 text-gray-700'}>
+                                                                {stx?.label ?? tx.status}
+                                                            </Badge>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })}
+                                        </TableBody>
+                                    </Table>
                                 ) : (
-                                    <div className="py-8 text-center">
-                                        <CreditCard className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
-                                        <p className="text-muted-foreground">
-                                            No payment history found
-                                        </p>
+                                    <div className="py-12 text-center">
+                                        <CreditCard className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
+                                        <p className="text-muted-foreground text-sm">Belum ada riwayat pembayaran</p>
                                     </div>
                                 )}
                             </CardContent>
                         </Card>
                     </TabsContent>
 
-                    <TabsContent value="attendance">
+                    {/* Tab — Check-in */}
+                    <TabsContent value="checkins">
                         <Card>
-                            <CardHeader>
-                                <CardTitle>Attendance History</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                {member.attendances &&
-                                member.attendances.length > 0 ? (
-                                    <div className="space-y-3">
-                                        {member.attendances.map(
-                                            (attendance) => (
-                                                <div
-                                                    key={attendance.id}
-                                                    className="flex items-center justify-between rounded-lg border p-3"
-                                                >
-                                                    <div>
-                                                        <p className="font-medium">
-                                                            {new Date(
-                                                                attendance.check_in,
-                                                            ).toLocaleDateString()}
-                                                        </p>
-                                                        <p className="text-sm text-muted-foreground">
-                                                            Check-in:{' '}
-                                                            {new Date(
-                                                                attendance.check_in,
-                                                            ).toLocaleTimeString()}
-                                                            {attendance.check_out &&
-                                                                ` • Check-out: ${new Date(attendance.check_out).toLocaleTimeString()}`}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            ),
-                                        )}
-                                    </div>
+                            <CardContent className="p-0">
+                                {member.checkins && member.checkins.length > 0 ? (
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Tanggal</TableHead>
+                                                <TableHead>Jam Masuk</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {member.checkins.map((c) => (
+                                                <TableRow key={c.id}>
+                                                    <TableCell className="font-medium text-sm">
+                                                        {fmt(c.check_in_time)}
+                                                    </TableCell>
+                                                    <TableCell className="text-sm text-muted-foreground">
+                                                        {fmtTime(c.check_in_time)}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
                                 ) : (
-                                    <div className="py-8 text-center">
-                                        <Activity className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
-                                        <p className="text-muted-foreground">
-                                            No attendance records found
-                                        </p>
+                                    <div className="py-12 text-center">
+                                        <Activity className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
+                                        <p className="text-muted-foreground text-sm">Belum ada riwayat check-in</p>
                                     </div>
                                 )}
                             </CardContent>

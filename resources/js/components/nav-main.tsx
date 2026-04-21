@@ -21,28 +21,57 @@ import {
     CollapsibleTrigger,
 } from './ui/collapsible';
 
+// ──────────────────────────────────────────────────────────────
+// Kelas untuk state aktif — warna orange
+// ──────────────────────────────────────────────────────────────
+const ACTIVE_CLASS = [
+    'relative',
+    'px-3 py-3',          // lebih tinggi
+    'rounded-lg',
+    // Active state — orange
+    'data-[active=true]:bg-orange-500/10',
+    'data-[active=true]:text-orange-600',
+    'data-[active=true]:font-semibold',
+    'dark:data-[active=true]:bg-orange-500/20',
+    'dark:data-[active=true]:text-orange-400',
+    // Hover state
+    'hover:bg-muted/60',
+    // Transisi halus
+    'transition-all duration-150',
+].join(' ');
+
+const INDICATOR_CLASS =
+    'absolute top-1/2 left-0 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-orange-500';
+
 export function NavMain({ items = [] }: { items: MainNavItem[] }) {
     const page = usePage();
     const currentPath = page.url.split('?')[0];
 
+    // Buka grup yang sub-item nya aktif secara otomatis
     const initialOpen = items.findIndex((it) =>
-        it.subItems?.some((s) => s.href === page.url),
+        it.subItems?.some((s) => currentPath.startsWith(s.href ?? '')),
     );
 
     const [openIndex, setOpenIndex] = useState<number | null>(
         initialOpen === -1 ? null : initialOpen,
     );
 
+    // Cek apakah path saat ini cocok (exact atau prefix untuk grup)
+    const isExact    = (href?: string) => !!href && currentPath === href;
+    const isPrefix   = (href?: string) => !!href && currentPath.startsWith(href) && href !== '/';
+    const isSubActive = (item: MainNavItem) =>
+        !!item.subItems?.some((s) => isExact(s.href));
+
     return (
         <SidebarGroup className="px-2 py-0">
-            <SidebarGroupLabel>Platform</SidebarGroupLabel>
-            <SidebarMenu>
+            <SidebarGroupLabel className="text-xs font-semibold tracking-wider text-muted-foreground/70 uppercase">
+                Menu
+            </SidebarGroupLabel>
+            <SidebarMenu className="gap-0.5">
                 {items.map((item, i) => {
-                    const hasSub = !!item.subItems && item.subItems.length > 0;
-                    const isActive = currentPath === item.href;
-                    const groupActive =
-                        hasSub &&
-                        item.subItems?.some((s) => s.href === currentPath);
+                    const hasSub    = !!item.subItems && item.subItems.length > 0;
+                    const itemActive = isExact(item.href);
+                    const groupActive = hasSub && isSubActive(item);
 
                     return (
                         <Collapsible
@@ -54,35 +83,38 @@ export function NavMain({ items = [] }: { items: MainNavItem[] }) {
                             className="group/collapsible"
                         >
                             <SidebarMenuItem>
-                                {/* ✅ Kalau ada subItems → pakai CollapsibleTrigger */}
+                                {/* ── Item dengan sub-menu ──────────────────── */}
                                 {hasSub ? (
                                     <CollapsibleTrigger asChild>
                                         <SidebarMenuButton
                                             tooltip={item.title}
                                             isActive={groupActive}
-                                            className="relative px-3 py-3 data-[active=true]:bg-[var(--blueprimary)]/10 data-[active=true]:text-[var(--blueprimary)] [&>svg]:text-[var(--blueprimary)]"
+                                            className={ACTIVE_CLASS}
                                         >
-                                            {groupActive && (
-                                                <div className="absolute top-1/2 left-0 h-6 w-0.5 -translate-y-1/2 rounded-r bg-[var(--blueprimary)]" />
+                                            {/* Indikator strip kiri */}
+                                            {groupActive && <div className={INDICATOR_CLASS} />}
+
+                                            {item.icon && (
+                                                <item.icon
+                                                    className={`h-4 w-4 shrink-0 ${groupActive ? 'text-orange-500' : 'text-muted-foreground'}`}
+                                                />
                                             )}
-                                            {item.icon && <item.icon />}
-                                            <span>{item.title}</span>
+                                            <span className="flex-1 truncate">{item.title}</span>
                                             <ChevronRight
-                                                className={`ml-auto transition-transform duration-200 ${
-                                                    openIndex === i
-                                                        ? 'rotate-90'
-                                                        : ''
+                                                className={`ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ${
+                                                    openIndex === i ? 'rotate-90' : ''
                                                 }`}
                                             />
                                         </SidebarMenuButton>
                                     </CollapsibleTrigger>
+
                                 ) : item.href ? (
-                                    // ✅ Kalau tidak punya subItems tapi ada href → bisa diklik
+                                    /* ── Item biasa dengan href ──────────────── */
                                     <SidebarMenuButton
                                         asChild
                                         tooltip={item.title}
-                                        isActive={isActive}
-                                        className="relative px-3 py-3 data-[active=true]:bg-[var(--blueprimary)]/10 data-[active=true]:text-[var(--blueprimary)] [&>svg]:text-[var(--blueprimary)]"
+                                        isActive={itemActive}
+                                        className={ACTIVE_CLASS}
                                     >
                                         {item.href === '/logout' ? (
                                             <Link
@@ -90,122 +122,98 @@ export function NavMain({ items = [] }: { items: MainNavItem[] }) {
                                                 method="post"
                                                 as="button"
                                                 onClick={(e) => {
-                                                    const confirmed =
-                                                        window.confirm(
-                                                            'Apakah Anda yakin ingin logout?',
-                                                        );
-                                                    if (!confirmed) {
+                                                    if (!window.confirm('Yakin ingin logout?')) {
                                                         e.preventDefault();
                                                     }
                                                 }}
                                             >
-                                                {isActive && (
-                                                    <div className="absolute top-1/2 left-0 h-6 w-0.5 -translate-y-1/2 rounded-r bg-[var(--blueprimary)]" />
+                                                {itemActive && <div className={INDICATOR_CLASS} />}
+                                                {item.icon && (
+                                                    <item.icon
+                                                        className={`h-4 w-4 shrink-0 ${itemActive ? 'text-primary' : 'text-muted-foreground'}`}
+                                                    />
                                                 )}
-                                                {item.icon && <item.icon />}
-                                                <span>{item.title}</span>
+                                                <span className="flex-1 truncate">{item.title}</span>
                                             </Link>
                                         ) : (
                                             <Link href={item.href} prefetch>
-                                                {isActive && (
-                                                    <div className="absolute top-1/2 left-0 h-6 w-0.5 -translate-y-1/2 rounded-r bg-[var(--blueprimary)]" />
+                                                {itemActive && <div className={INDICATOR_CLASS} />}
+                                                {item.icon && (
+                                                    <item.icon
+                                                        className={`h-4 w-4 shrink-0 ${itemActive ? 'text-orange-500' : 'text-muted-foreground'}`}
+                                                    />
                                                 )}
-                                                {item.icon && <item.icon />}
-                                                <span>{item.title}</span>
+                                                <span className="flex-1 truncate">{item.title}</span>
                                             </Link>
                                         )}
                                     </SidebarMenuButton>
+
                                 ) : (
-                                    // ❌ Tidak punya href & subItems → non-clickable
+                                    /* ── Item tanpa href & tanpa sub ─────────── */
                                     <SidebarMenuButton
                                         disabled
                                         tooltip={item.title}
-                                        className="cursor-not-allowed opacity-60"
+                                        className="cursor-not-allowed opacity-50"
                                     >
-                                        {item.icon && <item.icon />}
-                                        <span>{item.title}</span>
+                                        {item.icon && <item.icon className="h-4 w-4 shrink-0" />}
+                                        <span className="flex-1 truncate">{item.title}</span>
                                     </SidebarMenuButton>
                                 )}
 
-                                {/* ✅ Submenu tampil jika ada */}
+                                {/* ── Sub-menu animasi ──────────────────────── */}
                                 <CollapsibleContent asChild>
                                     <AnimatePresence initial={false}>
                                         {openIndex === i && (
                                             <motion.div
-                                                initial={{
-                                                    opacity: 0,
-                                                    height: 0,
-                                                }}
-                                                animate={{
-                                                    opacity: 1,
-                                                    height: 'auto',
-                                                }}
-                                                exit={{
-                                                    opacity: 0,
-                                                    height: 0,
-                                                }}
-                                                transition={{
-                                                    duration: 0.2,
-                                                    ease: 'easeInOut',
-                                                }}
+                                                key="submenu"
+                                                initial={{ opacity: 0, height: 0 }}
+                                                animate={{ opacity: 1, height: 'auto' }}
+                                                exit={{ opacity: 0, height: 0 }}
+                                                transition={{ duration: 0.18, ease: 'easeInOut' }}
                                                 style={{ overflow: 'hidden' }}
                                             >
-                                                <SidebarMenuSub>
-                                                    {item.subItems?.map(
-                                                        (sub, j) => (
+                                                <SidebarMenuSub className="ml-3 border-l border-orange-500/30 pl-3 gap-0.5">
+                                                    {item.subItems?.map((sub, j) => {
+                                                        const subActive = isExact(sub.href);
+                                                        return (
                                                             <motion.div
                                                                 key={sub.title}
-                                                                initial={{
-                                                                    x: -8,
-                                                                    opacity: 0,
-                                                                }}
-                                                                animate={{
-                                                                    x: 0,
-                                                                    opacity: 1,
-                                                                }}
-                                                                exit={{
-                                                                    x: -8,
-                                                                    opacity: 0,
-                                                                }}
-                                                                transition={{
-                                                                    delay:
-                                                                        j *
-                                                                        0.04,
-                                                                }}
+                                                                initial={{ x: -6, opacity: 0 }}
+                                                                animate={{ x: 0, opacity: 1 }}
+                                                                exit={{ x: -6, opacity: 0 }}
+                                                                transition={{ delay: j * 0.04 }}
                                                             >
                                                                 <SidebarMenuSubItem>
                                                                     <SidebarMenuButton
                                                                         asChild
-                                                                        isActive={
-                                                                            currentPath ===
-                                                                            sub.href
-                                                                        }
-                                                                        className="relative px-3 py-3 data-[active=true]:bg-[var(--blueprimary)]/10 data-[active=true]:text-[var(--blueprimary)] [&>svg]:text-[var(--blueprimary)]"
+                                                                        isActive={subActive}
+                                                                        className={[
+                                                                            'relative px-2.5 py-2.5 rounded-lg text-sm',
+                                                                            'data-[active=true]:bg-orange-500/10',
+                                                                            'data-[active=true]:text-orange-600',
+                                                                            'data-[active=true]:font-semibold',
+                                                                            'dark:data-[active=true]:bg-orange-500/20',
+                                                                            'dark:data-[active=true]:text-orange-400',
+                                                                            'hover:bg-muted/60',
+                                                                            'transition-all duration-150',
+                                                                        ].join(' ')}
                                                                     >
-                                                                        <Link
-                                                                            href={
-                                                                                sub.href
-                                                                            }
-                                                                            prefetch
-                                                                        >
-                                                                            {currentPath ===
-                                                                                sub.href && (
-                                                                                <div className="absolute top-1/2 left-0 h-6 w-0.5 -translate-y-1/2 rounded-r bg-[var(--blueprimary)]" />
+                                                                        <Link href={sub.href ?? '#'} prefetch>
+                                                                            {subActive && (
+                                                                                <div className="absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-orange-500" />
                                                                             )}
                                                                             {sub.icon && (
-                                                                                <sub.icon />
+                                                                                <sub.icon
+                                                                                    className={`h-3.5 w-3.5 shrink-0 ${subActive ? 'text-orange-500' : 'text-muted-foreground'}`}
+                                                                                />
                                                                             )}
-                                                                            <span>
-                                                                                {
-                                                                                    sub.title
-                                                                                }
-                                                                            </span>
+                                                                            <span>{sub.title}</span>
                                                                         </Link>
                                                                     </SidebarMenuButton>
                                                                 </SidebarMenuSubItem>
                                                             </motion.div>
-                                                        ),
-                                                    )}
+                                                        );
+                                                    })}
                                                 </SidebarMenuSub>
                                             </motion.div>
                                         )}

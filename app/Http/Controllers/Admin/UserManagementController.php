@@ -9,61 +9,65 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Spatie\Permission\Models\Role;
 
 class UserManagementController extends Controller
 {
+    /** Label role yang user-friendly */
+    private array $roleLabels = [
+        'super-admin' => 'Super Admin',
+        'admin'       => 'Admin',
+        'kasir'       => 'Kasir',
+    ];
+
     public function index(Request $request)
     {
-        $query = User::with('roles');
+        $query = User::with('roles')
+            // Hanya tampilkan admin & kasir, bukan member/super-admin
+            ->whereHas('roles', fn($q) => $q->whereIn('name', ['admin', 'kasir']));
 
-        // Filter by role
         if ($request->filled('role') && $request->role !== 'all') {
             $query->role($request->role);
         }
 
-        // Filter by status
         if ($request->filled('status') && $request->status !== 'all') {
             $query->where('is_active', $request->status === 'active');
         }
 
-        // Search
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
             });
         }
 
         $users = $query->orderBy('created_at', 'desc')
             ->paginate(10)
-            ->through(function ($user) {
-                return [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'role' => $user->roles->first()?->name ?? 'member',
-                    'is_active' => $user->is_active ?? true,
-                    'last_login' => $user->last_login_at?->diffForHumans(),
-                    'created_at' => $user->created_at->isoFormat('DD MMM YYYY'),
-                ];
-            });
+            ->through(fn($user) => $this->formatUser($user));
 
-        $roles = Role::whereIn('name', ['admin', 'kasir'])->get(['name', 'name as label']);
+        $roles = collect($this->roleLabels)
+            ->except('super-admin')
+            ->map(fn($label, $name) => ['name' => $name, 'label' => $label])
+            ->values();
 
         return Inertia::render('Admin/UserManagement/Index', [
-            'users' => $users,
-            'roles' => $roles,
+            'users'   => $users,
+            'roles'   => $roles,
             'filters' => $request->only(['role', 'status', 'search']),
         ]);
     }
 
     public function create()
     {
-        $roles = Role::whereIn('name', ['admin', 'kasir'])->get(['name', 'name as label']);
+        $roles = collect($this->roleLabels)
+            ->except('super-admin')
+            ->map(fn($label, $name) => ['name' => $name, 'label' => $label])
+            ->values();
 
         return Inertia::render('Admin/UserManagement/Create', [
             'roles' => $roles,
@@ -73,48 +77,53 @@ class UserManagementController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users',
-            'password' => 'required|string|min:8|confirmed',
-            'role' => 'required|in:admin,kasir',
-            'send_email' => 'boolean',
+            'name'                  => 'required|string|max:255',
+            'email'                 => 'required|email|unique:users',
+            'phone'                 => 'nullable|string|max:20',
+            'address'               => 'nullable|string|max:500',
+            'password'              => 'required|string|min:8|confirmed',
+            'role'                  => 'required|in:admin,kasir',
+            'is_active'             => 'boolean',
+            'send_welcome_email'    => 'boolean',
         ]);
 
         $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'is_active' => true,
+            'name'      => $request->name,
+            'email'     => $request->email,
+            'phone'     => $request->phone,
+            'address'   => $request->address,
+            'password'  => Hash::make($request->password),
+            'is_active' => $request->boolean('is_active', true),
         ]);
 
         $user->assignRole($request->role);
 
-        if ($request->send_email) {
-            // Kirim email credentials
-            // Mail::to($user->email)->send(new UserCreatedMail($user, $request->password));
+        if ($request->boolean('send_welcome_email')) {
+            try {
+                // Mail::to($user->email)->send(new UserCreatedMail($user, $request->password));
+            } catch (\Exception $e) {
+                Log::warning('Gagal kirim welcome email: ' . $e->getMessage());
+            }
         }
 
         return redirect()->route('users.index')
-            ->with('success', 'User created successfully');
+            ->with('success', "Akun {$user->name} berhasil dibuat.");
     }
 
     public function edit(User $user)
     {
         if ($user->hasRole('super-admin')) {
             return redirect()->route('users.index')
-                ->with('error', 'Cannot edit super admin');
+                ->with('error', 'Tidak dapat mengedit Super Admin.');
         }
 
-        $roles = Role::whereIn('name', ['admin', 'kasir'])->get(['name', 'name as label']);
+        $roles = collect($this->roleLabels)
+            ->except('super-admin')
+            ->map(fn($label, $name) => ['name' => $name, 'label' => $label])
+            ->values();
 
         return Inertia::render('Admin/UserManagement/Edit', [
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->roles->first()?->name,
-                'is_active' => $user->is_active ?? true,
-            ],
+            'user'  => $this->formatUser($user, detail: true),
             'roles' => $roles,
         ]);
     }
@@ -123,66 +132,59 @@ class UserManagementController extends Controller
     {
         if ($user->hasRole('super-admin')) {
             return redirect()->route('users.index')
-                ->with('error', 'Cannot edit super admin');
+                ->with('error', 'Tidak dapat mengedit Super Admin.');
         }
 
         $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . $user->id,
-            'role' => 'required|in:admin,kasir',
+            'name'      => 'required|string|max:255',
+            'email'     => 'required|email|unique:users,email,' . $user->id,
+            'phone'     => 'nullable|string|max:20',
+            'address'   => 'nullable|string|max:500',
+            'role'      => 'required|in:admin,kasir',
             'is_active' => 'boolean',
+            'password'  => 'nullable|string|min:8|confirmed',
         ]);
 
-        $user->update([
-            'name' => $request->name,
-            'email' => $request->email,
-            'is_active' => $request->is_active,
-        ]);
+        $updateData = [
+            'name'      => $request->name,
+            'email'     => $request->email,
+            'phone'     => $request->phone,
+            'address'   => $request->address,
+            'is_active' => $request->boolean('is_active', true),
+        ];
 
-        // Sync role
+        if ($request->filled('password')) {
+            $updateData['password'] = Hash::make($request->password);
+        }
+
+        $user->update($updateData);
         $user->syncRoles([$request->role]);
 
         return redirect()->route('users.index')
-            ->with('success', 'User updated successfully');
+            ->with('success', "Data {$user->name} berhasil diperbarui.");
     }
 
     public function resetPassword(Request $request, User $user)
     {
         if ($user->hasRole('super-admin')) {
-            return response()->json(['error' => 'Cannot reset super admin'], 403);
+            return response()->json(['success' => false, 'message' => 'Tidak dapat reset password Super Admin.'], 403);
         }
 
-        // Generate password baru
         $newPassword = Str::random(10);
+        $user->update(['password' => Hash::make($newPassword)]);
 
-        // Update password di database
-        $user->update([
-            'password' => Hash::make($newPassword),
-        ]);
-
-        // Kirim email (PROFESSIONAL WAY)
         try {
             Mail::to($user->email)->send(new UserPasswordResetMail($user, $newPassword));
-            
-            // Log aktivitas
-            // activity()
-            //     ->performedOn($user)
-            //     ->causedBy(auth()->user())
-            //     ->log('Reset password for ' . $user->name);
-            
             return response()->json([
                 'success' => true,
-                'message' => 'Password reset successful. Email has been sent to ' . $user->email,
+                'message' => "Password berhasil direset. Email dikirim ke {$user->email}.",
             ]);
-            
         } catch (\Exception $e) {
-            Log::error('Failed to send reset password email: ' . $e->getMessage());
-            
-            // Fallback: tampilkan password (hanya jika email gagal)
+            Log::error('Gagal kirim email reset password: ' . $e->getMessage());
             return response()->json([
                 'success' => true,
-                'message' => 'Password reset successful. New password: ' . $newPassword,
-                'warning' => 'Failed to send email. Please note the password above.',
+                'message' => "Password direset. Password baru: {$newPassword}",
+                'warning' => 'Gagal kirim email. Catat password di atas.',
             ]);
         }
     }
@@ -191,50 +193,70 @@ class UserManagementController extends Controller
     {
         if ($user->hasRole('super-admin')) {
             return redirect()->route('users.index')
-                ->with('error', 'Cannot delete super admin');
+                ->with('error', 'Tidak dapat menghapus Super Admin.');
+        }
+
+        if ($user->avatar) {
+            Storage::disk('public')->delete($user->avatar);
         }
 
         $user->delete();
 
         return redirect()->route('users.index')
-            ->with('success', 'User deleted successfully');
+            ->with('success', "Akun {$user->name} berhasil dihapus.");
     }
 
     public function bulkAction(Request $request)
     {
         $request->validate([
-            'action' => 'required|in:activate,deactivate,delete',
-            'user_ids' => 'required|array',
+            'action'     => 'required|in:activate,deactivate,delete',
+            'user_ids'   => 'required|array',
             'user_ids.*' => 'exists:users,id',
         ]);
 
         $users = User::whereIn('id', $request->user_ids)
-            ->whereDoesntHave('roles', function ($q) {
-                $q->where('name', 'super-admin');
-            })->get();
+            ->whereDoesntHave('roles', fn($q) => $q->where('name', 'super-admin'))
+            ->get();
 
-        switch ($request->action) {
-            case 'activate':
-                foreach ($users as $user) {
-                    $user->update(['is_active' => true]);
-                }
-                $message = 'Users activated successfully';
-                break;
-            case 'deactivate':
-                foreach ($users as $user) {
-                    $user->update(['is_active' => false]);
-                }
-                $message = 'Users deactivated successfully';
-                break;
-            case 'delete':
-                foreach ($users as $user) {
-                    $user->delete();
-                }
-                $message = 'Users deleted successfully';
-                break;
-        }
+        $count = $users->count();
+
+        match ($request->action) {
+            'activate'   => $users->each->update(['is_active' => true]),
+            'deactivate' => $users->each->update(['is_active' => false]),
+            'delete'     => $users->each->delete(),
+        };
+
+        $messages = [
+            'activate'   => "{$count} akun berhasil diaktifkan.",
+            'deactivate' => "{$count} akun berhasil dinonaktifkan.",
+            'delete'     => "{$count} akun berhasil dihapus.",
+        ];
 
         return redirect()->route('users.index')
-            ->with('success', $message);
+            ->with('success', $messages[$request->action]);
+    }
+
+    /** Format user untuk dikirim ke frontend */
+    private function formatUser(User $user, bool $detail = false): array
+    {
+        $role     = $user->roles->first()?->name ?? '-';
+        $data = [
+            'id'           => $user->id,
+            'name'         => $user->name,
+            'email'        => $user->email,
+            'phone'        => $user->phone,
+            'role'         => $role,
+            'role_label'   => $this->roleLabels[$role] ?? ucfirst($role),
+            'is_active'    => $user->is_active ?? true,
+            'avatar_url'   => $user->avatar_url,
+            'last_login'   => $user->last_login_at?->diffForHumans(),
+            'created_at'   => $user->created_at->isoFormat('DD MMM YYYY'),
+        ];
+
+        if ($detail) {
+            $data['address'] = $user->address;
+        }
+
+        return $data;
     }
 }
