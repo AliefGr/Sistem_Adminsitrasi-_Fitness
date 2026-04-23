@@ -63,31 +63,40 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
                     icon: Receipt,
                     roles: ['super-admin', 'admin'],
                 },
-                {
-                    title: 'Data Member',
-                    href: '/reports/members',
-                    icon: Users,
-                    roles: ['super-admin', 'admin'],
-                },
-                {
-                    title: 'Kunjungan',
-                    href: '/reports/visitors',
-                    icon: Scan,
-                    roles: ['super-admin', 'admin'],
-                },
-                {
-                    title: 'Perpanjangan',
-                    href: '/reports/renewals',
-                    icon: Receipt,
-                    roles: ['super-admin', 'admin'],
-                },
+                // {
+                //     title: 'Data Member',
+                //     href: '/reports/members',
+                //     icon: Users,
+                //     roles: ['super-admin', 'admin'],
+                // },
+                // {
+                //     title: 'Kunjungan',
+                //     href: '/reports/visitors',
+                //     icon: Scan,
+                //     roles: ['super-admin', 'admin'],
+                // },
+                // {
+                //     title: 'Perpanjangan',
+                //     href: '/reports/renewals',
+                //     icon: Receipt,
+                //     roles: ['super-admin', 'admin'],
+                // },
             ],
         },
         {
-            title: 'Paket Membership',
+            title: 'Data Master',
             href: '/membership-plans',
             icon: Dumbbell,
             roles: ['super-admin', 'admin'],
+            subItems: [
+                {
+                    title: 'Paket Membership',
+                    href: '/membership-plans',
+                    icon: Dumbbell,
+                    roles: ['super-admin', 'admin'],
+                },
+            ]
+
         },
         {
             title: 'Manajemen User',

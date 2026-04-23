@@ -102,17 +102,28 @@ class ReportService
             return [];
         }
 
-        return Transaction::where('status', 'completed')
+        $rows = Transaction::where('status', 'completed')
             ->select('payment_method', DB::raw('count(*) as count'))
             ->groupBy('payment_method')
-            ->get()
-            ->map(function ($item) use ($total) {
-                return [
-                    'method' => $item->payment_method ?? 'cash',
-                    'count' => $item->count,
-                    'percentage' => round(($item->count / $total) * 100, 1),
-                ];
-            });
+            ->get();
+
+        // Gabungkan 'midtrans' dan 'online' jadi satu
+        $merged = [];
+        foreach ($rows as $item) {
+            $label = $this->normalizePaymentMethod($item->payment_method);
+            if (!isset($merged[$label])) {
+                $merged[$label] = 0;
+            }
+            $merged[$label] += $item->count;
+        }
+
+        return collect($merged)->map(function ($count, $method) use ($total) {
+            return [
+                'method'     => $method,
+                'count'      => $count,
+                'percentage' => round(($count / $total) * 100, 1),
+            ];
+        })->values();
     }
 
     public function getRecentTransactions($limit = 10)
@@ -183,15 +194,17 @@ class ReportService
             'visitor' => $transactions->where('type', 'daily_visitor')->sum('total_amount'),
         ];
 
-        // Breakdown by payment method
-        $byPaymentMethod = $transactions->groupBy('payment_method')
-            ->map(function ($items, $method) {
-                return [
-                    'method' => $method ?? 'cash',
-                    'total' => $items->sum('total_amount'),
-                    'count' => $items->count(),
-                ];
-            })->values();
+        // Breakdown by payment method — gabungkan 'midtrans' & 'online'
+        $methodGroups = [];
+        foreach ($transactions as $tx) {
+            $label = $this->normalizePaymentMethod($tx->payment_method);
+            if (!isset($methodGroups[$label])) {
+                $methodGroups[$label] = ['method' => $label, 'total' => 0, 'count' => 0];
+            }
+            $methodGroups[$label]['total'] += $tx->total_amount;
+            $methodGroups[$label]['count']++;
+        }
+        $byPaymentMethod = collect(array_values($methodGroups));
 
         // Growth compared to previous period
         $daysDiff = Carbon::parse($endDate)->diffInDays(Carbon::parse($startDate)) + 1;
@@ -298,15 +311,29 @@ class ReportService
     }
 
     /**
+     * Normalisasi nama metode pembayaran — merge 'midtrans' & 'online' jadi 'Online'
+     */
+    private function normalizePaymentMethod(?string $method): string
+    {
+        return match(strtolower($method ?? 'cash')) {
+            'midtrans', 'online' => 'Online',
+            'cash'               => 'Tunai',
+            'transfer'           => 'Transfer',
+            'qris'               => 'QRIS',
+            default              => ucfirst($method ?? 'Tunai'),
+        };
+    }
+
+    /**
      * Format tipe transaksi untuk tampilan
      */
     private function formatType($type)
     {
         return match($type) {
             'member_registration' => 'Registrasi',
-            'member_renewal' => 'Perpanjangan',
-            'daily_visitor' => 'Visitor',
-            default => $type,
+            'member_renewal'      => 'Perpanjangan',
+            'daily_visitor'       => 'Kunjungan Harian',
+            default               => $type,
         };
     }
 
@@ -315,13 +342,7 @@ class ReportService
      */
     private function formatPaymentMethod($method)
     {
-        return match($method) {
-            'midtrans' => 'Online',
-            'cash' => 'Cash',
-            'transfer' => 'Transfer',
-            'qris' => 'QRIS',
-            default => $method ?? 'Cash',
-        };
+        return $this->normalizePaymentMethod($method);
     }
 
     // app/Services/ReportService.php

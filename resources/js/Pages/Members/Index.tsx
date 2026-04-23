@@ -270,56 +270,33 @@ export default function MembersIndex({
 
             <div className="flex h-full flex-1 flex-col gap-6 p-4">
                 {/* Header */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1">
-                        <h1 className="text-3xl font-bold tracking-tight">
-                            Members
-                        </h1>
-                        <p className="text-muted-foreground">
-                            Manage all gym members and their information
-                        </p>
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h1 className="text-xl font-bold tracking-tight">Data Member</h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground">Kelola semua member gym dan informasi keanggotaan</p>
                     </div>
-
                     <Link href="/members/create">
-                        <Button className="gap-2">
-                            <Plus className="h-4 w-4" />
-                            Add Member
-                        </Button>
+                        <button className="flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600">
+                            <Plus className="h-3.5 w-3.5" /> Tambah Member
+                        </button>
                     </Link>
                 </div>
 
                 {/* Stats — 5 yang paling informatif */}
                 <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-                    <Card>
-                        <CardContent className="p-4">
-                            <p className="text-xs text-muted-foreground">Total Member</p>
-                            <p className="text-2xl font-bold mt-1">{stats.total}</p>
-                        </CardContent>
-                    </Card>
-                    <Card className="border-green-200">
-                        <CardContent className="p-4">
-                            <p className="text-xs text-muted-foreground">Aktif</p>
-                            <p className="text-2xl font-bold text-green-600 mt-1">{stats.active}</p>
-                        </CardContent>
-                    </Card>
-                    <Card className="border-yellow-200">
-                        <CardContent className="p-4">
-                            <p className="text-xs text-muted-foreground">Pending Bayar</p>
-                            <p className="text-2xl font-bold text-yellow-600 mt-1">{stats.pending}</p>
-                        </CardContent>
-                    </Card>
-                    <Card className="border-orange-200">
-                        <CardContent className="p-4">
-                            <p className="text-xs text-muted-foreground">Expired</p>
-                            <p className="text-2xl font-bold text-orange-600 mt-1">{stats.expired}</p>
-                        </CardContent>
-                    </Card>
-                    <Card className="border-red-200">
-                        <CardContent className="p-4">
-                            <p className="text-xs text-muted-foreground">Diblokir</p>
-                            <p className="text-2xl font-bold text-red-800 mt-1">{stats.suspended}</p>
-                        </CardContent>
-                    </Card>
+                    {[
+                        { label: 'Total Member',  value: stats.total,     accent: '#94a3b8', cls: '' },
+                        { label: 'Aktif',         value: stats.active,    accent: '#10b981', cls: 'text-emerald-600' },
+                        { label: 'Pending Bayar', value: stats.pending,   accent: '#f59e0b', cls: 'text-amber-600' },
+                        { label: 'Expired',       value: stats.expired,   accent: '#f97316', cls: 'text-orange-600' },
+                        { label: 'Diblokir',      value: stats.suspended, accent: '#ef4444', cls: 'text-red-600' },
+                    ].map((s) => (
+                        <div key={s.label} className="relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm">
+                            <div className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: s.accent }} />
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</p>
+                            <p className={`mt-2 text-2xl font-bold tabular-nums leading-none ${s.cls}`}>{s.value}</p>
+                        </div>
+                    ))}
                 </div>
 
                 {/* Filters */}

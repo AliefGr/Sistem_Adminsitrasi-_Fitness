@@ -65,7 +65,7 @@ import {
 } from 'lucide-react';
 
 // BRAND COLOR
-const BRAND_COLOR = '#d3d622';
+const BRAND_COLOR = '#f97316'; // orange-500
 
 interface PageProps {
     membership_plans?: any[];
@@ -539,7 +539,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
     const getStatusColor = (status: string) => {
         switch (status) {
             case 'active':
-                return 'bg-green-100 text-green-800';
+                return 'bg-emerald-100 text-emerald-800';
             case 'inactive':
                 return 'bg-gray-100 text-gray-800';
             case 'suspended':
@@ -620,14 +620,14 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                     </CardContent>
                 </Card>
 
-                <Card className="border-l-4 border-green-500">
+                <Card className="border-l-4 border-orange-500">
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
-                            <div className="rounded-full bg-green-100 p-2">
-                                <DollarSign className="h-4 w-4 text-green-600" />
+                            <div className="rounded-full bg-orange-100 p-2">
+                                <DollarSign className="h-4 w-4 text-orange-600" />
                             </div>
                             <div>
-                                <div className="text-2xl font-bold text-green-600">
+                                <div className="text-2xl font-bold text-orange-600">
                                     {'Rp ' + (stats?.revenue ?? 0).toLocaleString('id-ID')}
                                 </div>
                                 <div className="text-sm text-gray-600">
@@ -815,7 +815,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                                     variant="outline"
                                                     className={m.days_until_expiry <= 7
                                                         ? 'border-orange-400 bg-orange-50 text-orange-700'
-                                                        : 'border-green-400 bg-green-50 text-green-700'
+                                                        : 'border-orange-400 bg-orange-50 text-orange-700'
                                                     }
                                                 >
                                                     {m.days_until_expiry <= 7 ? '⏳' : '✅'}{' '}
@@ -917,7 +917,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                                         rel="noopener noreferrer"
                                                         onClick={(e) => e.stopPropagation()}
                                                     >
-                                                        <Button size="sm" variant="outline" className="gap-1 border-green-400 text-green-600 hover:bg-green-50">
+                                                        <Button size="sm" variant="outline" className="gap-1 border-orange-400 text-orange-600 hover:bg-orange-50">
                                                             <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" /><path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.549 4.122 1.516 5.858L.096 23.04a.75.75 0 00.937.938l5.184-1.42A11.953 11.953 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.75a9.75 9.75 0 01-4.932-1.337l-.355-.207-3.676 1.006 1.006-3.676-.207-.355A9.75 9.75 0 1112 21.75z" /></svg>
                                                             WA
                                                         </Button>
@@ -982,7 +982,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                                 variant="outline"
                                                 className={`text-xs ${renewal.status_color ||
                                                     (renewal.status === 'completed'
-                                                        ? 'bg-green-100 text-green-800'
+                                                        ? 'bg-emerald-100 text-emerald-800'
                                                         : renewal.status === 'pending'
                                                             ? 'bg-yellow-100 text-yellow-800'
                                                             : 'bg-red-100 text-red-800')
@@ -1122,7 +1122,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                     Status
                                 </p>
                                 <p
-                                    className={`font-semibold ${memberInfo.is_expired ? 'text-red-600' : memberInfo.days_until_expiry <= 7 ? 'text-amber-600' : 'text-green-600'}`}
+                                    className={`font-semibold ${memberInfo.is_expired ? 'text-red-600' : memberInfo.days_until_expiry <= 7 ? 'text-amber-600' : 'text-orange-600'}`}
                                 >
                                     {memberInfo.days_until_expiry_formatted}
                                 </p>
@@ -1257,7 +1257,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                         <p className="text-sm font-medium text-gray-500">
                                             Expiry Baru
                                         </p>
-                                        <p className="text-lg font-semibold text-green-600">
+                                        <p className="text-lg font-semibold text-orange-600">
                                             {
                                                 calculation.dates
                                                     .new_expiry_formatted
@@ -1281,7 +1281,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                     </div>
 
                                     {calculation.pricing.discount > 0 && (
-                                        <div className="flex justify-between text-green-600">
+                                        <div className="flex justify-between text-orange-600">
                                             <span>
                                                 Diskon{' '}
                                                 {
@@ -1535,7 +1535,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                                     <p className="text-gray-500">
                                                         Expiry Baru
                                                     </p>
-                                                    <p className="font-medium text-green-600">
+                                                    <p className="font-medium text-orange-600">
                                                         {
                                                             calculation.dates
                                                                 .new_expiry_formatted
@@ -1605,11 +1605,11 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                     animate={{ opacity: 1, y: 0 }}
                     className="space-y-6 py-12 text-center"
                 >
-                    <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-green-400 to-emerald-600 shadow-lg">
+                    <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-orange-600 shadow-lg">
                         <CheckCircle className="h-12 w-12 text-white" />
                     </div>
                     <div>
-                        <h2 className="mb-2 text-2xl font-bold text-green-800">
+                        <h2 className="mb-2 text-2xl font-bold text-orange-800">
                             Perpanjangan Berhasil!
                         </h2>
                         <p className="text-gray-600">
@@ -1653,12 +1653,12 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                     <title>Invoice ${invoice.invoice_number}</title>
                     <style>
                         body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
-                        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #d3d622; padding-bottom: 20px; }
-                        .company-name { font-size: 24px; font-weight: bold; color: #d3d622; margin-bottom: 5px; }
+                        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #f97316; padding-bottom: 20px; }
+                        .company-name { font-size: 24px; font-weight: bold; color: #f97316; margin-bottom: 5px; }
                         .invoice-title { font-size: 20px; margin-bottom: 10px; }
                         .details { margin: 30px 0; }
                         .detail-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
-                        .total { font-size: 24px; font-weight: bold; text-align: right; margin-top: 20px; color: #d3d622; }
+                        .total { font-size: 24px; font-weight: bold; text-align: right; margin-top: 20px; color: #f97316; }
                         .footer { margin-top: 50px; text-align: center; font-size: 12px; color: #666; }
                     </style>
                 </head>
@@ -1727,23 +1727,23 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                 animate={{ opacity: 1, scale: 1 }}
                 className="space-y-6"
             >
-                <Card className="border-2 border-green-200 bg-gradient-to-br shadow-lg">
+                <Card className="border-2 border-orange-200 bg-gradient-to-br shadow-lg">
                     <CardContent className="pt-12 pb-12 text-center">
-                        <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-r from-green-500 to-emerald-600 shadow-lg">
+                        <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-r from-orange-500 to-orange-600 shadow-lg">
                             <CheckCircle className="h-12 w-12 text-white" />
                         </div>
 
-                        <h2 className="mb-3 text-3xl font-bold text-green-800">
+                        <h2 className="mb-3 text-3xl font-bold text-orange-800">
                             ✅ Perpanjangan Berhasil!
                         </h2>
 
-                        <p className="mx-auto mb-8 max-w-2xl text-lg text-green-700">
+                        <p className="mx-auto mb-8 max-w-2xl text-lg text-orange-700">
                             Membership{' '}
                             <span className="font-bold">
                                 {invoice.member_name}
                             </span>{' '}
                             telah diperpanjang sampai{' '}
-                            <span className="font-bold text-green-800">
+                            <span className="font-bold text-orange-800">
                                 {invoice.new_expiry}
                             </span>
                         </p>
@@ -1831,7 +1831,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
 
                                         <div className="space-y-2 pt-2">
                                             {invoice.discount > 0 && (
-                                                <div className="flex justify-between text-green-600">
+                                                <div className="flex justify-between text-orange-600">
                                                     <span>Diskon</span>
                                                     <span className="font-medium">
                                                         -
@@ -1950,7 +1950,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5 text-green-500" />
+                            <CheckCircle className="h-5 w-5 text-orange-500" />
                             Konfirmasi Perpanjangan
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>
@@ -1970,7 +1970,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                             {paymentMethod === 'online' ? 'Midtrans Online' : 'Cash'}
                                         </span>
                                         <span className="text-muted-foreground">Berlaku s/d</span>
-                                        <span className="font-semibold text-green-700">
+                                        <span className="font-semibold text-orange-700">
                                             {calculation?.dates?.new_expiry_formatted ?? '-'}
                                         </span>
                                     </div>

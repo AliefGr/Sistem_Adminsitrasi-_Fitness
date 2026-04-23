@@ -1,8 +1,8 @@
 // resources/js/lib/brand.ts
 export const BRAND = {
-    primary: '#d3d622',
-    primaryDark: '#b3b31a',
-    primaryLight: '#f3f36a',
+    primary:      '#f97316', // orange-500
+    primaryDark:  '#ea6a0a', // orange-600
+    primaryLight: '#fdba74', // orange-300
 };
 
 // Tailwind class helpers untuk konsistensi

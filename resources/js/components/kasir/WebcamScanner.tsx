@@ -73,7 +73,7 @@ export default function WebcamScanner({
                     className="h-64 w-full rounded object-cover"
                 />
                 {isScanning && (
-                    <div className="absolute inset-0 animate-pulse border-2 border-green-500"></div>
+                    <div className="absolute inset-0 animate-pulse border-2 border-orange-500"></div>
                 )}
             </div>
 

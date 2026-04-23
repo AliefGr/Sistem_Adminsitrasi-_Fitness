@@ -53,6 +53,7 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     Route::get('/membership-plans/{membershipPlan}/edit', [MembershipPlanController::class, 'edit'])->name('membership-plans.edit');
     Route::put('/membership-plans/{membershipPlan}', [MembershipPlanController::class, 'update'])->name('membership-plans.update');
     Route::delete('/membership-plans/{membershipPlan}', [MembershipPlanController::class, 'destroy'])->name('membership-plans.destroy');
+    Route::patch('/membership-plans/{membershipPlan}/toggle', [MembershipPlanController::class, 'toggleActive'])->name('membership-plans.toggle');
 
     // Members
     Route::get('/members', [MemberController::class, 'index'])->name('members.index');

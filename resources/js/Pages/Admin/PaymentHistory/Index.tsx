@@ -90,13 +90,14 @@ function StatusPill({ status }: { status: string }) {
 }
 
 // ── Stat Card ─────────────────────────────────────────────────────
-function StatCard({ label, value, sub, valueClass = '' }: {
-    label: string; value: string | number; sub?: string; valueClass?: string;
+function StatCard({ label, value, sub, valueClass = '', accent = '#94a3b8' }: {
+    label: string; value: string | number; sub?: string; valueClass?: string; accent?: string;
 }) {
     return (
-        <div className="flex flex-col gap-1 rounded-2xl border bg-card p-5 shadow-sm">
+        <div className="relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
+            <div className="absolute inset-x-0 top-0 h-0.5 rounded-t-2xl" style={{ backgroundColor: accent }} />
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-            <p className={`text-3xl font-bold tabular-nums ${valueClass}`}>{value}</p>
+            <p className={`text-2xl font-bold tabular-nums leading-none ${valueClass}`}>{value}</p>
             {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
         </div>
     );
@@ -237,34 +238,25 @@ export default function PaymentHistory({
             <div className="flex flex-col gap-6 p-5">
 
                 {/* Header */}
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center justify-between">
                     <div>
-                        <h1 className="flex items-center gap-2 text-xl font-semibold">
-                            <CreditCard className="h-5 w-5 text-muted-foreground" />
-                            Riwayat Pembayaran
-                        </h1>
-                        <p className="mt-0.5 text-sm text-muted-foreground">
-                            Pantau seluruh transaksi pembayaran member
-                        </p>
+                        <h1 className="text-xl font-bold tracking-tight">Riwayat Pembayaran</h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground">Pantau seluruh transaksi pembayaran member</p>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => router.reload()} className="gap-2 self-start">
-                        <RefreshCw className="h-3.5 w-3.5" />Refresh
-                    </Button>
+                    <button onClick={() => router.reload()} className="flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm hover:bg-muted">
+                        <RefreshCw className="h-3.5 w-3.5" /> Refresh
+                    </button>
                 </div>
 
                 {/* Stats */}
                 {stats && (
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                        <StatCard label="Total Transaksi" value={stats.total} />
-                        <StatCard label="Completed"        value={stats.completed}  valueClass="text-emerald-600" />
-                        <StatCard label="Pending"          value={stats.pending}    valueClass="text-amber-600" />
-                        <StatCard label="Failed"           value={stats.failed}     valueClass="text-red-600" />
-                        <StatCard
-                            label="Total Pendapatan"
-                            value={stats.total_revenue}
-                            sub={`dari ${stats.completed} transaksi`}
-                            valueClass="text-orange-600 text-xl"
-                        />
+                        <StatCard label="Total Transaksi"  value={stats.total}          accent="#94a3b8" />
+                        <StatCard label="Completed"         value={stats.completed}       accent="#10b981" valueClass="text-emerald-600" />
+                        <StatCard label="Pending"           value={stats.pending}         accent="#f59e0b" valueClass="text-amber-600" />
+                        <StatCard label="Failed"            value={stats.failed}          accent="#ef4444" valueClass="text-red-600" />
+                        <StatCard label="Total Pendapatan"  value={stats.total_revenue}   accent="#f97316"
+                            sub={`dari ${stats.completed} transaksi`} valueClass="text-orange-600" />
                     </div>
                 )}
 
@@ -298,7 +290,7 @@ export default function PaymentHistory({
                             <Filter className="h-4 w-4" />
                             Filter
                             {hasActiveFilter && (
-                                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px] font-bold">!</span>
+                                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-orange-100 text-[10px] font-bold text-orange-700">!</span>
                             )}
                         </Button>
                     </div>

@@ -165,8 +165,8 @@ export default function RegisterMemberTab() {
             label: 'Cash di Tempat',
             description: 'Bayar tunai langsung di kasir',
             icon: Wallet,
-            colorClass: 'text-green-600',
-            bgClass: 'bg-green-50',
+            colorClass: 'text-orange-600',
+            bgClass: 'bg-orange-50',
         },
     ];
 
@@ -176,20 +176,18 @@ export default function RegisterMemberTab() {
             <motion.div
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="rounded-xl p-6 shadow-lg"
-                style={{
-                    background: `linear-gradient(135deg, ${BRAND.primary}, ${BRAND.primaryDark})`,
-                }}
+                className="rounded-xl border bg-card px-5 py-4"
+                
             >
                 <div className="flex items-center gap-4">
-                    <div className="rounded-lg bg-white/20 p-3 backdrop-blur-sm">
-                        <UserPlus className="h-6 w-6 text-white" />
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-100">
+                        <UserPlus className="h-5 w-5 text-orange-500" />
                     </div>
                     <div>
-                        <h1 className="text-2xl font-bold text-white">
+                        <h1 className="text-xl font-bold">
                             Registrasi Member Baru
                         </h1>
-                        <p className="text-white/90">
+                        <p className="text-sm text-muted-foreground">
                             Bandy Gym · Daftarkan member dan pilih paket
                             membership
                         </p>
@@ -207,13 +205,12 @@ export default function RegisterMemberTab() {
                 >
                     <div className="flex items-center gap-3">
                         <div
-                            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-white"
-                            style={{ backgroundColor: BRAND.primary }}
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100"
                         >
-                            <CheckCircle className="h-6 w-6" />
+                            <CheckCircle className="h-6 w-6 text-emerald-600" />
                         </div>
                         <div>
-                            <p className="font-bold" style={{ color: BRAND.primaryDark }}>
+                            <p className="font-bold">
                                 ✅ {registeredMember.name} berhasil didaftarkan!
                             </p>
                             <p className="text-sm text-muted-foreground">
@@ -248,10 +245,9 @@ export default function RegisterMemberTab() {
                     <CardHeader>
                         <div className="flex items-center gap-3">
                             <div
-                                className="rounded-lg p-2"
-                                style={{ backgroundColor: BRAND.primary }}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                             >
-                                <UserPlus className="h-5 w-5 text-white" />
+                                <UserPlus className="h-4.5 w-4.5 text-orange-500" />
                             </div>
                             <div>
                                 <CardTitle>Informasi Personal</CardTitle>
@@ -389,10 +385,9 @@ export default function RegisterMemberTab() {
                     <CardHeader>
                         <div className="flex items-center gap-3">
                             <div
-                                className="rounded-lg p-2"
-                                style={{ backgroundColor: BRAND.primary }}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                             >
-                                <CreditCard className="h-5 w-5 text-white" />
+                                <CreditCard className="h-4.5 w-4.5 text-orange-500" />
                             </div>
                             <div>
                                 <CardTitle>Pilihan Membership</CardTitle>
@@ -482,10 +477,9 @@ export default function RegisterMemberTab() {
                     <CardHeader>
                         <div className="flex items-center gap-3">
                             <div
-                                className="rounded-lg p-2"
-                                style={{ backgroundColor: BRAND.primary }}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                             >
-                                <Wallet className="h-5 w-5 text-white" />
+                                <Wallet className="h-4.5 w-4.5 text-orange-500" />
                             </div>
                             <div>
                                 <CardTitle>Metode Pembayaran</CardTitle>
@@ -553,7 +547,7 @@ export default function RegisterMemberTab() {
                             </div>
                         )}
                         {data.payment_method === 'cash' && (
-                            <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+                            <div className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-700">
                                 <strong>Cash di Tempat:</strong> Member langsung
                                 aktif setelah registrasi.
                             </div>
@@ -634,10 +628,9 @@ export default function RegisterMemberTab() {
                 <CardHeader>
                     <div className="flex items-center gap-3">
                         <div
-                            className="rounded-lg p-2"
-                            style={{ backgroundColor: BRAND.primary }}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                         >
-                            <UserPlus className="h-5 w-5 text-white" />
+                            <UserPlus className="h-4.5 w-4.5 text-orange-500" />
                         </div>
                         <CardTitle className="text-sm">
                             Proses Registrasi Member
@@ -703,7 +696,7 @@ export default function RegisterMemberTab() {
                             </span>
                             <strong>Status member:</strong>
                             <span
-                                className={`ml-2 rounded-full px-2 py-1 text-xs font-medium ${data.payment_method === 'midtrans' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}
+                                className={`ml-2 rounded-full px-2 py-1 text-xs font-medium ${data.payment_method === 'midtrans' ? 'bg-yellow-100 text-yellow-800' : 'bg-orange-100 text-orange-800'}`}
                             >
                                 {data.payment_method === 'midtrans'
                                     ? 'Menunggu Pembayaran'
@@ -719,7 +712,7 @@ export default function RegisterMemberTab() {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5 text-green-500" />
+                            <CheckCircle className="h-5 w-5 text-orange-500" />
                             Konfirmasi Registrasi
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>

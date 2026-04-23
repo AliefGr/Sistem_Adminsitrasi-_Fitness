@@ -1,13 +1,5 @@
 // resources/js/pages/Kasir/Index.tsx
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { dashboard } from '@/routes';
 import { type BreadcrumbItem } from '@/types';
@@ -18,6 +10,7 @@ import {
     AlertTriangle,
     Calendar,
     CreditCard,
+    FileBarChart,
     RefreshCw,
     Scan,
     TrendingUp,
@@ -28,7 +21,6 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { route } from 'ziggy-js';
 
-// Import tab components
 import DailyVisitorTab from '@/components/kasir/DailyVisitorTab';
 import PendingMemberTab from '@/components/kasir/PendingMemberTab';
 import RegisterMemberTab from '@/components/kasir/RegisterMemberTab';
@@ -37,7 +29,7 @@ import ScanMemberTab from '@/components/kasir/ScanMemberTab';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: dashboard() },
-    { title: 'Kasir System', href: '/kasir' },
+    { title: 'Kasir', href: '/kasir' },
 ];
 
 interface Stats {
@@ -54,90 +46,42 @@ interface Stats {
     generated_at?: string;
 }
 
-const POLL_INTERVAL_MS = 30_000; // 30 detik
+const POLL_MS = 30_000;
 
 export default function KasirIndex() {
-    const [activeTab, setActiveTab] = useState('scan');
-    const [isRefreshing, setIsRefreshing] = useState(false);
-    const [isStatsLoaded, setIsStatsLoaded] = useState(false); // skeleton flag
-    const [lastUpdated, setLastUpdated] = useState<string>('');
-    const [countdown, setCountdown] = useState(30);
-    const [showShiftSummary, setShowShiftSummary] = useState(false);
-    // Prefill kartu dari Scan → Renewal
-    const [prefillRenewalCard, setPrefillRenewalCard] = useState<string>('');
-    const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const [activeTab, setActiveTab]           = useState('scan');
+    const [isRefreshing, setIsRefreshing]     = useState(false);
+    const [isStatsLoaded, setIsStatsLoaded]   = useState(false);
+    const [lastUpdated, setLastUpdated]       = useState('');
+    const [countdown, setCountdown]           = useState(30);
+    const [showShiftModal, setShowShiftModal] = useState(false);
+    const [prefillRenewalCard, setPrefillRenewalCard] = useState('');
+    const pollRef      = useRef<ReturnType<typeof setInterval> | null>(null);
     const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const { props } = usePage<{
-        stats: Stats;
-        dailyPlans: any[];
-        todayVisitors: any[];
-        summary: any;
-        todayMemberCheckins: any[];
-        membership_plans: any[];
-        activeTab?: string;
-
-        // Flash messages
-        success?: string;
-        error?: string;
-        receipt_number?: string;
-        visitor_name?: string;
-        price_formatted?: string;
-        visitor_type?: string;
-        amount?: number;
-
-        // Scan member props
-        scan_success?: string;
-        scan_error?: string;
-        scan_warning?: string;
-        checkin_count_today?: number;
-        member_info?: any;
-        checkin_info?: any;
+        stats: Stats; dailyPlans: any[]; todayVisitors: any[]; summary: any;
+        todayMemberCheckins: any[]; membership_plans: any[]; activeTab?: string;
+        success?: string; error?: string; receipt_number?: string;
+        visitor_name?: string; price_formatted?: string; visitor_type?: string; amount?: number;
+        scan_success?: string; scan_error?: string; scan_warning?: string;
+        checkin_count_today?: number; member_info?: any; checkin_info?: any;
     }>();
 
     const {
-        stats: initialStats = {
-            today_member_checkins: 0,
-            today_daily_visitors: 0,
-            today_revenue: 0,
-            expired_members: 0,
-            pending_members: 0,
-        },
-        dailyPlans = [],
-        todayVisitors = [],
-        summary = {},
-        todayMemberCheckins = [],
-        membership_plans = [],
-
-        // Flash messages
-        success = '',
-        error = '',
-        receipt_number = '',
-        visitor_name = '',
-        price_formatted = '',
-        visitor_type = '',
-        amount = 0,
-
-        // Scan member props
-        scan_success = '',
-        scan_error = '',
-        scan_warning = '',
-        checkin_count_today = 0,
-        member_info = null,
-        checkin_info = null,
+        stats: initialStats = { today_member_checkins: 0, today_daily_visitors: 0, today_revenue: 0, expired_members: 0, pending_members: 0 },
+        dailyPlans = [], todayVisitors = [], summary = {}, todayMemberCheckins = [], membership_plans = [],
+        success = '', error = '', receipt_number = '', visitor_name = '', price_formatted = '', visitor_type = '', amount = 0,
+        scan_success = '', scan_error = '', scan_warning = '', checkin_count_today = 0, member_info = null, checkin_info = null,
     } = props;
 
-    useEffect(() => {
-        if (props.activeTab) setActiveTab(props.activeTab);
-    }, []);
+    useEffect(() => { if (props.activeTab) setActiveTab(props.activeTab); }, []);
 
     const [stats, setStats] = useState<Stats>(initialStats);
+    const fmt = (n: number) => 'Rp ' + (n ?? 0).toLocaleString('id-ID');
 
-    const formatRupiah = (n: number) =>
-        'Rp ' + n.toLocaleString('id-ID');
-
-    const fetchStats = async (showSpinner = false) => {
-        if (showSpinner) setIsRefreshing(true);
+    const fetchStats = async (spinner = false) => {
+        if (spinner) setIsRefreshing(true);
         try {
             const res = await axios.get(route('kasir.stats'), {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -147,436 +91,347 @@ export default function KasirIndex() {
                 setLastUpdated(res.data.generated_at ?? new Date().toLocaleTimeString('id-ID'));
                 setIsStatsLoaded(true);
             }
-        } catch (_) {
-            setIsStatsLoaded(true); // tetap tampilkan angka walau gagal
-        } finally {
-            if (showSpinner) setIsRefreshing(false);
-        }
+        } catch (_) { setIsStatsLoaded(true); }
+        finally { if (spinner) setIsRefreshing(false); }
     };
 
     useEffect(() => {
         fetchStats();
-        pollRef.current = setInterval(() => {
-            fetchStats();
-            setCountdown(30);
-        }, POLL_INTERVAL_MS);
-        // Countdown timer
-        countdownRef.current = setInterval(() => {
-            setCountdown((c) => (c <= 1 ? 30 : c - 1));
-        }, 1000);
+        pollRef.current = setInterval(() => { fetchStats(); setCountdown(30); }, POLL_MS);
+        countdownRef.current = setInterval(() => setCountdown((c) => (c <= 1 ? 30 : c - 1)), 1000);
         return () => {
             if (pollRef.current) clearInterval(pollRef.current);
             if (countdownRef.current) clearInterval(countdownRef.current);
         };
     }, []);
 
-    // Keyboard shortcuts: Alt+1/2/3/4/5 untuk switch tab
     useEffect(() => {
-        const tabIds = ['scan', 'register', 'daily', 'renew', 'pending'];
-        const handleKey = (e: KeyboardEvent) => {
+        const ids = ['scan', 'register', 'daily', 'renew', 'pending'];
+        const handle = (e: KeyboardEvent) => {
             if (e.altKey && ['1','2','3','4','5'].includes(e.key)) {
                 e.preventDefault();
-                setActiveTab(tabIds[parseInt(e.key) - 1]);
+                setActiveTab(ids[parseInt(e.key) - 1]);
             }
         };
-        window.addEventListener('keydown', handleKey);
-        return () => window.removeEventListener('keydown', handleKey);
+        window.addEventListener('keydown', handle);
+        return () => window.removeEventListener('keydown', handle);
     }, []);
 
+    // ── Tab definitions ───────────────────────────────────────────────
     const tabs = [
-        {
-            id: 'scan',
-            label: 'Scan Member',
-            icon: Scan,
-            component: ScanMemberTab,
-        },
-        {
-            id: 'register',
-            label: 'Daftar Member',
-            icon: UserPlus,
-            component: RegisterMemberTab,
-        },
-        {
-            id: 'daily',
-            label: 'Daily Visitor',
-            icon: Users,
-            component: DailyVisitorTab,
-        },
-        {
-            id: 'renew',
-            label: 'Renewal',
-            icon: CreditCard,
-            component: RenewMemberTab,
-        },
-        {
-            id: 'pending',
-            label: 'Pending',
-            icon: AlertTriangle,
-            component: PendingMemberTab,
-        },
+        { id: 'scan',     label: 'Scan Member',   icon: Scan },
+        { id: 'register', label: 'Daftar Member', icon: UserPlus },
+        { id: 'daily',    label: 'Daily Visitor', icon: Users },
+        { id: 'renew',    label: 'Renewal',       icon: CreditCard },
+        { id: 'pending',  label: 'Pending',       icon: AlertTriangle },
     ];
 
+    // ── Stat card definitions ─────────────────────────────────────────
     const statCards = [
         {
-            id: 'checkins',
-            label: 'Member Check-ins',
+            id: 'checkins', label: 'Member Check-in', icon: Activity,
             display: String(stats.today_member_checkins),
-            icon: Activity,
             sub: 'Hari ini',
-            color: 'text-blue-500',
-            bg: 'bg-blue-50 dark:bg-blue-950/30',
-            highlight: false,
-            tabTarget: 'scan',
-            tooltip: 'Lihat tab Scan Member',
+            accent: '#f97316', tabTarget: 'scan', highlight: false,
         },
         {
-            id: 'visitors',
-            label: 'Daily Visitors',
+            id: 'visitors', label: 'Pengunjung Harian', icon: Users,
             display: String(stats.today_daily_visitors),
-            icon: Users,
             sub: 'Hari ini',
-            color: 'text-green-500',
-            bg: 'bg-green-50 dark:bg-green-950/30',
-            highlight: false,
-            tabTarget: 'daily',
-            tooltip: 'Lihat tab Daily Visitor',
+            accent: '#0ea5e9', tabTarget: 'daily', highlight: false,
         },
         {
-            id: 'revenue',
-            label: 'Revenue Hari Ini',
-            display: formatRupiah(stats.today_revenue ?? 0),
-            icon: Wallet,
+            id: 'revenue', label: 'Revenue Hari Ini', icon: Wallet,
+            display: fmt(stats.today_revenue ?? 0),
             sub: (() => {
-                const parts: string[] = [];
-                if ((stats.daily_visitor_revenue ?? 0) > 0)
-                    parts.push(`Visitor: ${formatRupiah(stats.daily_visitor_revenue!)}`);
-                if ((stats.renewal_revenue ?? 0) > 0)
-                    parts.push(`Renewal: ${formatRupiah(stats.renewal_revenue!)}`);
-                if ((stats.registration_revenue ?? 0) > 0)
-                    parts.push(`Reg: ${formatRupiah(stats.registration_revenue!)}`);
-                return parts.length > 0 ? parts.join(' · ') : 'Semua transaksi';
+                const p: string[] = [];
+                if ((stats.daily_visitor_revenue ?? 0) > 0) p.push(`Visitor: ${fmt(stats.daily_visitor_revenue!)}`);
+                if ((stats.renewal_revenue ?? 0) > 0) p.push(`Renewal: ${fmt(stats.renewal_revenue!)}`);
+                if ((stats.registration_revenue ?? 0) > 0) p.push(`Reg: ${fmt(stats.registration_revenue!)}`);
+                return p.length > 0 ? p.join(' · ') : 'Semua transaksi';
             })(),
-            color: 'text-yellow-600',
-            bg: 'bg-yellow-50 dark:bg-yellow-950/30',
-            highlight: false,
-            tabTarget: null,
-            tooltip: '',
+            accent: '#10b981', tabTarget: null, highlight: false,
         },
         {
-            id: 'expired',
-            label: 'Member Expired',
+            id: 'expired', label: 'Perlu Renewal', icon: (stats.expired_members ?? 0) > 0 ? AlertTriangle : Calendar,
             display: String(stats.expired_members),
-            icon: (stats.expired_members ?? 0) > 0 ? AlertTriangle : Calendar,
             sub: (stats.expired_members ?? 0) > 0 ? 'Klik untuk renewal →' : 'Semua aktif ✓',
-            color: (stats.expired_members ?? 0) > 0 ? 'text-red-500' : 'text-gray-400',
-            bg: (stats.expired_members ?? 0) > 0
-                ? 'bg-red-50 dark:bg-red-950/30'
-                : 'bg-gray-50 dark:bg-gray-900/30',
-            highlight: (stats.expired_members ?? 0) > 0,
+            accent: (stats.expired_members ?? 0) > 0 ? '#ef4444' : '#94a3b8',
             tabTarget: 'renew',
-            tooltip: 'Buka tab Renewal',
+            highlight: (stats.expired_members ?? 0) > 0,
         },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Kasir System" />
+            <Head title="Kasir" />
 
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                {/* Header */}
+            <div className="flex h-full flex-1 flex-col gap-4 p-4 md:p-5">
+
+                {/* ── Header ── */}
                 <div className="flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight">
-                            Kasir System
-                        </h1>
-                        <p className="text-muted-foreground">
-                            Bandy Gym · Operasi front desk kasir &amp; checkout
+                        <h1 className="text-xl font-bold tracking-tight">Kasir</h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                            {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                         </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                         {lastUpdated && (
-                            <div className="text-right">
-                                <span className="block text-xs text-muted-foreground">
-                                    Diperbarui {lastUpdated}
+                            <span className="hidden text-right text-xs text-muted-foreground sm:block">
+                                Update {lastUpdated}
+                                {' · '}
+                                <span className={countdown <= 5 ? 'font-semibold text-amber-500' : ''}>
+                                    {countdown}d
                                 </span>
-                                <span className="block text-xs text-muted-foreground">
-                                    🔄 Refresh dalam{' '}
-                                    <span className={countdown <= 5 ? 'font-semibold text-amber-500' : ''}>
-                                        {countdown}d
-                                    </span>
-                                </span>
-                            </div>
+                            </span>
                         )}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowShiftSummary(true)}
-                            className="gap-2"
+                        <button
+                            onClick={() => setShowShiftModal(true)}
+                            className="flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:bg-muted"
                         >
-                            <Activity className="h-4 w-4" />
-                            Ringkasan Shift
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
+                            <Activity className="h-3.5 w-3.5" /> Ringkasan Shift
+                        </button>
+                        <button
                             onClick={() => fetchStats(true)}
                             disabled={isRefreshing}
-                            className="gap-2"
+                            className="flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:bg-muted disabled:opacity-50"
                         >
-                            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
                             Refresh
-                        </Button>
+                        </button>
                     </div>
                 </div>
 
-                {/* Stats Cards — skeleton saat pertama load, klik untuk navigasi ke tab terkait */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {/* ── Stat Cards ── */}
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                     {statCards.map((card) => (
-                        <Card
+                        <div
                             key={card.id}
-                            title={card.tooltip}
                             onClick={() => card.tabTarget && setActiveTab(card.tabTarget)}
-                            className={`transition-all duration-200 ${
-                                card.tabTarget ? 'cursor-pointer hover:shadow-md hover:ring-1 hover:ring-primary/40' : ''
-                            } ${card.highlight ? 'ring-1 ring-red-300' : ''}`}
+                            className={[
+                                'relative flex flex-col gap-3 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all duration-150',
+                                card.tabTarget ? 'cursor-pointer hover:shadow-md' : '',
+                                card.highlight ? 'ring-1 ring-red-300' : '',
+                            ].join(' ')}
                         >
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">{card.label}</CardTitle>
-                                <div className={`rounded-full p-1.5 ${card.bg}`}>
-                                    <card.icon className={`h-4 w-4 ${card.color}`} />
+                            {/* Subtle top accent line */}
+                            <div className="absolute inset-x-0 top-0 h-0.5 rounded-t-2xl" style={{ backgroundColor: card.accent }} />
+
+                            <div className="flex items-start justify-between">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{card.label}</p>
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: card.accent + '18' }}>
+                                    <card.icon className="h-4 w-4" style={{ color: card.accent }} />
+                                </span>
+                            </div>
+
+                            {!isStatsLoaded ? (
+                                <>
+                                    <div className="h-7 w-20 animate-pulse rounded-md bg-muted" />
+                                    <div className="h-3 w-32 animate-pulse rounded bg-muted" />
+                                </>
+                            ) : (
+                                <div>
+                                    <p className={`text-2xl font-bold tabular-nums leading-none tracking-tight ${card.highlight ? 'text-red-600' : ''}`}>
+                                        {card.display}
+                                    </p>
+                                    <p className="mt-1.5 truncate text-xs text-muted-foreground">{card.sub}</p>
+                                    {card.id === 'revenue' && (stats.today_renewals ?? 0) > 0 && (
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            <TrendingUp className="mr-1 inline h-3 w-3 text-emerald-500" />
+                                            {stats.today_renewals} renewal selesai
+                                        </p>
+                                    )}
                                 </div>
-                            </CardHeader>
-                            <CardContent>
-                                {!isStatsLoaded ? (
-                                    // Skeleton placeholder
-                                    <>
-                                        <div className="h-8 w-20 animate-pulse rounded-md bg-muted" />
-                                        <div className="mt-2 h-3 w-28 animate-pulse rounded bg-muted" />
-                                    </>
-                                ) : (
-                                    <>
-                                        <div className={`truncate text-2xl font-bold ${card.highlight ? 'text-red-600' : ''}`}>
-                                            {card.display}
-                                        </div>
-                                        <p className="mt-1 truncate text-xs text-muted-foreground">{card.sub}</p>
-                                        {card.id === 'revenue' && (stats.today_renewals ?? 0) > 0 && (
-                                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                                <TrendingUp className="mr-1 inline h-3 w-3 text-green-500" />
-                                                {stats.today_renewals} renewal selesai
-                                            </p>
-                                        )}
-                                    </>
-                                )}
-                            </CardContent>
-                        </Card>
+                            )}
+                        </div>
                     ))}
                 </div>
 
-                {/* Main Kasir Interface */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Operasi Front Desk</CardTitle>
-                        <CardDescription>
-                            Pilih aksi yang sesuai untuk pelanggan
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        <Tabs
-                            value={activeTab}
-                            onValueChange={setActiveTab}
-                            className="w-full"
-                        >
-                            <TabsList className="grid w-full grid-cols-5 rounded-none rounded-t-lg border-b bg-muted/50 p-1">
-                                {tabs.map((tab, idx) => {
-                                    const badge =
-                                        tab.id === 'scan'    ? stats.today_member_checkins :
-                                        tab.id === 'daily'   ? stats.today_daily_visitors :
-                                        tab.id === 'renew'   ? (stats.expired_members ?? 0) :
-                                        tab.id === 'pending' ? (stats.pending_members ?? 0) :
-                                        null;
-                                    const isExpiredBadge = tab.id === 'renew' && (stats.expired_members ?? 0) > 0;
-                                    const isPendingBadge = tab.id === 'pending' && (stats.pending_members ?? 0) > 0;
-                                    const isActive = activeTab === tab.id;
-                                    return (
-                                        <TabsTrigger
-                                            key={tab.id}
-                                            value={tab.id}
-                                            title={`Alt+${idx + 1}`}
-                                            className={`relative flex items-center gap-1.5 rounded-md py-2.5 transition-all duration-200 ${
-                                                isActive
-                                                    ? 'font-semibold shadow-sm'
-                                                    : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                            style={isActive ? {
-                                                backgroundColor: '#d3d622',
-                                                color: '#1a1a00',
-                                            } : {}}
-                                        >
-                                            <tab.icon className={`h-4 w-4 ${isActive ? 'opacity-100' : 'opacity-60'}`} />
-                                            <span className="hidden sm:inline">{tab.label}</span>
-                                            {badge != null && badge > 0 && (
-                                                <span className={`ml-0.5 rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
-                                                    isPendingBadge
-                                                        ? 'animate-pulse bg-yellow-500 text-black'
-                                                        : isExpiredBadge
-                                                          ? 'animate-pulse bg-red-500 text-white'
-                                                          : isActive
-                                                            ? 'bg-black/20 text-black'
-                                                            : 'bg-primary/20 text-primary'
-                                                }`}>
-                                                    {badge}
-                                                </span>
-                                            )}
-                                        </TabsTrigger>
-                                    );
-                                })}
-                            </TabsList>
-
-                            <div className="p-6">
-                                {activeTab === 'scan' && (
-                                    <ScanMemberTab
-                                        todayMemberCheckins={
-                                            todayMemberCheckins
-                                        }
-                                        scan_success={scan_success}
-                                        scan_error={scan_error}
-                                        scan_warning={scan_warning}
-                                        checkin_count_today={
-                                            checkin_count_today
-                                        }
-                                        member_info={member_info}
-                                        checkin_info={checkin_info}
-                                        onSwitchToRenew={(cardNumber?: string) => {
-                                            if (cardNumber) setPrefillRenewalCard(cardNumber);
-                                            setActiveTab('renew');
-                                        }}
-                                    />
-                                )}
-
-                                {activeTab === 'daily' && (
-                                    <DailyVisitorTab
-                                        dailyPlans={dailyPlans}
-                                        todayVisitors={todayVisitors}
-                                        summary={summary}
-                                        flash={{
-                                            success,
-                                            error,
-                                            receipt_number,
-                                            visitor_name,
-                                            price_formatted,
-                                            visitor_type,
-                                            amount,
-                                        }}
-                                    />
-                                )}
-
-                                {activeTab === 'register' && (
-                                    <RegisterMemberTab />
-                                )}
-
-                                {activeTab === 'renew' && (
-                                    <RenewMemberTab prefillCardNumber={prefillRenewalCard} onPrefillConsumed={() => setPrefillRenewalCard('')} />
-                                )}
-
-                                {activeTab === 'pending' && (
-                                    <PendingMemberTab />
-                                )}
-                            </div>
-                        </Tabs>
-                    </CardContent>
-                </Card>
-
-                {/* Footer Bar */}
-                <Card>
-                    <CardContent className="p-3">
-                        <div className="flex items-center justify-between text-sm">
-                            <div className="flex items-center gap-4">
-                                <span className="flex items-center gap-1.5">
-                                    <span className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
-                                    <span className="text-xs text-muted-foreground">Live</span>
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                    {new Date().toLocaleDateString('id-ID', {
-                                        weekday: 'long',
-                                        year: 'numeric',
-                                        month: 'long',
-                                        day: 'numeric',
-                                    })}
-                                </span>
-                                <span className="hidden text-xs text-muted-foreground sm:inline">
-                                    Alt+1/2/3/4 untuk pindah tab
-                                </span>
-                            </div>
-                            <Button variant="outline" size="sm"
-                                onClick={() => (window.location.href = '/reports')}>
-                                Laporan Harian
-                            </Button>
+                {/* ── Main Panel ── */}
+                <div className="flex-1 overflow-hidden rounded-2xl border bg-card shadow-sm">
+                    {/* Panel header */}
+                    <div className="flex items-center justify-between border-b px-5 py-3">
+                        <div>
+                            <p className="text-sm font-semibold">Operasi Front Desk</p>
+                            <p className="text-xs text-muted-foreground">Pilih aksi yang sesuai</p>
                         </div>
-                    </CardContent>
-                </Card>
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                            Live
+                        </span>
+                    </div>
 
-                {/* ====== SHIFT SUMMARY MODAL ====== */}
-                {showShiftSummary && (
-                    <div
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-                        onClick={() => setShowShiftSummary(false)}
-                    >
-                        <div
-                            className="w-full max-w-md rounded-2xl border bg-background p-6 shadow-2xl"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="mb-5 flex items-center justify-between">
-                                <h2 className="text-xl font-bold">📊 Ringkasan Shift</h2>
+                    {/* ── Underline-style Tab Nav ── */}
+                    <div className="flex w-full border-b bg-card">
+                        {tabs.map((tab, idx) => {
+                            const badge =
+                                tab.id === 'scan'    ? stats.today_member_checkins :
+                                tab.id === 'daily'   ? stats.today_daily_visitors  :
+                                tab.id === 'renew'   ? (stats.expired_members ?? 0):
+                                tab.id === 'pending' ? (stats.pending_members ?? 0):
+                                null;
+                            const isAlert   = tab.id === 'renew'   && (stats.expired_members ?? 0) > 0;
+                            const isPending = tab.id === 'pending'  && (stats.pending_members ?? 0) > 0;
+                            const isActive  = activeTab === tab.id;
+
+                            return (
                                 <button
-                                    onClick={() => setShowShiftSummary(false)}
-                                    className="rounded-lg p-1 text-gray-400 hover:text-gray-600"
+                                    key={tab.id}
+                                    type="button"
+                                    title={`Alt+${idx + 1}`}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={[
+                                        'relative flex flex-1 items-center justify-center gap-1.5 px-3 py-3 text-sm transition-colors duration-150',
+                                        'focus:outline-none',
+                                        isActive
+                                            ? 'text-foreground font-semibold'
+                                            : 'font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40',
+                                    ].join(' ')}
                                 >
-                                    ✕
-                                </button>
-                            </div>
-                            <div className="mb-4 text-sm text-muted-foreground">
-                                {new Date().toLocaleDateString('id-ID', {
-                                    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-                                })}
-                            </div>
-                            <div className="space-y-3">
-                                {[
-                                    { label: 'Member Check-in', value: stats.today_member_checkins, icon: '🔍', color: 'text-blue-600' },
-                                    { label: 'Daily Visitor Masuk', value: stats.today_daily_visitors, icon: '👥', color: 'text-green-600' },
-                                    { label: 'Renewal Selesai', value: stats.today_renewals ?? 0, icon: '🔄', color: 'text-purple-600' },
-                                    { label: 'Member Perlu Renewal', value: stats.expired_members, icon: '⚠️', color: 'text-red-600' },
-                                ].map((item) => (
-                                    <div key={item.label} className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
-                                        <span className="flex items-center gap-2 text-sm">
-                                            {item.icon} {item.label}
+                                    <tab.icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? '' : 'opacity-60'}`} />
+                                    <span className="hidden sm:inline">{tab.label}</span>
+
+                                    {/* Badge counter */}
+                                    {badge != null && badge > 0 && (
+                                        <span className={[
+                                            'ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none',
+                                            isPending ? 'bg-amber-100 text-amber-700'  :
+                                            isAlert   ? 'bg-red-100 text-red-600'       :
+                                                        'bg-muted text-muted-foreground',
+                                        ].join(' ')}>
+                                            {badge}
                                         </span>
-                                        <span className={`text-lg font-bold ${item.color}`}>{item.value}</span>
-                                    </div>
-                                ))}
-                                <div className="flex items-center justify-between rounded-xl border-2 px-4 py-3" style={{ borderColor: '#d3d622' }}>
-                                    <span className="flex items-center gap-2 font-semibold">
-                                        💰 Total Revenue
-                                    </span>
-                                    <span className="text-xl font-bold" style={{ color: '#d3d622' }}>
-                                        {formatRupiah(stats.today_revenue ?? 0)}
-                                    </span>
+                                    )}
+
+                                    {/* Active underline */}
+                                    {isActive && (
+                                        <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-full" />
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* ── Tab Content ── */}
+                    <div className="p-5">
+                        {activeTab === 'scan' && (
+                            <ScanMemberTab
+                                todayMemberCheckins={todayMemberCheckins}
+                                scan_success={scan_success}
+                                scan_error={scan_error}
+                                scan_warning={scan_warning}
+                                checkin_count_today={checkin_count_today}
+                                member_info={member_info}
+                                checkin_info={checkin_info}
+                                onSwitchToRenew={(cardNumber?: string) => {
+                                    if (cardNumber) setPrefillRenewalCard(cardNumber);
+                                    setActiveTab('renew');
+                                }}
+                            />
+                        )}
+                        {activeTab === 'daily' && (
+                            <DailyVisitorTab
+                                dailyPlans={dailyPlans}
+                                todayVisitors={todayVisitors}
+                                summary={summary}
+                                flash={{ success, error, receipt_number, visitor_name, price_formatted, visitor_type, amount }}
+                            />
+                        )}
+                        {activeTab === 'register' && <RegisterMemberTab />}
+                        {activeTab === 'renew' && (
+                            <RenewMemberTab
+                                prefillCardNumber={prefillRenewalCard}
+                                onPrefillConsumed={() => setPrefillRenewalCard('')}
+                            />
+                        )}
+                        {activeTab === 'pending' && <PendingMemberTab />}
+                    </div>
+                </div>
+
+                {/* ── Footer Bar ── */}
+                <div className="flex items-center justify-between rounded-2xl border bg-card px-5 py-2.5">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        <span className="hidden sm:inline">Alt+1–5 pindah tab</span>
+                        <span className="hidden sm:inline text-muted-foreground/30">·</span>
+                        <span>Auto-refresh tiap 30 detik</span>
+                    </div>
+                    <button
+                        onClick={() => (window.location.href = '/reports')}
+                        className="flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+                    >
+                        <FileBarChart className="h-3.5 w-3.5" /> Laporan
+                    </button>
+                </div>
+
+            </div>
+
+            {/* ── Shift Summary Modal ── */}
+            {showShiftModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+                    onClick={() => setShowShiftModal(false)}
+                >
+                    <div
+                        className="w-full max-w-sm rounded-2xl border bg-background p-6 shadow-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Modal header */}
+                        <div className="mb-4 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50">
+                                    <Activity className="h-4 w-4 text-orange-500" />
                                 </div>
+                                <p className="font-bold">Ringkasan Shift</p>
                             </div>
-                            <div className="mt-5 grid grid-cols-2 gap-3">
-                                <Button variant="outline" onClick={() => setShowShiftSummary(false)}>
-                                    Tutup
-                                </Button>
-                                <Button
-                                    style={{ backgroundColor: '#d3d622', color: 'black' }}
-                                    onClick={() => window.print()}
-                                >
-                                    🖨️ Cetak
-                                </Button>
+                            <button
+                                onClick={() => setShowShiftModal(false)}
+                                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+                            >✕</button>
+                        </div>
+                        <p className="mb-4 text-xs text-muted-foreground">
+                            {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                        </p>
+
+                        <div className="space-y-2">
+                            {[
+                                { label: 'Member Check-in',      value: stats.today_member_checkins, color: 'text-orange-600' },
+                                { label: 'Pengunjung Harian',    value: stats.today_daily_visitors,  color: 'text-sky-600' },
+                                { label: 'Renewal Selesai',      value: stats.today_renewals ?? 0,   color: 'text-purple-600' },
+                                { label: 'Perlu Renewal',        value: stats.expired_members,        color: 'text-red-600' },
+                            ].map((item) => (
+                                <div key={item.label} className="flex items-center justify-between rounded-xl bg-muted/50 px-4 py-2.5">
+                                    <span className="text-sm text-muted-foreground">{item.label}</span>
+                                    <span className={`text-lg font-bold ${item.color}`}>{item.value}</span>
+                                </div>
+                            ))}
+
+                            {/* Revenue row */}
+                            <div className="flex items-center justify-between rounded-xl border border-orange-100 bg-orange-50 px-4 py-3 dark:border-orange-900/30 dark:bg-orange-950/20">
+                                <span className="text-sm font-semibold text-orange-700 dark:text-orange-400">Total Revenue</span>
+                                <span className="text-lg font-bold text-orange-600 dark:text-orange-400">
+                                    {fmt(stats.today_revenue ?? 0)}
+                                </span>
                             </div>
+                        </div>
+
+                        <div className="mt-5 grid grid-cols-2 gap-3">
+                            <button
+                                onClick={() => setShowShiftModal(false)}
+                                className="rounded-xl border py-2 text-sm font-medium hover:bg-muted"
+                            >
+                                Tutup
+                            </button>
+                            <button
+                                onClick={() => window.print()}
+                                className="rounded-xl bg-orange-500 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                            >
+                                🖨️ Cetak
+                            </button>
                         </div>
                     </div>
-                )}
-            </div>
+                </div>
+            )}
         </AppLayout>
     );
 }

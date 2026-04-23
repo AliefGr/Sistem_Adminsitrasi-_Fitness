@@ -67,7 +67,7 @@ const getPlanBadgeClass = (name: string) => {
         case 'executive':
             return 'bg-purple-100 text-purple-800 border-purple-300';
         default:
-            return 'bg-green-100 text-green-800 border-green-300';
+            return 'bg-orange-100 text-orange-800 border-orange-300';
     }
 };
 
@@ -207,28 +207,26 @@ export default function DailyVisitorTab({
             <motion.div
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="rounded-xl p-6 shadow-lg"
-                style={{
-                    background: `linear-gradient(135deg, ${BRAND.primary}, ${BRAND.primaryDark})`,
-                }}
+                className="rounded-xl border bg-card px-5 py-4"
+                
             >
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <div className="rounded-lg bg-white/20 p-3 backdrop-blur-sm">
-                            <Users className="h-6 w-6 text-white" />
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-100">
+                            <Users className="h-5 w-5 text-orange-500" />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-bold text-white">
+                            <h1 className="text-xl font-bold">
                                 Pengunjung Harian
                             </h1>
-                            <p className="text-white/90">
+                            <p className="text-sm text-muted-foreground">
                                 Bandy Gym · Registrasi daily visitor &
                                 pembayaran
                             </p>
                         </div>
                     </div>
                     <div className="text-center">
-                        <div className="text-2xl font-bold text-white">
+                        <div className="text-xl font-bold">
                             {summary.total ?? summary.total_visitors ?? 0}
                         </div>
                         <div className="text-sm text-white/80">Hari Ini</div>
@@ -238,7 +236,7 @@ export default function DailyVisitorTab({
 
             {/* Flash messages */}
             {flash.success && (
-                <div className="rounded-lg border border-green-400 bg-green-50 px-4 py-3 text-green-700">
+                <div className="rounded-lg border border-orange-400 bg-orange-50 px-4 py-3 text-orange-800">
                     <strong>✓ {flash.success}</strong>
                     {flash.receipt_number && (
                         <p className="mt-1">
@@ -271,13 +269,12 @@ export default function DailyVisitorTab({
                         }}
                     >
                         <div
-                            className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full text-white"
-                            style={{ backgroundColor: BRAND.primary }}
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100"
                         >
-                            <CheckCircle className="h-6 w-6" />
+                            <CheckCircle className="h-6 w-6 text-emerald-600" />
                         </div>
                         <div className="flex-1">
-                            <p className="font-bold text-green-800">
+                            <p className="font-semibold">
                                 ✅ {lastSuccess.name} berhasil didaftarkan!
                             </p>
                             <p className="text-sm text-gray-600">
@@ -314,10 +311,9 @@ export default function DailyVisitorTab({
                 <CardHeader>
                     <div className="flex items-center gap-3">
                         <div
-                            className="rounded-lg p-2"
-                            style={{ backgroundColor: BRAND.primary }}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                         >
-                            <Users className="h-5 w-5 text-white" />
+                            <Users className="h-4.5 w-4.5 text-orange-500" />
                         </div>
                         <div>
                             <CardTitle>Informasi Pengunjung</CardTitle>
@@ -448,10 +444,9 @@ export default function DailyVisitorTab({
                 <CardHeader>
                     <div className="flex items-center gap-3">
                         <div
-                            className="rounded-lg p-2"
-                            style={{ backgroundColor: BRAND.primary }}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                         >
-                            <DollarSign className="h-5 w-5 text-white" />
+                            <DollarSign className="h-4.5 w-4.5 text-orange-500" />
                         </div>
                         <div>
                             <CardTitle>Detail Pembayaran</CardTitle>
@@ -478,7 +473,6 @@ export default function DailyVisitorTab({
                             </p>
                             <p
                                 className="font-semibold"
-                                style={{ color: BRAND.primaryDark }}
                             >
                                 {selectedPlan.name} Pass
                             </p>
@@ -542,10 +536,9 @@ export default function DailyVisitorTab({
                 <CardHeader>
                     <div className="flex items-center gap-3">
                         <div
-                            className="rounded-lg p-2"
-                            style={{ backgroundColor: BRAND.primary }}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                         >
-                            <Calendar className="h-5 w-5 text-white" />
+                            <Calendar className="h-4.5 w-4.5 text-orange-500" />
                         </div>
                         <CardTitle>Ringkasan Hari Ini</CardTitle>
                     </div>
@@ -564,7 +557,7 @@ export default function DailyVisitorTab({
                             </p>
                         </div>
                         <div className="text-center">
-                            <p className="text-2xl font-bold text-green-600">
+                            <p className="text-2xl font-bold text-orange-600">
                                 Rp{' '}
                                 {summary.revenue_formatted ??
                                     (typeof summary.revenue === 'number'
@@ -673,7 +666,7 @@ export default function DailyVisitorTab({
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5 text-green-500" />
+                            <CheckCircle className="h-5 w-5 text-orange-500" />
                             Konfirmasi Daftar Pengunjung
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>

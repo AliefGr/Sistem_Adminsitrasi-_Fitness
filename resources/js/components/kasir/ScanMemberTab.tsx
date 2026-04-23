@@ -145,7 +145,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
             <motion.div
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="flex items-center gap-3 rounded-lg bg-gradient-to-r from-green-500 to-emerald-600 p-4 text-white shadow-xl"
+                className="flex items-center gap-3 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 p-4 text-white shadow-xl"
             >
                 <div className="animate-pulse">
                     <Scan className="h-6 w-6" />
@@ -403,27 +403,25 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                 <motion.div
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="rounded-xl p-6 shadow-lg"
-                    style={{
-                        background: `linear-gradient(135deg, ${BRAND.primary}, ${BRAND.primaryDark})`,
-                    }}
+                    className="rounded-xl border bg-card px-5 py-4"
+                    
                 >
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
-                            <div className="rounded-lg bg-white/20 p-3 backdrop-blur-sm">
-                                <ScanLine className="h-6 w-6 text-white" />
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-100">
+                                <ScanLine className="h-5 w-5 text-orange-500" />
                             </div>
                             <div>
-                                <h1 className="text-2xl font-bold text-white">
+                                <h1 className="text-xl font-bold">
                                     Member Check-in System
                                 </h1>
-                                <p className="text-white/90">
+                                <p className="text-sm text-muted-foreground">
                                     Bandy Gym · Scan & Check-in dengan QR Code
                                 </p>
                             </div>
                         </div>
                         <div className="text-center">
-                            <div className="text-2xl font-bold text-white">
+                            <div className="text-xl font-bold">
                                 {props.todayMemberCheckins?.length || 0}
                             </div>
                             <div className="text-sm text-white/80">
@@ -440,12 +438,12 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0 }}
                         >
-                            <Alert className="border-green-400 bg-green-500 text-white shadow-md">
-                                <CheckCircle className="h-4 w-4 text-white" />
+                            <Alert className="border-emerald-200 bg-emerald-50 text-emerald-800">
+                                <CheckCircle className="h-4 w-4" />
                                 <AlertTitle className="font-bold">
                                     Berhasil!
                                 </AlertTitle>
-                                <AlertDescription className="text-white/90">
+                                <AlertDescription className="text-sm text-muted-foreground">
                                     {props.scan_success}
                                 </AlertDescription>
                             </Alert>
@@ -458,11 +456,11 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                             exit={{ opacity: 0 }}
                         >
                             <Alert className="border-red-400 bg-red-600 text-white shadow-md">
-                                <XCircle className="h-4 w-4 text-white" />
+                                <XCircle className="h-4 w-4" />
                                 <AlertTitle className="font-bold">
                                     Error
                                 </AlertTitle>
-                                <AlertDescription className="text-white/90">
+                                <AlertDescription className="text-sm text-muted-foreground">
                                     {props.scan_error}
                                 </AlertDescription>
                             </Alert>
@@ -474,12 +472,12 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0 }}
                         >
-                            <Alert className="border-amber-400 bg-amber-500 text-white shadow-md">
-                                <Info className="h-4 w-4 text-white" />
+                            <Alert className="border-amber-200 bg-amber-50 text-amber-800">
+                                <Info className="h-4 w-4" />
                                 <AlertTitle className="font-bold">
                                     Peringatan
                                 </AlertTitle>
-                                <AlertDescription className="text-white/90">
+                                <AlertDescription className="text-sm text-muted-foreground">
                                     {props.scan_warning}
                                 </AlertDescription>
                             </Alert>
@@ -494,12 +492,9 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
                                         <div
-                                            className="rounded-lg p-2"
-                                            style={{
-                                                backgroundColor: BRAND.primary,
-                                            }}
+                                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                                         >
-                                            <Camera className="h-5 w-5 text-white" />
+                                            <Camera className="h-4.5 w-4.5 text-orange-500" />
                                         </div>
                                         <div>
                                             <CardTitle>
@@ -517,7 +512,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                     >
                                         {isScanning ? (
                                             <>
-                                                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
+                                                <div className="h-2 w-2 animate-pulse rounded-full bg-orange-500"></div>
                                                 Live Scanning
                                             </>
                                         ) : (
@@ -731,15 +726,15 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                                                         repeat: Infinity,
                                                                         ease: 'easeInOut',
                                                                     }}
-                                                                    className="absolute right-0 left-0 h-1 bg-gradient-to-r from-transparent via-green-500 to-transparent"
+                                                                    className="absolute right-0 left-0 h-1 bg-gradient-to-r from-transparent via-orange-500 to-transparent"
                                                                 />
                                                                 <div className="absolute top-1/2 left-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2">
-                                                                    <div className="absolute -top-2 -left-2 h-8 w-8 rounded-tl-lg border-t-4 border-l-4 border-green-500"></div>
-                                                                    <div className="absolute -top-2 -right-2 h-8 w-8 rounded-tr-lg border-t-4 border-r-4 border-green-500"></div>
-                                                                    <div className="absolute -bottom-2 -left-2 h-8 w-8 rounded-bl-lg border-b-4 border-l-4 border-green-500"></div>
-                                                                    <div className="absolute -right-2 -bottom-2 h-8 w-8 rounded-br-lg border-r-4 border-b-4 border-green-500"></div>
+                                                                    <div className="absolute -top-2 -left-2 h-8 w-8 rounded-tl-lg border-t-4 border-l-4 border-orange-500"></div>
+                                                                    <div className="absolute -top-2 -right-2 h-8 w-8 rounded-tr-lg border-t-4 border-r-4 border-orange-500"></div>
+                                                                    <div className="absolute -bottom-2 -left-2 h-8 w-8 rounded-bl-lg border-b-4 border-l-4 border-orange-500"></div>
+                                                                    <div className="absolute -right-2 -bottom-2 h-8 w-8 rounded-br-lg border-r-4 border-b-4 border-orange-500"></div>
                                                                     <div
-                                                                        className={`absolute inset-0 rounded-lg border-2 ${pulseEffect ? 'border-green-500' : 'border-green-300'} transition-all duration-300`}
+                                                                        className={`absolute inset-0 rounded-lg border-2 ${pulseEffect ? 'border-orange-500' : 'border-orange-300'} transition-all duration-300`}
                                                                     ></div>
                                                                 </div>
                                                                 <div className="absolute bottom-6 left-1/2 -translate-x-1/2">
@@ -777,7 +772,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                                                                                 i *
                                                                                                 0.2,
                                                                                         }}
-                                                                                        className="h-2 w-2 rounded-full bg-green-500"
+                                                                                        className="h-2 w-2 rounded-full bg-orange-500"
                                                                                     />
                                                                                 ),
                                                                             )}
@@ -913,12 +908,9 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                             <CardHeader>
                                 <div className="flex items-center gap-3">
                                     <div
-                                        className="rounded-lg p-2"
-                                        style={{
-                                            backgroundColor: BRAND.primary,
-                                        }}
+                                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
                                     >
-                                        <Activity className="h-5 w-5 text-white" />
+                                        <Activity className="h-4.5 w-4.5 text-orange-500" />
                                     </div>
                                     <CardTitle>Aktivitas Hari Ini</CardTitle>
                                 </div>
@@ -939,7 +931,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                             </p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-2xl font-bold text-green-600">
+                                            <p className="text-2xl font-bold text-orange-600">
                                                 {scanResult ? 1 : 0}
                                             </p>
                                             <p className="text-sm text-muted-foreground">

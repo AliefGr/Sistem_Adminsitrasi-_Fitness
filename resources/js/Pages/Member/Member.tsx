@@ -1,14 +1,10 @@
-// resources/js/Pages/Member/Dashboard.tsx
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+// resources/js/Pages/Member/Member.tsx
 import { Progress } from '@/components/ui/progress';
 import AppLayout from '@/layouts/app-layout';
-// import MemberLayout from '@/layouts/MemberLayout';
-import appLayout from '@/layouts/app-layout';
 import { Head, Link } from '@inertiajs/react';
 import {
     AlertCircle,
+    ArrowRight,
     Calendar,
     CheckCircle,
     Clock,
@@ -16,6 +12,7 @@ import {
     History,
     RefreshCw,
     User,
+    Zap,
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -24,282 +21,189 @@ interface DashboardProps {
     recent_transactions: any[];
 }
 
-export default function MemberDashboard({
-    member,
-    stats,
-    recent_transactions,
-}: DashboardProps) {
-    const getStatusBadge = () => {
-        if (member.is_active) {
-            return (
-                <Badge className="bg-green-100 text-green-800">Active</Badge>
-            );
-        } else if (member.days_remaining <= 0) {
-            return <Badge className="bg-red-100 text-red-800">Expired</Badge>;
-        } else {
-            return (
-                <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
-            );
-        }
-    };
+export default function MemberDashboard({ member, stats, recent_transactions }: DashboardProps) {
+
+    const statusCfg = member.is_active
+        ? { label: 'Aktif', cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' }
+        : member.days_remaining <= 0
+            ? { label: 'Expired', cls: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' }
+            : { label: 'Pending', cls: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' };
+
+    const progressPct = Math.max(0, Math.min(100, member.expiry_percentage ?? 0));
+    const daysLeft    = member.days_remaining ?? 0;
+    const isExpiringSoon = daysLeft > 0 && daysLeft <= 7;
 
     return (
         <AppLayout title="Dashboard" member={member}>
-            <Head title="Member Dashboard" />
+            <Head title="Dashboard Member" />
 
-            <div className="space-y-6">
-                {/* Welcome Section */}
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-5 p-4 md:p-6">
+
+                {/* ── Welcome Header ── */}
+                <div className="flex items-start justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold md:text-3xl">
-                            Welcome back hi, {member.name}! 👋
+                        <h1 className="text-xl font-bold tracking-tight">
+                            Halo, {member.name}! 👋
                         </h1>
-                        <p className="text-gray-600">
-                            Member since {member.join_date} • Code:{' '}
-                            {member.member_code}
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                            Member sejak {member.join_date} · {member.member_code}
                         </p>
                     </div>
                     <div className="flex gap-2">
-                        <Button asChild variant="outline">
-                            <Link href="/member/renew">
-                                <RefreshCw className="mr-2 h-4 w-4" />
-                                Perpanjang
-                            </Link>
-                        </Button>
-                        <Button asChild>
-                            <Link href="/member/membership">
-                                <CreditCard className="mr-2 h-4 w-4" />
-                                Lihat Kartu
-                            </Link>
-                        </Button>
+                        <Link href="/member/renew">
+                            <button className="flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:bg-muted">
+                                <RefreshCw className="h-3.5 w-3.5" /> Perpanjang
+                            </button>
+                        </Link>
+                        <Link href="/member/membership">
+                            <button className="flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:bg-muted">
+                                <CreditCard className="h-3.5 w-3.5" /> Kartu
+                            </button>
+                        </Link>
                     </div>
                 </div>
 
-                {/* Status Cards */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card>
-                        <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm text-gray-500">
-                                        Status
-                                    </p>
-                                    <div className="mt-1">
-                                        {getStatusBadge()}
-                                    </div>
-                                </div>
-                                <div className="rounded-full bg-blue-100 p-3">
-                                    <User className="h-6 w-6 text-blue-600" />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
+                {/* ── Expiry Warning ── */}
+                {isExpiringSoon && (
+                    <div className="flex items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3">
+                        <AlertCircle className="h-4 w-4 shrink-0 text-orange-500" />
+                        <p className="text-sm text-orange-700">
+                            Membership Anda berakhir dalam{' '}
+                            <strong>{daysLeft} hari</strong>. Segera perpanjang!
+                        </p>
+                        <Link href="/member/renew" className="ml-auto flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700">
+                            Perpanjang <ArrowRight className="h-3 w-3" />
+                        </Link>
+                    </div>
+                )}
 
-                    <Card>
-                        <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm text-gray-500">
-                                        Membership
-                                    </p>
-                                    <p className="text-2xl font-bold">
-                                        {member.plan?.name || 'No Plan'}
-                                    </p>
-                                </div>
-                                <div className="rounded-full bg-purple-100 p-3">
-                                    <CreditCard className="h-6 w-6 text-purple-600" />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm text-gray-500">
-                                        Check-ins
-                                    </p>
-                                    <p className="text-2xl font-bold">
-                                        {stats.total_checkins}
-                                    </p>
-                                    <p className="text-xs text-gray-500">
-                                        {stats.checkins_this_month} this month
-                                    </p>
-                                </div>
-                                <div className="rounded-full bg-green-100 p-3">
-                                    <CheckCircle className="h-6 w-6 text-green-600" />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm text-gray-500">
-                                        Days Remaining
-                                    </p>
-                                    <p className="text-2xl font-bold">
-                                        {member.days_remaining}
-                                    </p>
-                                </div>
-                                <div className="rounded-full bg-orange-100 p-3">
-                                    <Clock className="h-6 w-6 text-orange-600" />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                {/* Membership Progress */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Membership Progress</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-4">
-                            <div className="flex justify-between text-sm">
-                                <span className="text-gray-600">
-                                    Join Date: {member.join_date}
-                                </span>
-                                <span className="text-gray-600">
-                                    Expiry: {member.membership_expiry}
+                {/* ── Stat Cards ── */}
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    {[
+                        {
+                            label: 'Status', accent: member.is_active ? '#10b981' : '#f97316',
+                            value: <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${statusCfg.cls}`}>{statusCfg.label}</span>,
+                            sub: undefined, icon: User, iconColor: member.is_active ? 'text-emerald-500' : 'text-orange-500', iconBg: member.is_active ? 'bg-emerald-50' : 'bg-orange-50',
+                        },
+                        {
+                            label: 'Paket', accent: '#8b5cf6',
+                            value: member.plan?.name || '—',
+                            sub: undefined, icon: CreditCard, iconColor: 'text-violet-500', iconBg: 'bg-violet-50',
+                        },
+                        {
+                            label: 'Total Check-in', accent: '#0ea5e9',
+                            value: stats.total_checkins ?? 0,
+                            sub: `${stats.checkins_this_month ?? 0} bulan ini`,
+                            icon: CheckCircle, iconColor: 'text-sky-500', iconBg: 'bg-sky-50',
+                        },
+                        {
+                            label: 'Sisa Hari', accent: daysLeft <= 7 ? '#f97316' : '#f59e0b',
+                            value: daysLeft,
+                            sub: daysLeft <= 0 ? 'Sudah expired' : `Berakhir ${member.membership_expiry}`,
+                            icon: Clock, iconColor: daysLeft <= 7 ? 'text-orange-500' : 'text-amber-500',
+                            iconBg: daysLeft <= 7 ? 'bg-orange-50' : 'bg-amber-50',
+                        },
+                    ].map((card) => (
+                        <div key={card.label} className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
+                            <div className="absolute inset-x-0 top-0 h-0.5 rounded-t-2xl" style={{ backgroundColor: card.accent }} />
+                            <div className="flex items-start justify-between">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{card.label}</p>
+                                <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${card.iconBg}`}>
+                                    <card.icon className={`h-4 w-4 ${card.iconColor}`} />
                                 </span>
                             </div>
-                            <Progress
-                                value={member.expiry_percentage}
-                                className="h-3"
-                            />
-                            <div className="flex justify-between text-xs text-gray-500">
-                                <span>0%</span>
-                                <span>
-                                    {member.days_remaining} days remaining
-                                </span>
-                                <span>100%</span>
+                            <div>
+                                {typeof card.value === 'string' || typeof card.value === 'number'
+                                    ? <p className="text-2xl font-bold tabular-nums leading-none">{card.value}</p>
+                                    : <div className="pt-0.5">{card.value}</div>}
+                                {card.sub && <p className="mt-1.5 text-xs text-muted-foreground">{card.sub}</p>}
                             </div>
                         </div>
-                    </CardContent>
-                </Card>
-
-                {/* Last Check-in & Recent Transactions */}
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    {/* Last Check-in */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                <Clock className="h-5 w-5" />
-                                Last Check-in
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            {stats.last_checkin ? (
-                                <div className="space-y-2">
-                                    <p className="text-lg font-semibold">
-                                        {stats.last_checkin.date}
-                                    </p>
-                                    <p className="text-sm text-gray-600">
-                                        Duration: {stats.last_checkin.duration}{' '}
-                                        minutes
-                                    </p>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        asChild
-                                        className="mt-2"
-                                    >
-                                        <Link href="/member/checkins">
-                                            View All Check-ins
-                                        </Link>
-                                    </Button>
-                                </div>
-                            ) : (
-                                <div className="py-8 text-center text-gray-500">
-                                    <Calendar className="mx-auto h-12 w-12 text-gray-400" />
-                                    <p className="mt-2">
-                                        No check-in history yet
-                                    </p>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-
-                    {/* Recent Transactions */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                <History className="h-5 w-5" />
-                                Recent Transactions
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            {recent_transactions.length > 0 ? (
-                                <div className="space-y-3">
-                                    {recent_transactions.map((tx) => (
-                                        <div
-                                            key={tx.id}
-                                            className="flex items-center justify-between border-b pb-2"
-                                        >
-                                            <div>
-                                                <p className="font-medium">
-                                                    {tx.type_label}
-                                                </p>
-                                                <p className="text-xs text-gray-500">
-                                                    {tx.date}
-                                                </p>
-                                            </div>
-                                            <div className="text-right">
-                                                <p className="font-semibold">
-                                                    {tx.amount_formatted}
-                                                </p>
-                                                <p className="text-xs text-gray-500">
-                                                    {tx.code}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    ))}
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        asChild
-                                        className="w-full"
-                                    >
-                                        <Link href="/member/transactions">
-                                            View All Transactions
-                                        </Link>
-                                    </Button>
-                                </div>
-                            ) : (
-                                <div className="py-8 text-center text-gray-500">
-                                    <History className="mx-auto h-12 w-12 text-gray-400" />
-                                    <p className="mt-2">No transactions yet</p>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
+                    ))}
                 </div>
 
-                {/* Alert for expiring soon */}
-                {member.days_remaining > 0 && member.days_remaining <= 7 && (
-                    <Card className="border-orange-200 bg-orange-50">
-                        <CardContent className="p-4">
-                            <div className="flex items-center gap-3">
-                                <AlertCircle className="h-5 w-5 text-orange-600" />
-                                <p className="text-orange-700">
-                                    Your membership will expire in{' '}
-                                    <strong>
-                                        {member.days_remaining} days
-                                    </strong>
-                                    . Don't forget to renew!
-                                </p>
-                                <Button size="sm" className="ml-auto" asChild>
-                                    <Link href="/member/renew">Renew Now</Link>
-                                </Button>
+                {/* ── Membership Progress ── */}
+                <div className="rounded-2xl border bg-card p-5 shadow-sm">
+                    <div className="mb-3 flex items-center gap-2">
+                        <Zap className="h-4 w-4 text-muted-foreground" />
+                        <p className="text-sm font-semibold">Progres Keanggotaan</p>
+                    </div>
+                    <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Bergabung: {member.join_date}</span>
+                        <span>Berakhir: {member.membership_expiry}</span>
+                    </div>
+                    <Progress value={progressPct} className="h-2" />
+                    <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                        <span>0%</span>
+                        <span className={daysLeft <= 7 ? 'font-semibold text-orange-500' : ''}>{daysLeft} hari tersisa</span>
+                        <span>100%</span>
+                    </div>
+                </div>
+
+                {/* ── Bottom Row ── */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+
+                    {/* Last Check-in */}
+                    <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+                        <div className="flex items-center justify-between border-b px-5 py-3.5">
+                            <div className="flex items-center gap-2">
+                                <Clock className="h-4 w-4 text-muted-foreground" />
+                                <p className="text-sm font-semibold">Check-in Terakhir</p>
                             </div>
-                        </CardContent>
-                    </Card>
-                )}
+                            <Link href="/member/checkins" className="flex items-center gap-1 text-xs text-orange-500 hover:text-orange-600">
+                                Semua <ArrowRight className="h-3 w-3" />
+                            </Link>
+                        </div>
+                        <div className="px-5 py-4">
+                            {stats.last_checkin ? (
+                                <div className="space-y-1">
+                                    <p className="text-base font-semibold">{stats.last_checkin.date}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                        Durasi: {stats.last_checkin.duration} menit
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+                                    <Calendar className="mb-2 h-8 w-8 opacity-20" />
+                                    <p className="text-sm">Belum ada riwayat check-in</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Recent Transactions */}
+                    <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+                        <div className="flex items-center justify-between border-b px-5 py-3.5">
+                            <div className="flex items-center gap-2">
+                                <History className="h-4 w-4 text-muted-foreground" />
+                                <p className="text-sm font-semibold">Transaksi Terakhir</p>
+                            </div>
+                            <Link href="/member/transactions" className="flex items-center gap-1 text-xs text-orange-500 hover:text-orange-600">
+                                Semua <ArrowRight className="h-3 w-3" />
+                            </Link>
+                        </div>
+                        <div className="divide-y divide-border/50">
+                            {recent_transactions.length > 0 ? recent_transactions.map((tx) => (
+                                <div key={tx.id} className="flex items-center justify-between px-5 py-3 hover:bg-muted/30 transition-colors">
+                                    <div>
+                                        <p className="text-sm font-medium leading-tight">{tx.type_label}</p>
+                                        <p className="text-xs text-muted-foreground">{tx.date}</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-sm font-semibold tabular-nums">{tx.amount_formatted}</p>
+                                        <p className="font-mono text-[10px] text-muted-foreground">{tx.code}</p>
+                                    </div>
+                                </div>
+                            )) : (
+                                <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
+                                    <History className="mb-2 h-8 w-8 opacity-20" />
+                                    <p className="text-sm">Belum ada transaksi</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </AppLayout>
     );
