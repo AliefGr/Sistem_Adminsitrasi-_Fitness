@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Mail\UserPasswordResetMail;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -98,6 +99,8 @@ class UserManagementController extends Controller
 
         $user->assignRole($request->role);
 
+        ActivityLogger::log('create', 'user', "Buat akun baru: {$user->name} (role: {$request->role})", $user);
+
         if ($request->boolean('send_welcome_email')) {
             try {
                 // Mail::to($user->email)->send(new UserCreatedMail($user, $request->password));
@@ -160,6 +163,8 @@ class UserManagementController extends Controller
         $user->update($updateData);
         $user->syncRoles([$request->role]);
 
+        ActivityLogger::log('update', 'user', "Update data akun: {$user->name} (role: {$request->role})", $user);
+
         return redirect()->route('users.index')
             ->with('success', "Data {$user->name} berhasil diperbarui.");
     }
@@ -196,14 +201,19 @@ class UserManagementController extends Controller
                 ->with('error', 'Tidak dapat menghapus Super Admin.');
         }
 
+        $name = $user->name;
+        $role = $user->roles->first()?->name ?? '-';
+
         if ($user->avatar) {
             Storage::disk('public')->delete($user->avatar);
         }
 
         $user->delete();
 
+        ActivityLogger::log('delete', 'user', "Hapus akun: {$name} (role: {$role})");
+
         return redirect()->route('users.index')
-            ->with('success', "Akun {$user->name} berhasil dihapus.");
+            ->with('success', "Akun {$name} berhasil dihapus.");
     }
 
     public function bulkAction(Request $request)
@@ -231,6 +241,8 @@ class UserManagementController extends Controller
             'deactivate' => "{$count} akun berhasil dinonaktifkan.",
             'delete'     => "{$count} akun berhasil dihapus.",
         ];
+
+        ActivityLogger::log('update', 'user', "Bulk {$request->action}: {$count} akun");
 
         return redirect()->route('users.index')
             ->with('success', $messages[$request->action]);

@@ -13,7 +13,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { BarChart3, BookOpen, CreditCard, Dumbbell, Folder, LayoutGrid, Receipt, Scan, Settings, Shield, Users } from 'lucide-react';
+import { Activity, BarChart3, CreditCard, Dumbbell, LayoutGrid, Receipt, Scan, Settings, Shield, ShieldCheck, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 import { useAuth } from '@/hooks/useAuth';
 import { type MainNavItem } from '@/types';
@@ -105,6 +105,18 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
             roles: ['super-admin'],
         },
         {
+            title: 'Manajemen Akses',
+            href: '/permissions',
+            icon: ShieldCheck,
+            roles: ['super-admin'],
+        },
+        {
+            title: 'Log Aktivitas',
+            href: '/activity-logs',
+            icon: Activity,
+            roles: ['super-admin'],
+        },
+        {
             title: 'Pengaturan',
             href: '/settings',
             icon: Settings,
@@ -147,18 +159,7 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
     ].filter((item) => item.roles.some((role) => userRoles.includes(role)));
 }
 
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: Folder,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
-];
+const footerNavItems: NavItem[] = [];
 
 export function AppSidebar() {
     const { user } = useAuth();
@@ -178,17 +179,13 @@ export function AppSidebar() {
                                 prefetch
                                 className="flex items-center gap-3"
                             >
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-purple-600">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500">
                                     <AppLogo />
                                 </div>
                                 <div className="flex flex-col text-left">
-                                    <span className="text-sm font-bold">
-                                        Bandy Gym
-                                    </span>
-                                    <span className="text-xs text-gray-500">
-                                        {user?.roles[0]
-                                            ? user.roles[0].replace('-', ' ')
-                                            : 'Member'}
+                                    <span className="text-sm font-bold">Bandy Gym</span>
+                                    <span className="text-xs text-muted-foreground capitalize">
+                                        {user?.roles[0]?.replace('-', ' ') ?? 'Member'}
                                     </span>
                                 </div>
                             </Link>

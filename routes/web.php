@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EmailTemplateController;
+use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\DailyVisitorController;
 use App\Http\Controllers\KasirController;
@@ -225,15 +227,23 @@ Route::get('/reports/renewals/export/pdf', [App\Http\Controllers\ReportControlle
 
 
 // USER MANAGEMENT
-// USER MANAGEMENT
-Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
-Route::get('/users/create', [UserManagementController::class, 'create'])->name('users.create');
-Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
-Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->name('users.edit');
-Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
-Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
-Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
-Route::post('/users/bulk-action', [UserManagementController::class, 'bulkAction'])->name('users.bulk-action');
+Route::middleware(['auth', 'role:super-admin|admin'])->group(function () {
+    Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
+    Route::get('/users/create', [UserManagementController::class, 'create'])->name('users.create');
+    Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
+    Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
+    Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
+    Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
+    Route::post('/users/bulk-action', [UserManagementController::class, 'bulkAction'])->name('users.bulk-action');
+});
+
+// SUPER-ADMIN ONLY: Permission Management & Activity Log
+Route::middleware(['auth', 'role:super-admin'])->group(function () {
+    Route::get('/permissions', [PermissionController::class, 'index'])->name('permissions.index');
+    Route::put('/permissions/{role}', [PermissionController::class, 'updateRolePermissions'])->name('permissions.update');
+    Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+});
 
 Route::get('/profile/download-card', [MemberProfileController::class, 'downloadCard'])
     ->name('profile.download-card');
