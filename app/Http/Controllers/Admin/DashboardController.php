@@ -20,7 +20,7 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $isStaff = $user->hasAnyRole(['super-admin', 'admin', 'kasir']);
+        $isStaff = $user->hasAnyRole(['super-admin', 'admin', 'kasir']) || $user->can('view dashboard');
         if ($isStaff) {
             $data = [
                 'stats' => $this->reportService->getDashboardStats(),

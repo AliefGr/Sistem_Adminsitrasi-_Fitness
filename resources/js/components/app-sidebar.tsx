@@ -10,22 +10,34 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
-import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/react';
-import { Activity, BarChart3, CreditCard, Dumbbell, LayoutGrid, Receipt, Scan, Settings, Shield, ShieldCheck, Users } from 'lucide-react';
-import AppLogo from './app-logo';
 import { useAuth } from '@/hooks/useAuth';
-import { type MainNavItem } from '@/types';
+import { dashboard } from '@/routes';
+import { type MainNavItem, type NavItem } from '@/types';
+import { Link } from '@inertiajs/react';
+import {
+    Activity,
+    BarChart3,
+    CreditCard,
+    Dumbbell,
+    LayoutGrid,
+    Receipt,
+    Scan,
+    Settings,
+    Shield,
+    ShieldCheck,
+    Users,
+} from 'lucide-react';
+import AppLogo from './app-logo';
 
-
-const getNavItems = (userRoles: string[]): NavItem[] => {
+const getNavItems = (
+    hasRole: (r: string | string[]) => boolean,
+    hasPermission: (p: string | string[]) => boolean,
+): NavItem[] => {
     const baseItems: MainNavItem[] = [
         {
             title: 'Dashboard',
             href: dashboard(),
             icon: LayoutGrid,
-            roles: ['super-admin', 'admin', 'kasir', 'member'],
         },
     ];
 
@@ -33,20 +45,20 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
         {
             title: 'Kasir',
             icon: CreditCard,
-            roles: ['admin', 'super-admin', 'kasir'],
+            permissions: ['access kasir'],
             href: '/kasir',
         },
         {
             title: 'Data Member',
             href: '/members',
             icon: Users,
-            roles: ['super-admin', 'admin', 'kasir'],
+            permissions: ['view members'],
         },
         {
             title: 'Riwayat Pembayaran',
             href: '/admin/payments',
             icon: Receipt,
-            roles: ['super-admin', 'admin', 'kasir'],
+            permissions: ['view payments'],
         },
     ];
 
@@ -55,54 +67,35 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
             title: 'Laporan',
             href: '/reports',
             icon: BarChart3,
-            roles: ['super-admin', 'admin'],
+            permissions: ['view reports'],
             subItems: [
                 {
                     title: 'Pendapatan',
                     href: '/reports/revenue',
                     icon: Receipt,
-                    roles: ['super-admin', 'admin'],
+                    permissions: ['view reports'],
                 },
-                // {
-                //     title: 'Data Member',
-                //     href: '/reports/members',
-                //     icon: Users,
-                //     roles: ['super-admin', 'admin'],
-                // },
-                // {
-                //     title: 'Kunjungan',
-                //     href: '/reports/visitors',
-                //     icon: Scan,
-                //     roles: ['super-admin', 'admin'],
-                // },
-                // {
-                //     title: 'Perpanjangan',
-                //     href: '/reports/renewals',
-                //     icon: Receipt,
-                //     roles: ['super-admin', 'admin'],
-                // },
             ],
         },
         {
             title: 'Data Master',
             href: '/membership-plans',
             icon: Dumbbell,
-            roles: ['super-admin', 'admin'],
+            permissions: ['view membership_plans'],
             subItems: [
                 {
                     title: 'Paket Membership',
                     href: '/membership-plans',
                     icon: Dumbbell,
-                    roles: ['super-admin', 'admin'],
+                    permissions: ['view membership_plans'],
                 },
-            ]
-
+            ],
         },
         {
             title: 'Manajemen User',
             href: '/users',
             icon: Shield,
-            roles: ['super-admin'],
+            permissions: ['view users'],
         },
         {
             title: 'Manajemen Akses',
@@ -114,13 +107,12 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
             title: 'Log Aktivitas',
             href: '/activity-logs',
             icon: Activity,
-            roles: ['super-admin'],
+            permissions: ['view logs'],
         },
         {
             title: 'Pengaturan',
             href: '/settings',
             icon: Settings,
-            roles: ['super-admin', 'admin'],
         },
     ];
 
@@ -151,20 +143,59 @@ const getNavItems = (userRoles: string[]): NavItem[] => {
         },
     ];
 
-    return [
+    const allItems = [
         ...baseItems,
         ...staffItems,
         ...adminItems,
         ...memberItems,
-    ].filter((item) => item.roles.some((role) => userRoles.includes(role)));
-}
+    ];
+
+    return allItems.filter((item) => {
+        // Super admin bypass everything
+        if (hasRole('super-admin')) {
+            // Tapi tetap jangan tampilkan menu khusus member (renew, checkins, dll)
+            // Kecuali Dashboard, Profil, dan Transaksi jika memang relevan (opsional)
+            // Di sini kita hilangkan menu member yang spesifik untuk flow member
+            if (
+                item.roles?.includes('member') &&
+                !item.roles?.includes('admin') &&
+                !item.roles?.includes('super-admin')
+            ) {
+                return false;
+            }
+            return true;
+        }
+
+        // Jangan tampilkan menu member untuk admin/kasir
+        const isStaff = hasRole(['admin', 'kasir']);
+        if (
+            isStaff &&
+            item.roles?.includes('member') &&
+            !item.roles?.includes('admin')
+        ) {
+            return false;
+        }
+
+        const roleMatch = item.roles ? hasRole(item.roles) : true;
+        const permMatch = item.permissions
+            ? hasPermission(item.permissions)
+            : true;
+
+        // If both defined, both must match. If only one, that one must match.
+        if (item.roles && item.permissions) return roleMatch && permMatch;
+        if (item.roles) return roleMatch;
+        if (item.permissions) return permMatch;
+
+        return true;
+    });
+};
 
 const footerNavItems: NavItem[] = [];
 
 export function AppSidebar() {
-    const { user } = useAuth();
+    const { user, hasRole, hasPermission } = useAuth();
 
-    const mainNavItems = getNavItems(user?.roles || [])
+    const mainNavItems = getNavItems(hasRole, hasPermission);
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -183,9 +214,12 @@ export function AppSidebar() {
                                     <AppLogo />
                                 </div>
                                 <div className="flex flex-col text-left">
-                                    <span className="text-sm font-bold">Bandy Gym</span>
+                                    <span className="text-sm font-bold">
+                                        Bandy Gym
+                                    </span>
                                     <span className="text-xs text-muted-foreground capitalize">
-                                        {user?.roles[0]?.replace('-', ' ') ?? 'Member'}
+                                        {user?.roles[0]?.replace('-', ' ') ??
+                                            'Member'}
                                     </span>
                                 </div>
                             </Link>

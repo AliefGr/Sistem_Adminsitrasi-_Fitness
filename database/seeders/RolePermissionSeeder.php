@@ -45,7 +45,16 @@ class RolePermissionSeeder extends Seeder
             'view reports',
             
             // Settings
-            'manage settings'
+            'manage settings',
+
+            // User Management
+            'view users',
+            'create users',
+            'edit users',
+            'delete users',
+
+            // Logs
+            'view logs',
         ];
 
         foreach ($permissions as $permission) {
@@ -64,6 +73,7 @@ class RolePermissionSeeder extends Seeder
             'view payments', 'create payments', 'edit payments',
             'access kasir', 'scan members', 'print cards',
             'view reports',
+            'view users', // Admin can view users but not edit/delete by default? Or as requested.
         ]);
 
         $kasir = Role::firstOrCreate(['name' => 'kasir']);

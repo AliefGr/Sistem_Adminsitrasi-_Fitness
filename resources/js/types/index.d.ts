@@ -21,6 +21,7 @@ export interface NavItem {
     icon?: LucideIcon | null;
     isActive?: boolean;
     roles?: string[];
+    permissions?: string[];
 }
 
 export interface MainNavItem {
@@ -29,6 +30,7 @@ export interface MainNavItem {
     href?: string;
     isActive?: boolean;
     roles?: string[];
+    permissions?: string[];
     subItems?: SubNavItem[];
 }
 
@@ -38,6 +40,7 @@ export interface SubNavItem {
     icon?: LucideIcon | null;
     isActive?: boolean;
     roles?: string[];
+    permissions?: string[];
 }
 
 export interface SharedData {

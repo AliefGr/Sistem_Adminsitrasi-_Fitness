@@ -19,6 +19,8 @@ class PermissionController extends Controller
         'Paket'      => ['view membership_plans', 'create membership_plans', 'edit membership_plans', 'delete membership_plans'],
         'Laporan'    => ['view reports'],
         'Pengaturan' => ['manage settings'],
+        'User'       => ['view users', 'create users', 'edit users', 'delete users'],
+        'Log'        => ['view logs'],
     ];
 
     public function index()
@@ -66,8 +68,9 @@ class PermissionController extends Controller
 
         ActivityLogger::log(
             action:      'update',
-            module:      'user',
+            module:      'system',
             description: "Update permission role [{$roleName}]: " . (count($toSync) ? implode(', ', $toSync) : '(kosong)'),
+            subject:     $role
         );
 
         return response()->json([

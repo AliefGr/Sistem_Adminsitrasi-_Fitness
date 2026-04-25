@@ -1,4 +1,5 @@
 // resources/js/Pages/Admin/UserManagement/Index.tsx
+import Authorized from '@/components/Authorized';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -48,9 +49,21 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 const ROLE_CONFIG: Record<string, { label: string; className: string }> = {
-    'super-admin': { label: 'Super Admin', className: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300' },
-    admin:         { label: 'Admin',       className: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' },
-    kasir:         { label: 'Kasir',       className: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300' },
+    'super-admin': {
+        label: 'Super Admin',
+        className:
+            'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
+    },
+    admin: {
+        label: 'Admin',
+        className:
+            'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
+    },
+    kasir: {
+        label: 'Kasir',
+        className:
+            'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
+    },
 };
 
 interface UserRow {
@@ -68,25 +81,32 @@ interface UserRow {
 
 export default function UserManagement({ users, roles, filters }: any) {
     const { props } = usePage<any>();
-    const flash       = props.flash as any;
+    const flash = props.flash as any;
 
     const [selectedUsers, setSelectedUsers] = useState<number[]>([]);
-    const [search, setSearch]   = useState(filters.search || '');
-    const [role, setRole]       = useState(filters.role   || 'all');
-    const [status, setStatus]   = useState(filters.status || 'all');
+    const [search, setSearch] = useState(filters.search || '');
+    const [role, setRole] = useState(filters.role || 'all');
+    const [status, setStatus] = useState(filters.status || 'all');
 
     // Tampilkan flash message
     if (flash?.success) toast.success(flash.success);
-    if (flash?.error)   toast.error(flash.error);
+    if (flash?.error) toast.error(flash.error);
 
-    const applyFilter = () => router.get('/users', {
-        search: search || null,
-        role:   role !== 'all' ? role : null,
-        status: status !== 'all' ? status : null,
-    }, { preserveState: true, preserveScroll: true });
+    const applyFilter = () =>
+        router.get(
+            '/users',
+            {
+                search: search || null,
+                role: role !== 'all' ? role : null,
+                status: status !== 'all' ? status : null,
+            },
+            { preserveState: true, preserveScroll: true },
+        );
 
     const resetFilter = () => {
-        setSearch(''); setRole('all'); setStatus('all');
+        setSearch('');
+        setRole('all');
+        setStatus('all');
         router.get('/users', {}, { preserveState: true });
     };
 
@@ -104,7 +124,12 @@ export default function UserManagement({ users, roles, filters }: any) {
     };
 
     const handleDelete = (user: UserRow) => {
-        if (!confirm(`Hapus akun ${user.name}? Aksi ini tidak dapat dibatalkan.`)) return;
+        if (
+            !confirm(
+                `Hapus akun ${user.name}? Aksi ini tidak dapat dibatalkan.`,
+            )
+        )
+            return;
         router.delete(`/users/${user.id}`, {
             onSuccess: () => toast.success(`Akun ${user.name} dihapus.`),
         });
@@ -112,49 +137,64 @@ export default function UserManagement({ users, roles, filters }: any) {
 
     const toggleSelectAll = () => {
         setSelectedUsers(
-            selectedUsers.length === users.data.length ? [] : users.data.map((u: UserRow) => u.id)
+            selectedUsers.length === users.data.length
+                ? []
+                : users.data.map((u: UserRow) => u.id),
         );
     };
 
     const toggleSelect = (id: number) => {
-        setSelectedUsers(prev =>
-            prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+        setSelectedUsers((prev) =>
+            prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
         );
     };
 
     const bulkAction = (action: string) => {
-        if (selectedUsers.length === 0) { toast.error('Pilih user terlebih dahulu.'); return; }
+        if (selectedUsers.length === 0) {
+            toast.error('Pilih user terlebih dahulu.');
+            return;
+        }
         const labels: Record<string, string> = {
-            activate: 'mengaktifkan', deactivate: 'menonaktifkan', delete: 'menghapus',
+            activate: 'mengaktifkan',
+            deactivate: 'menonaktifkan',
+            delete: 'menghapus',
         };
         if (!confirm(`${labels[action]} ${selectedUsers.length} akun?`)) return;
-        router.post('/users/bulk-action', { action, user_ids: selectedUsers }, {
-            onSuccess: () => { setSelectedUsers([]); },
-        });
+        router.post(
+            '/users/bulk-action',
+            { action, user_ids: selectedUsers },
+            {
+                onSuccess: () => {
+                    setSelectedUsers([]);
+                },
+            },
+        );
     };
 
     return (
         <AppLayout>
             <Head title="Manajemen User" />
             <div className="space-y-6 p-6">
-
                 {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold flex items-center gap-2">
+                        <h1 className="flex items-center gap-2 text-2xl font-bold">
                             <Shield className="h-6 w-6 text-primary" />
                             Manajemen User
                         </h1>
-                        <p className="text-muted-foreground text-sm mt-1">
-                            Kelola akun admin dan kasir — {users.total} akun terdaftar
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Kelola akun admin dan kasir — {users.total} akun
+                            terdaftar
                         </p>
                     </div>
-                    <Button asChild>
-                        <Link href="/users/create">
-                            <Plus className="mr-2 h-4 w-4" />
-                            Tambah User
-                        </Link>
-                    </Button>
+                    <Authorized permissions="create users">
+                        <Button asChild>
+                            <Link href="/users/create">
+                                <Plus className="mr-2 h-4 w-4" />
+                                Tambah User
+                            </Link>
+                        </Button>
+                    </Authorized>
                 </div>
 
                 {/* Filter */}
@@ -164,29 +204,49 @@ export default function UserManagement({ users, roles, filters }: any) {
                             <Input
                                 placeholder="Cari nama, email, atau no. HP..."
                                 value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && applyFilter()}
+                                onChange={(e) => setSearch(e.target.value)}
+                                onKeyDown={(e) =>
+                                    e.key === 'Enter' && applyFilter()
+                                }
                             />
                             <Select value={role} onValueChange={setRole}>
-                                <SelectTrigger><SelectValue placeholder="Semua Role" /></SelectTrigger>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Semua Role" />
+                                </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">Semua Role</SelectItem>
+                                    <SelectItem value="all">
+                                        Semua Role
+                                    </SelectItem>
                                     {roles.map((r: any) => (
-                                        <SelectItem key={r.name} value={r.name}>{r.label}</SelectItem>
+                                        <SelectItem key={r.name} value={r.name}>
+                                            {r.label}
+                                        </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                             <Select value={status} onValueChange={setStatus}>
-                                <SelectTrigger><SelectValue placeholder="Semua Status" /></SelectTrigger>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Semua Status" />
+                                </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">Semua Status</SelectItem>
-                                    <SelectItem value="active">Aktif</SelectItem>
-                                    <SelectItem value="inactive">Nonaktif</SelectItem>
+                                    <SelectItem value="all">
+                                        Semua Status
+                                    </SelectItem>
+                                    <SelectItem value="active">
+                                        Aktif
+                                    </SelectItem>
+                                    <SelectItem value="inactive">
+                                        Nonaktif
+                                    </SelectItem>
                                 </SelectContent>
                             </Select>
                             <div className="flex gap-2">
-                                <Button onClick={applyFilter} className="flex-1">
-                                    <Filter className="mr-2 h-4 w-4" />Filter
+                                <Button
+                                    onClick={applyFilter}
+                                    className="flex-1"
+                                >
+                                    <Filter className="mr-2 h-4 w-4" />
+                                    Filter
                                 </Button>
                                 <Button variant="outline" onClick={resetFilter}>
                                     <RefreshCw className="h-4 w-4" />
@@ -196,19 +256,38 @@ export default function UserManagement({ users, roles, filters }: any) {
 
                         {/* Bulk Actions */}
                         {selectedUsers.length > 0 && (
-                            <div className="mt-4 flex items-center gap-2 border-t pt-4 flex-wrap">
-                                <span className="text-sm text-muted-foreground font-medium">
+                            <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
+                                <span className="text-sm font-medium text-muted-foreground">
                                     {selectedUsers.length} dipilih
                                 </span>
-                                <Button size="sm" variant="outline" onClick={() => bulkAction('activate')}>
-                                    <UserCheck className="mr-1.5 h-4 w-4" />Aktifkan
-                                </Button>
-                                <Button size="sm" variant="outline" onClick={() => bulkAction('deactivate')}>
-                                    <UserX className="mr-1.5 h-4 w-4" />Nonaktifkan
-                                </Button>
-                                <Button size="sm" variant="destructive" onClick={() => bulkAction('delete')}>
-                                    <Trash2 className="mr-1.5 h-4 w-4" />Hapus
-                                </Button>
+                                <Authorized permissions="edit users">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => bulkAction('activate')}
+                                    >
+                                        <UserCheck className="mr-1.5 h-4 w-4" />
+                                        Aktifkan
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => bulkAction('deactivate')}
+                                    >
+                                        <UserX className="mr-1.5 h-4 w-4" />
+                                        Nonaktifkan
+                                    </Button>
+                                </Authorized>
+                                <Authorized permissions="delete users">
+                                    <Button
+                                        size="sm"
+                                        variant="destructive"
+                                        onClick={() => bulkAction('delete')}
+                                    >
+                                        <Trash2 className="mr-1.5 h-4 w-4" />
+                                        Hapus
+                                    </Button>
+                                </Authorized>
                             </div>
                         )}
                     </CardContent>
@@ -223,7 +302,11 @@ export default function UserManagement({ users, roles, filters }: any) {
                                     <TableHead className="w-10">
                                         <input
                                             type="checkbox"
-                                            checked={selectedUsers.length === users.data.length && users.data.length > 0}
+                                            checked={
+                                                selectedUsers.length ===
+                                                    users.data.length &&
+                                                users.data.length > 0
+                                            }
                                             onChange={toggleSelectAll}
                                             className="rounded border-gray-300"
                                         />
@@ -234,20 +317,37 @@ export default function UserManagement({ users, roles, filters }: any) {
                                     <TableHead>Status</TableHead>
                                     <TableHead>Login Terakhir</TableHead>
                                     <TableHead>Bergabung</TableHead>
-                                    <TableHead className="text-right">Aksi</TableHead>
+                                    <TableHead className="text-right">
+                                        Aksi
+                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {users.data.length > 0 ? (
                                     users.data.map((user: UserRow) => {
-                                        const roleConf = ROLE_CONFIG[user.role] ?? { label: user.role_label, className: 'bg-gray-100 text-gray-800' };
+                                        const roleConf = ROLE_CONFIG[
+                                            user.role
+                                        ] ?? {
+                                            label: user.role_label,
+                                            className:
+                                                'bg-gray-100 text-gray-800',
+                                        };
                                         return (
-                                            <TableRow key={user.id} className="hover:bg-muted/50">
+                                            <TableRow
+                                                key={user.id}
+                                                className="hover:bg-muted/50"
+                                            >
                                                 <TableCell>
                                                     <input
                                                         type="checkbox"
-                                                        checked={selectedUsers.includes(user.id)}
-                                                        onChange={() => toggleSelect(user.id)}
+                                                        checked={selectedUsers.includes(
+                                                            user.id,
+                                                        )}
+                                                        onChange={() =>
+                                                            toggleSelect(
+                                                                user.id,
+                                                            )
+                                                        }
                                                         className="rounded border-gray-300"
                                                     />
                                                 </TableCell>
@@ -256,14 +356,33 @@ export default function UserManagement({ users, roles, filters }: any) {
                                                 <TableCell>
                                                     <div className="flex items-center gap-3">
                                                         <Avatar className="h-9 w-9 shrink-0">
-                                                            <AvatarImage src={user.avatar_url} />
-                                                            <AvatarFallback className="text-xs font-bold bg-primary/20 text-primary">
-                                                                {user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                                                            <AvatarImage
+                                                                src={
+                                                                    user.avatar_url
+                                                                }
+                                                            />
+                                                            <AvatarFallback className="bg-primary/20 text-xs font-bold text-primary">
+                                                                {user.name
+                                                                    .split(' ')
+                                                                    .map(
+                                                                        (n) =>
+                                                                            n[0],
+                                                                    )
+                                                                    .join('')
+                                                                    .toUpperCase()
+                                                                    .slice(
+                                                                        0,
+                                                                        2,
+                                                                    )}
                                                             </AvatarFallback>
                                                         </Avatar>
                                                         <div>
-                                                            <p className="font-medium text-sm">{user.name}</p>
-                                                            <p className="text-xs text-muted-foreground">{user.email}</p>
+                                                            <p className="text-sm font-medium">
+                                                                {user.name}
+                                                            </p>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {user.email}
+                                                            </p>
                                                         </div>
                                                     </div>
                                                 </TableCell>
@@ -275,12 +394,18 @@ export default function UserManagement({ users, roles, filters }: any) {
                                                             {user.phone}
                                                         </span>
                                                     ) : (
-                                                        <span className="text-muted-foreground text-sm">—</span>
+                                                        <span className="text-sm text-muted-foreground">
+                                                            —
+                                                        </span>
                                                     )}
                                                 </TableCell>
 
                                                 <TableCell>
-                                                    <Badge className={roleConf.className}>
+                                                    <Badge
+                                                        className={
+                                                            roleConf.className
+                                                        }
+                                                    >
                                                         {roleConf.label}
                                                     </Badge>
                                                 </TableCell>
@@ -288,10 +413,13 @@ export default function UserManagement({ users, roles, filters }: any) {
                                                 <TableCell>
                                                     {user.is_active ? (
                                                         <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                                                            <ShieldCheck className="mr-1 h-3 w-3" />Aktif
+                                                            <ShieldCheck className="mr-1 h-3 w-3" />
+                                                            Aktif
                                                         </Badge>
                                                     ) : (
-                                                        <Badge variant="secondary">Nonaktif</Badge>
+                                                        <Badge variant="secondary">
+                                                            Nonaktif
+                                                        </Badge>
                                                     )}
                                                 </TableCell>
 
@@ -303,38 +431,78 @@ export default function UserManagement({ users, roles, filters }: any) {
                                                 </TableCell>
 
                                                 <TableCell className="text-right">
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="icon">
-                                                                <MoreHorizontal className="h-4 w-4" />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
-                                                            <DropdownMenuLabel>Aksi</DropdownMenuLabel>
-                                                            <DropdownMenuItem asChild>
-                                                                <Link href={`/users/${user.id}/edit`}>
-                                                                    <Edit className="mr-2 h-4 w-4" />Edit Data
-                                                                </Link>
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem onClick={() => handleResetPassword(user)}>
-                                                                <Key className="mr-2 h-4 w-4" />Reset Password
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem
-                                                                onClick={() => handleDelete(user)}
-                                                                className="text-red-600 focus:text-red-600"
+                                                    <Authorized
+                                                        permissions={['edit users', 'delete users']}
+                                                        fallback={
+                                                            <span className="text-xs text-muted-foreground">
+                                                                —
+                                                            </span>
+                                                        }
+                                                    >
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger
+                                                                asChild
                                                             >
-                                                                <Trash2 className="mr-2 h-4 w-4" />Hapus Akun
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                >
+                                                                    <MoreHorizontal className="h-4 w-4" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end">
+                                                                <DropdownMenuLabel>
+                                                                    Aksi
+                                                                </DropdownMenuLabel>
+                                                                <Authorized permissions="edit users">
+                                                                    <DropdownMenuItem
+                                                                        asChild
+                                                                    >
+                                                                        <Link
+                                                                            href={`/users/${user.id}/edit`}
+                                                                        >
+                                                                            <Edit className="mr-2 h-4 w-4" />
+                                                                            Edit Data
+                                                                        </Link>
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem
+                                                                        onClick={() =>
+                                                                            handleResetPassword(
+                                                                                user,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <Key className="mr-2 h-4 w-4" />
+                                                                        Reset Password
+                                                                    </DropdownMenuItem>
+                                                                </Authorized>
+                                                                <Authorized permissions="delete users">
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem
+                                                                        onClick={() =>
+                                                                            handleDelete(
+                                                                                user,
+                                                                            )
+                                                                        }
+                                                                        className="text-red-600 focus:text-red-600"
+                                                                    >
+                                                                        <Trash2 className="mr-2 h-4 w-4" />
+                                                                        Hapus Akun
+                                                                    </DropdownMenuItem>
+                                                                </Authorized>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    </Authorized>
                                                 </TableCell>
                                             </TableRow>
                                         );
                                     })
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
+                                        <TableCell
+                                            colSpan={8}
+                                            className="py-12 text-center text-muted-foreground"
+                                        >
                                             Tidak ada user ditemukan
                                         </TableCell>
                                     </TableRow>
@@ -349,11 +517,19 @@ export default function UserManagement({ users, roles, filters }: any) {
                                     {users.links.map((link: any, i: number) => (
                                         <Button
                                             key={i}
-                                            variant={link.active ? 'default' : 'outline'}
+                                            variant={
+                                                link.active
+                                                    ? 'default'
+                                                    : 'outline'
+                                            }
                                             size="sm"
-                                            onClick={() => link.url && router.get(link.url)}
+                                            onClick={() =>
+                                                link.url && router.get(link.url)
+                                            }
                                             disabled={!link.url}
-                                            dangerouslySetInnerHTML={{ __html: link.label }}
+                                            dangerouslySetInnerHTML={{
+                                                __html: link.label,
+                                            }}
                                         />
                                     ))}
                                 </div>

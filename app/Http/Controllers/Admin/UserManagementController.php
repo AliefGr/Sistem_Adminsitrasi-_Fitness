@@ -180,12 +180,18 @@ class UserManagementController extends Controller
 
         try {
             Mail::to($user->email)->send(new UserPasswordResetMail($user, $newPassword));
+            
+            ActivityLogger::log('update', 'user', "Reset password untuk user: {$user->name}", $user);
+
             return response()->json([
                 'success' => true,
                 'message' => "Password berhasil direset. Email dikirim ke {$user->email}.",
             ]);
         } catch (\Exception $e) {
             Log::error('Gagal kirim email reset password: ' . $e->getMessage());
+
+            ActivityLogger::log('update', 'user', "Reset password untuk user: {$user->name} (Email gagal terkirim)", $user);
+
             return response()->json([
                 'success' => true,
                 'message' => "Password direset. Password baru: {$newPassword}",
@@ -208,9 +214,9 @@ class UserManagementController extends Controller
             Storage::disk('public')->delete($user->avatar);
         }
 
-        $user->delete();
+        ActivityLogger::log('delete', 'user', "Hapus akun: {$name} (role: {$role})", $user);
 
-        ActivityLogger::log('delete', 'user', "Hapus akun: {$name} (role: {$role})");
+        $user->delete();
 
         return redirect()->route('users.index')
             ->with('success', "Akun {$name} berhasil dihapus.");
@@ -220,20 +226,39 @@ class UserManagementController extends Controller
     {
         $request->validate([
             'action'     => 'required|in:activate,deactivate,delete',
-            'user_ids'   => 'required|array',
+            'user_ids'   => 'required|array|min:1|max:100',
             'user_ids.*' => 'exists:users,id',
         ]);
+
+        // Check permission per action
+        $permissionMap = [
+            'activate'   => 'edit users',
+            'deactivate' => 'edit users',
+            'delete'     => 'delete users',
+        ];
+
+        if (!auth()->user()->hasRole('super-admin') && !auth()->user()->can($permissionMap[$request->action])) {
+            return redirect()->back()->with('error', 'Anda tidak memiliki izin untuk melakukan aksi ini.');
+        }
 
         $users = User::whereIn('id', $request->user_ids)
             ->whereDoesntHave('roles', fn($q) => $q->where('name', 'super-admin'))
             ->get();
 
         $count = $users->count();
+        if ($count === 0) {
+            return redirect()->back()->with('error', 'Tidak ada akun yang dapat diproses.');
+        }
+
+        $names = $users->pluck('name')->implode(', ');
 
         match ($request->action) {
             'activate'   => $users->each->update(['is_active' => true]),
             'deactivate' => $users->each->update(['is_active' => false]),
-            'delete'     => $users->each->delete(),
+            'delete'     => $users->each->each(function ($u) {
+                if ($u->avatar) Storage::disk('public')->delete($u->avatar);
+                $u->delete();
+            }),
         };
 
         $messages = [
@@ -242,7 +267,17 @@ class UserManagementController extends Controller
             'delete'     => "{$count} akun berhasil dihapus.",
         ];
 
-        ActivityLogger::log('update', 'user', "Bulk {$request->action}: {$count} akun");
+        $actionLabels = [
+            'activate'   => 'Aktivasi',
+            'deactivate' => 'Nonaktifkan',
+            'delete'     => 'Hapus',
+        ];
+
+        ActivityLogger::log(
+            action:      $request->action === 'delete' ? 'delete' : 'update',
+            module:      'user',
+            description: "Bulk {$actionLabels[$request->action]}: {$count} akun ({$names})"
+        );
 
         return redirect()->route('users.index')
             ->with('success', $messages[$request->action]);

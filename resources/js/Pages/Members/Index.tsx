@@ -1,3 +1,4 @@
+import Authorized from '@/components/Authorized';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -9,9 +10,8 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -163,27 +163,59 @@ export default function MembersIndex({
         const latestTransaction = member.transactions?.[0];
 
         if (latestTransaction && latestTransaction.status === 'pending') {
-            return { label: 'Pending',   icon: Clock,         pill: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' };
+            return {
+                label: 'Pending',
+                icon: Clock,
+                pill: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
+            };
         }
         if (latestTransaction && latestTransaction.status === 'failed') {
-            return { label: 'Failed',    icon: XCircle,       pill: 'bg-red-50 text-red-700 ring-1 ring-red-200' };
+            return {
+                label: 'Failed',
+                icon: XCircle,
+                pill: 'bg-red-50 text-red-700 ring-1 ring-red-200',
+            };
         }
         if (latestTransaction && latestTransaction.status === 'cancelled') {
-            return { label: 'Cancelled', icon: Ban,           pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' };
+            return {
+                label: 'Cancelled',
+                icon: Ban,
+                pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200',
+            };
         }
         if (member.status === 'suspended') {
-            return { label: 'Suspended', icon: Ban,           pill: 'bg-red-50 text-red-700 ring-1 ring-red-200' };
+            return {
+                label: 'Suspended',
+                icon: Ban,
+                pill: 'bg-red-50 text-red-700 ring-1 ring-red-200',
+            };
         }
         if (member.status === 'inactive') {
-            return { label: 'Inactive',  icon: XCircle,       pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' };
+            return {
+                label: 'Inactive',
+                icon: XCircle,
+                pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200',
+            };
         }
         if (isExpired(member.membership_expiry)) {
-            return { label: 'Expired',   icon: Clock,         pill: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' };
+            return {
+                label: 'Expired',
+                icon: Clock,
+                pill: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200',
+            };
         }
         if (member.status === 'active') {
-            return { label: 'Active',    icon: CheckCircle,   pill: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' };
+            return {
+                label: 'Active',
+                icon: CheckCircle,
+                pill: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+            };
         }
-        return     { label: member.status, icon: null,        pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' };
+        return {
+            label: member.status,
+            icon: null,
+            pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200',
+        };
     };
 
     const formatDate = (date: string) => {
@@ -244,7 +276,12 @@ export default function MembersIndex({
 
     const handleBulkDelete = () => {
         if (selectedIds.length === 0) return;
-        if (!confirm(`Yakin hapus ${selectedIds.length} member? Tindakan ini tidak dapat dibatalkan.`)) return;
+        if (
+            !confirm(
+                `Yakin hapus ${selectedIds.length} member? Tindakan ini tidak dapat dibatalkan.`,
+            )
+        )
+            return;
 
         setIsBulkDeleting(true);
         router.post(
@@ -252,7 +289,9 @@ export default function MembersIndex({
             { ids: selectedIds },
             {
                 onSuccess: () => {
-                    toast.success(`${selectedIds.length} member berhasil dihapus.`);
+                    toast.success(
+                        `${selectedIds.length} member berhasil dihapus.`,
+                    );
                     setSelectedIds([]);
                     setIsBulkDeleting(false);
                 },
@@ -272,29 +311,72 @@ export default function MembersIndex({
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight">Data Member</h1>
-                        <p className="mt-0.5 text-sm text-muted-foreground">Kelola semua member gym dan informasi keanggotaan</p>
+                        <h1 className="text-xl font-bold tracking-tight">
+                            Data Member
+                        </h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                            Kelola semua member gym dan informasi keanggotaan
+                        </p>
                     </div>
-                    <Link href="/members/create">
-                        <button className="flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600">
-                            <Plus className="h-3.5 w-3.5" /> Tambah Member
-                        </button>
-                    </Link>
+                    <Authorized permissions="create members">
+                        <Link href="/members/create">
+                            <button className="flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600">
+                                <Plus className="h-3.5 w-3.5" /> Tambah Member
+                            </button>
+                        </Link>
+                    </Authorized>
                 </div>
 
                 {/* Stats — 5 yang paling informatif */}
-                <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                     {[
-                        { label: 'Total Member',  value: stats.total,     accent: '#94a3b8', cls: '' },
-                        { label: 'Aktif',         value: stats.active,    accent: '#10b981', cls: 'text-emerald-600' },
-                        { label: 'Pending Bayar', value: stats.pending,   accent: '#f59e0b', cls: 'text-amber-600' },
-                        { label: 'Expired',       value: stats.expired,   accent: '#f97316', cls: 'text-orange-600' },
-                        { label: 'Diblokir',      value: stats.suspended, accent: '#ef4444', cls: 'text-red-600' },
+                        {
+                            label: 'Total Member',
+                            value: stats.total,
+                            accent: '#94a3b8',
+                            cls: '',
+                        },
+                        {
+                            label: 'Aktif',
+                            value: stats.active,
+                            accent: '#10b981',
+                            cls: 'text-emerald-600',
+                        },
+                        {
+                            label: 'Pending Bayar',
+                            value: stats.pending,
+                            accent: '#f59e0b',
+                            cls: 'text-amber-600',
+                        },
+                        {
+                            label: 'Expired',
+                            value: stats.expired,
+                            accent: '#f97316',
+                            cls: 'text-orange-600',
+                        },
+                        {
+                            label: 'Diblokir',
+                            value: stats.suspended,
+                            accent: '#ef4444',
+                            cls: 'text-red-600',
+                        },
                     ].map((s) => (
-                        <div key={s.label} className="relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm">
-                            <div className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: s.accent }} />
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</p>
-                            <p className={`mt-2 text-2xl font-bold tabular-nums leading-none ${s.cls}`}>{s.value}</p>
+                        <div
+                            key={s.label}
+                            className="relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm"
+                        >
+                            <div
+                                className="absolute inset-x-0 top-0 h-0.5"
+                                style={{ backgroundColor: s.accent }}
+                            />
+                            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                {s.label}
+                            </p>
+                            <p
+                                className={`mt-2 text-2xl leading-none font-bold tabular-nums ${s.cls}`}
+                            >
+                                {s.value}
+                            </p>
                         </div>
                     ))}
                 </div>
@@ -324,10 +406,16 @@ export default function MembersIndex({
                             <SelectItem value="all">Semua Status</SelectItem>
                             <SelectItem value="active">Aktif</SelectItem>
                             <SelectItem value="expired">Expired</SelectItem>
-                            <SelectItem value="pending">Pending Bayar</SelectItem>
+                            <SelectItem value="pending">
+                                Pending Bayar
+                            </SelectItem>
                             <SelectItem value="failed">Gagal Bayar</SelectItem>
-                            <SelectItem value="cancelled">Dibatalkan</SelectItem>
-                            <SelectItem value="inactive">Tidak Aktif</SelectItem>
+                            <SelectItem value="cancelled">
+                                Dibatalkan
+                            </SelectItem>
+                            <SelectItem value="inactive">
+                                Tidak Aktif
+                            </SelectItem>
                             <SelectItem value="suspended">Diblokir</SelectItem>
                         </SelectContent>
                     </Select>
@@ -372,16 +460,18 @@ export default function MembersIndex({
                             {selectedIds.length} members selected
                         </span>
                         <div className="h-4 w-px bg-border" />
-                        <Button
-                            variant="destructive"
-                            size="sm"
-                            className="gap-2"
-                            onClick={handleBulkDelete}
-                            disabled={isBulkDeleting}
-                        >
-                            <Trash2 className="h-4 w-4" />
-                            Delete Selected
-                        </Button>
+                        <Authorized permissions="delete members">
+                            <Button
+                                variant="destructive"
+                                size="sm"
+                                className="gap-2"
+                                onClick={handleBulkDelete}
+                                disabled={isBulkDeleting}
+                            >
+                                <Trash2 className="h-4 w-4" />
+                                Delete Selected
+                            </Button>
+                        </Authorized>
                         <Button
                             variant="ghost"
                             size="sm"
@@ -495,8 +585,12 @@ export default function MembersIndex({
                                             const s = getMemberStatus(member);
                                             const Icon = s.icon;
                                             return (
-                                                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${s.pill}`}>
-                                                    {Icon && <Icon className="h-3 w-3" />}
+                                                <span
+                                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${s.pill}`}
+                                                >
+                                                    {Icon && (
+                                                        <Icon className="h-3 w-3" />
+                                                    )}
                                                     {s.label}
                                                 </span>
                                             );
@@ -523,27 +617,31 @@ export default function MembersIndex({
                                                     <Eye className="h-4 w-4" />
                                                 </Button>
                                             </Link>
-                                            <Link
-                                                href={`/members/${member.id}/edit`}
-                                            >
+                                            <Authorized permissions="edit members">
+                                                <Link
+                                                    href={`/members/${member.id}/edit`}
+                                                >
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 text-blue-600"
+                                                    >
+                                                        <Edit className="h-4 w-4" />
+                                                    </Button>
+                                                </Link>
+                                            </Authorized>
+                                            <Authorized permissions="delete members">
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    className="h-8 w-8 text-blue-600"
+                                                    className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                                    onClick={() =>
+                                                        setDeleteId(member.id)
+                                                    }
                                                 >
-                                                    <Edit className="h-4 w-4" />
+                                                    <Trash2 className="h-4 w-4" />
                                                 </Button>
-                                            </Link>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
-                                                onClick={() =>
-                                                    setDeleteId(member.id)
-                                                }
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
+                                            </Authorized>
                                         </div>
                                     </TableCell>
                                 </TableRow>
@@ -554,21 +652,36 @@ export default function MembersIndex({
                     {members.data.length === 0 && (
                         <div className="flex flex-col items-center justify-center bg-muted/20 py-20">
                             <div className="mb-4 text-4xl">
-                                {['pending', 'failed', 'cancelled'].includes(filters.status || '') ? '⏳' : '👥'}
+                                {['pending', 'failed', 'cancelled'].includes(
+                                    filters.status || '',
+                                )
+                                    ? '⏳'
+                                    : '👥'}
                             </div>
                             <h3 className="text-lg font-semibold">
-                                {filters.status === 'pending'    ? 'Tidak Ada Pembayaran Tertunda'
-                                : filters.status === 'failed'    ? 'Tidak Ada Pembayaran Gagal'
-                                : filters.status === 'cancelled' ? 'Tidak Ada Pembayaran Dibatalkan'
-                                : filters.status === 'inactive'  ? 'Tidak Ada Member Tidak Aktif'
-                                : filters.status === 'suspended' ? 'Tidak Ada Member Diblokir'
-                                : filters.status === 'expired'   ? 'Tidak Ada Member Expired'
-                                : 'Tidak ada member ditemukan'}
+                                {filters.status === 'pending'
+                                    ? 'Tidak Ada Pembayaran Tertunda'
+                                    : filters.status === 'failed'
+                                      ? 'Tidak Ada Pembayaran Gagal'
+                                      : filters.status === 'cancelled'
+                                        ? 'Tidak Ada Pembayaran Dibatalkan'
+                                        : filters.status === 'inactive'
+                                          ? 'Tidak Ada Member Tidak Aktif'
+                                          : filters.status === 'suspended'
+                                            ? 'Tidak Ada Member Diblokir'
+                                            : filters.status === 'expired'
+                                              ? 'Tidak Ada Member Expired'
+                                              : 'Tidak ada member ditemukan'}
                             </h3>
                             <p className="mb-4 max-w-[300px] text-center text-sm text-muted-foreground">
-                                Coba ubah kata kunci pencarian atau filter untuk menemukan data yang Anda cari.
+                                Coba ubah kata kunci pencarian atau filter untuk
+                                menemukan data yang Anda cari.
                             </p>
-                            <Button variant="outline" onClick={clearFilters} size="sm">
+                            <Button
+                                variant="outline"
+                                onClick={clearFilters}
+                                size="sm"
+                            >
                                 Reset Filter
                             </Button>
                         </div>
@@ -581,10 +694,15 @@ export default function MembersIndex({
                         <div className="text-xs text-muted-foreground">
                             Menampilkan{' '}
                             <span className="font-medium">
-                                {(members.current_page - 1) * members.per_page + 1}
-                            </span>{' '}–{' '}
+                                {(members.current_page - 1) * members.per_page +
+                                    1}
+                            </span>{' '}
+                            –{' '}
                             <span className="font-medium">
-                                {Math.min(members.current_page * members.per_page, members.total)}
+                                {Math.min(
+                                    members.current_page * members.per_page,
+                                    members.total,
+                                )}
                             </span>{' '}
                             dari{' '}
                             <span className="font-medium">{members.total}</span>{' '}
@@ -602,7 +720,8 @@ export default function MembersIndex({
                             </Button>
 
                             <div className="flex items-center px-3 text-xs font-medium">
-                                Halaman {members.current_page} / {members.last_page}
+                                Halaman {members.current_page} /{' '}
+                                {members.last_page}
                             </div>
 
                             <Button
@@ -634,7 +753,9 @@ export default function MembersIndex({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Hapus Member?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Data member akan dihapus permanen dari sistem beserta semua informasi terkait. Tindakan ini tidak dapat dibatalkan.
+                            Data member akan dihapus permanen dari sistem
+                            beserta semua informasi terkait. Tindakan ini tidak
+                            dapat dibatalkan.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

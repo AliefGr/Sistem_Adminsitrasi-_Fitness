@@ -34,6 +34,10 @@ export function useAuth(): Auth {
         },
         hasPermission: (permission: string | string[]) => {
             if (!auth.user) return false;
+            
+            // Super-admin bypass
+            if (auth.user.roles.includes('super-admin')) return true;
+
             if (Array.isArray(permission)) {
                 return permission.some((p) =>
                     auth.user.permissions.includes(p),
@@ -42,6 +46,11 @@ export function useAuth(): Auth {
             return auth.user.permissions.includes(permission);
         },
         hasAnyPermission: (permissions: string[]) => {
+            if (!auth.user) return false;
+
+            // Super-admin bypass
+            if (auth.user.roles.includes('super-admin')) return true;
+
             return permissions.some((permission) =>
                 auth.user?.permissions.includes(permission),
             );

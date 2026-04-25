@@ -227,14 +227,14 @@ Route::get('/reports/renewals/export/pdf', [App\Http\Controllers\ReportControlle
 
 
 // USER MANAGEMENT
-Route::middleware(['auth', 'role:super-admin|admin'])->group(function () {
+Route::middleware(['auth', 'role_or_permission:super-admin|view users'])->group(function () {
     Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
-    Route::get('/users/create', [UserManagementController::class, 'create'])->name('users.create');
-    Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
-    Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->name('users.edit');
-    Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
-    Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('users.reset-password');
-    Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
+    Route::get('/users/create', [UserManagementController::class, 'create'])->middleware('can:create users')->name('users.create');
+    Route::post('/users', [UserManagementController::class, 'store'])->middleware('can:create users')->name('users.store');
+    Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->middleware('can:edit users')->name('users.edit');
+    Route::put('/users/{user}', [UserManagementController::class, 'update'])->middleware('can:edit users')->name('users.update');
+    Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->middleware('can:edit users')->name('users.reset-password');
+    Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->middleware('can:delete users')->name('users.destroy');
     Route::post('/users/bulk-action', [UserManagementController::class, 'bulkAction'])->name('users.bulk-action');
 });
 
@@ -242,6 +242,9 @@ Route::middleware(['auth', 'role:super-admin|admin'])->group(function () {
 Route::middleware(['auth', 'role:super-admin'])->group(function () {
     Route::get('/permissions', [PermissionController::class, 'index'])->name('permissions.index');
     Route::put('/permissions/{role}', [PermissionController::class, 'updateRolePermissions'])->name('permissions.update');
+});
+
+Route::middleware(['auth', 'role_or_permission:super-admin|view logs'])->group(function () {
     Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
 });
 
