@@ -22,7 +22,10 @@ class MemberCardController extends Controller
 
     public function print(Member $member, Request $request)
 {
-    $this->authorize('print cards');
+    // Bypass authorization for the member themselves or those with 'print cards' permission
+    if (auth()->user()->id !== $member->user_id) {
+        $this->authorize('print cards');
+    }
     
     // ========== FIX: Ensure member has member_code ==========
     if (empty($member->member_code)) {

@@ -807,7 +807,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                                 <Badge variant="destructive" className="gap-1">
                                                     ⚠️ EXPIRED{' '}
                                                     {m.days_until_expiry !== undefined && m.days_until_expiry !== null
-                                                        ? `${Math.abs(m.days_until_expiry)} hari lalu`
+                                                        ? `${Math.round(Math.abs(m.days_until_expiry))} hari lalu`
                                                         : ''}
                                                 </Badge>
                                             ) : m.days_until_expiry !== null && m.days_until_expiry !== undefined ? (
@@ -819,7 +819,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                                     }
                                                 >
                                                     {m.days_until_expiry <= 7 ? '⏳' : '✅'}{' '}
-                                                    {m.days_until_expiry} hari lagi
+                                                    {Math.round(m.days_until_expiry)} hari lagi
                                                 </Badge>
                                             ) : null}
                                         </div>
@@ -898,12 +898,12 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                                                         {m.is_expired ? (
                                                             <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
                                                                 ⚠️ Expired {m.membership_expiry_formatted}
-                                                                {m.days_until_expiry !== null ? ` · ${Math.abs(m.days_until_expiry)} hari lalu` : ''}
+                                                                {m.days_until_expiry !== null ? ` · ${Math.round(Math.abs(m.days_until_expiry))} hari lalu` : ''}
                                                             </span>
                                                         ) : (
                                                             <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
                                                                 ⏳ Expired {m.membership_expiry_formatted}
-                                                                {m.days_until_expiry !== null ? ` · ${m.days_until_expiry} hari lagi` : ''}
+                                                                {m.days_until_expiry !== null ? ` · ${Math.round(m.days_until_expiry)} hari lagi` : ''}
                                                             </span>
                                                         )}
                                                     </div>

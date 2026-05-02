@@ -50,12 +50,14 @@ class MemberDashboardController extends Controller
             });
 
         $daysRemaining = $member->membership_expiry 
-            ? max(0, Carbon::now()->diffInDays($member->membership_expiry, false))
+            ? (int) max(0, Carbon::now()->diffInDays($member->membership_expiry, false))
             : 0;
 
         $expiryPercentage = $member->membership_expiry && $member->join_date
             ? min(100, round(($daysRemaining / 365) * 100))
             : 0;
+
+        $displayStatus = $member->getDisplayStatus();
 
         return Inertia::render('Member/Dashboard', [
             'member' => [
@@ -67,8 +69,11 @@ class MemberDashboardController extends Controller
                 'photo_url' => $member->photo_url,
                 'status' => $member->status,
                 'is_active' => $member->isActive(),
-                'join_date' => $member->join_date->isoFormat('DD MMMM YYYY'),
+                'is_expired' => $member->isExpired(),
+                'display_status' => $displayStatus,
+                'join_date' => $member->join_date?->isoFormat('DD MMMM YYYY'),
                 'membership_expiry' => $member->membership_expiry?->isoFormat('DD MMMM YYYY'),
+                'membership_expiry_formatted' => $member->membership_expiry?->isoFormat('DD MMM YYYY'),
                 'days_remaining' => $daysRemaining,
                 'expiry_percentage' => $expiryPercentage,
                 'plan' => $member->membershipPlan ? [
@@ -77,6 +82,7 @@ class MemberDashboardController extends Controller
                     'price' => $member->membershipPlan->price,
                     'price_formatted' => 'Rp ' . number_format($member->membershipPlan->price, 0, ',', '.'),
                 ] : null,
+                'qr_code_url' => $member->qr_code_url,
             ],
             'stats' => [
                 'total_checkins' => $totalCheckins,

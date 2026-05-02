@@ -50,6 +50,11 @@ class Member extends Model
         'last_checkin'     => 'datetime',
     ];
 
+    /**
+     * Accessors yang otomatis disertakan saat serialisasi (toArray/toJson/Inertia)
+     */
+    protected $appends = ['photo_url', 'qr_code_url', 'has_photo'];
+
 
     // Relationships
     public function membershipPlan()
@@ -185,17 +190,25 @@ class Member extends Model
     // ✅ TAMBAH Accessor untuk photo (pastikan ada)
     public function getPhotoUrlAttribute()
     {
-        if ($this->photo && Storage::exists('public/' . $this->photo)) {
+        if ($this->photo && Storage::disk('public')->exists($this->photo)) {
             return Storage::url($this->photo);
         }
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="100%" height="100%" fill="#e5e7eb"/><circle cx="48" cy="36" r="18" fill="#9ca3af"/><rect x="18" y="60" width="60" height="24" rx="12" fill="#9ca3af"/></svg>';
         return 'data:image/svg+xml;utf8,' . urlencode($svg);
     }
 
+    /**
+     * Cek apakah member memiliki foto yang di-upload (bukan fallback SVG)
+     */
+    public function getHasPhotoAttribute(): bool
+    {
+        return !empty($this->photo) && Storage::disk('public')->exists($this->photo);
+    }
+
     // ✅ TAMBAH Accessor untuk qr code
     public function getQrCodeUrlAttribute()
     {
-        if ($this->qr_code_path && Storage::exists('public/' . $this->qr_code_path)) {
+        if ($this->qr_code_path && Storage::disk('public')->exists($this->qr_code_path)) {
             return Storage::url($this->qr_code_path);
         }
         return null;
@@ -242,7 +255,7 @@ class Member extends Model
         if (!$this->membership_expiry) {
             return null;
         }
-        return now()->diffInDays(\Carbon\Carbon::parse($this->membership_expiry), false);
+        return (int) now()->diffInDays(\Carbon\Carbon::parse($this->membership_expiry), false);
     }
 
     // ✅ TAMBAH: Latest checkin

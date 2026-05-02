@@ -86,7 +86,6 @@ class RolePermissionSeeder extends Seeder
 
         $member = Role::firstOrCreate(['name' => 'member']);
         $member->givePermissionTo([
-            'view dashboard', // Member bisa lihat dashboard terbatas
             'renew membership',
         ]);
 

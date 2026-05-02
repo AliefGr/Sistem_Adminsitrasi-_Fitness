@@ -29,8 +29,9 @@ class MemberRenewalController extends Controller
                 ->with('error', 'Member data not found');
         }
 
-        // Ambil paket membership yang aktif (kecuali paket yang sama?)
+        // Ambil paket membership yang aktif (kecuali paket harian yang hanya untuk visitor)
         $plans = MembershipPlan::where('is_active', true)
+            ->where('type', '!=', 'daily')
             ->orderBy('price')
             ->get()
             ->map(function ($plan) {

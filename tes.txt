@@ -1,0 +1,1 @@
+Dalam penelitian ini, pengembangan sistem dilakukan dalam 4 iterasi (sprint), masing-masing dengan durasi 2 minggu, untuk memastikan sistem dibangun secara bertahap dan teruji

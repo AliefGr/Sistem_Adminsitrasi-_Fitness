@@ -1,11 +1,8 @@
 // resources/js/Pages/Member/MemberCard.tsx
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import axios from 'axios';
+import { Card, CardContent } from '@/components/ui/card';
 import { CheckCircle, Download, QrCode } from 'lucide-react';
-import { useEffect, useState } from 'react';
 
 interface MemberCardProps {
     member: {
@@ -14,135 +11,85 @@ interface MemberCardProps {
         join_date: string;
         membership_expiry?: string;
         photo_url?: string;
+        qr_code_url?: string;
     };
 }
 
 export default function MemberCard({ member }: MemberCardProps) {
-    const [qrCode, setQrCode] = useState<string | null>(null);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        axios
-            .get('/member/card-data')
-            .then((res) => {
-                if (res.data.success) {
-                    setQrCode(res.data.qr_code);
-                }
-            })
-            .catch((err) => console.error('Failed to load card data:', err))
-            .finally(() => setLoading(false));
-    }, []);
-
     const handleDownloadCard = () => {
         window.open('/member/profile/download-card', '_blank');
     };
 
-    if (loading) {
-        return (
-            <Card>
-                <CardContent className="p-6">
-                    <Skeleton className="aspect-[1.586/1] w-full rounded-xl" />
-                    <div className="mt-4">
-                        <Skeleton className="h-10 w-full" />
-                    </div>
-                </CardContent>
-            </Card>
-        );
-    }
-
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <QrCode className="h-5 w-5" />
-                    Digital Member Card
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
+        <Card className="border-none shadow-none bg-transparent">
+            <CardContent className="p-0">
                 <div className="space-y-6">
                     {/* Preview Kartu Member */}
-                    <div className="relative mx-auto max-w-[400px] overflow-hidden rounded-xl shadow-2xl">
-                        {/* Front Card */}
-                        <div className="relative aspect-[1.586/1] bg-gradient-to-br from-yellow-400 to-yellow-600">
-                            <div className="absolute inset-0 p-4 text-white">
-                                <div className="flex h-full flex-col justify-between">
-                                    <div className="text-right">
-                                        <h3 className="text-lg font-bold uppercase">
-                                            {member.name}
-                                        </h3>
+                    <div className="flex justify-center">
+                        <div className="relative w-full max-w-[350px] rounded-xl overflow-hidden shadow-2xl aspect-[85.6/53.98]">
+                            <img 
+                                src="/images/member-card/front.png" 
+                                alt="Member Card" 
+                                className="absolute inset-0 w-full h-full object-cover"
+                            />
+                            <div className="relative h-full p-5 flex flex-col justify-between z-10">
+                                <div className="flex justify-between items-start">
+                                    <div className="bg-black/20 backdrop-blur-sm px-2 py-1 rounded">
+                                        <p className="text-white font-bold text-[10px] tracking-widest uppercase">BANDY GYM</p>
                                     </div>
-                                    <div className="flex items-end justify-between">
-                                        <div>
-                                            <p className="text-xs opacity-80">
-                                                Member Since
-                                            </p>
-                                            <p className="font-bold">
-                                                {member.join_date}
-                                            </p>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="text-xs opacity-80">
-                                                Code
-                                            </p>
-                                            <p className="font-mono font-bold">
-                                                {member.member_code}
-                                            </p>
-                                        </div>
+                                    <div className="text-right">
+                                        <p className="text-white/90 font-bold text-[14px] drop-shadow-md uppercase truncate max-w-[180px]">{member.name}</p>
+                                        <p className="text-white/70 text-[9px] tracking-widest uppercase font-semibold">Member</p>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
-
-                        {/* Back Card */}
-                        <div className="relative aspect-[1.586/1] bg-gradient-to-br from-gray-800 to-gray-900">
-                            <div className="absolute inset-0 p-4 text-white">
-                                <div className="flex h-full flex-col justify-between">
-                                    <div className="text-right">
-                                        <h3 className="text-lg font-bold text-yellow-400">
-                                            {member.name}
-                                        </h3>
+                                
+                                <div className="flex justify-between items-end">
+                                    <div>
+                                        <p className="text-white/60 text-[8px] uppercase font-bold tracking-tighter">Join Date</p>
+                                        <p className="text-white font-mono text-[11px] font-bold">{member.join_date}</p>
                                     </div>
-                                    <div className="flex items-end justify-between">
-                                        <div>
-                                            <p className="text-xs opacity-80">
-                                                Valid Until
-                                            </p>
-                                            <p className="font-bold text-yellow-400">
-                                                {member.membership_expiry ||
-                                                    'Lifetime'}
-                                            </p>
-                                        </div>
-                                        <div className="h-16 w-16 rounded-lg bg-white p-1">
-                                            {qrCode ? (
-                                                <img
-                                                    src={qrCode}
-                                                    alt="QR Code"
-                                                    className="h-full w-full"
-                                                />
-                                            ) : (
-                                                <div className="h-full w-full bg-gray-300"></div>
-                                            )}
-                                        </div>
+                                    <div className="text-right">
+                                        <p className="text-white/60 text-[8px] uppercase font-bold tracking-tighter">Member ID</p>
+                                        <p className="text-white font-mono text-[12px] font-bold tracking-wider">{member.member_code}</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
+                    {/* QR Code Display */}
+                    {member.qr_code_url && (
+                        <div className="flex flex-col items-center gap-3">
+                            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                <QrCode className="h-3.5 w-3.5" />
+                                QR Code Check-in
+                            </div>
+                            <div className="rounded-xl border-2 border-dashed border-muted bg-white p-4 shadow-sm">
+                                <img
+                                    src={member.qr_code_url}
+                                    alt="QR Code"
+                                    className="h-40 w-40 object-contain"
+                                />
+                            </div>
+                            <p className="text-[10px] text-muted-foreground text-center max-w-[250px]">
+                                Tunjukkan QR code ini di resepsionis untuk check-in cepat
+                            </p>
+                        </div>
+                    )}
+
                     {/* Info Card */}
-                    <Alert>
-                        <CheckCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            Your digital member card is ready. Download the PDF
-                            version for physical printing.
+                    <Alert className="bg-orange-50 border-orange-200 text-orange-800 rounded-2xl dark:bg-orange-950/30 dark:border-orange-900 dark:text-orange-300">
+                        <CheckCircle className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                        <AlertDescription className="text-xs">
+                            Kartu digital Anda siap digunakan. Unduh versi PDF untuk pencetakan kartu fisik yang berkualitas tinggi.
                         </AlertDescription>
                     </Alert>
 
                     {/* Action Buttons */}
                     <div className="flex gap-3">
-                        <Button onClick={handleDownloadCard} className="flex-1">
+                        <Button onClick={handleDownloadCard} className="flex-1 rounded-xl shadow-sm bg-orange-500 hover:bg-orange-600">
                             <Download className="mr-2 h-4 w-4" />
-                            Download PDF Card
+                            Unduh Kartu (PDF)
                         </Button>
                     </div>
                 </div>

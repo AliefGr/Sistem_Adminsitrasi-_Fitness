@@ -17,18 +17,11 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { Head, router, useForm } from '@inertiajs/react';
 import axios from 'axios';
-import {
-    AlertCircle,
-    Camera,
-    Loader2,
-    Lock,
-    Save,
-    Trash2,
-    User,
-} from 'lucide-react';
+import { AlertCircle, Camera, Loader2, Lock, Save } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import MemberCard from './MemberCard'; // Import komponen MemberCard
+import { Badge } from '@/components/ui/badge';
 
 export default function MemberProfile({ member, user }: any) {
     const [activeTab, setActiveTab] = useState('profile');
@@ -36,6 +29,11 @@ export default function MemberProfile({ member, user }: any) {
     const [updating, setUpdating] = useState(false);
     const [changingPassword, setChangingPassword] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const breadcrumbs: BreadcrumbItem[] = [
+        { title: 'Dashboard', href: '/member/dashboard' },
+        { title: 'Profil Saya', href: '/member/profile' },
+    ];
 
     // Form untuk profile
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -61,11 +59,11 @@ export default function MemberProfile({ member, user }: any) {
         post('/member/profile', {
             preserveScroll: true,
             onSuccess: () => {
-                toast.success('Profile updated successfully');
+                toast.success('Profil berhasil diperbarui');
                 setUpdating(false);
             },
             onError: () => {
-                toast.error('Failed to update profile');
+                toast.error('Gagal memperbarui profil');
                 setUpdating(false);
             },
         });
@@ -80,12 +78,12 @@ export default function MemberProfile({ member, user }: any) {
 
         // Validasi file
         if (!file.type.startsWith('image/')) {
-            toast.error('Please select an image file');
+            toast.error('Pilih file gambar (JPG/PNG)');
             return;
         }
 
         if (file.size > 2 * 1024 * 1024) {
-            toast.error('File size must be less than 2MB');
+            toast.error('Ukuran file maksimal 2MB');
             return;
         }
 
@@ -108,10 +106,10 @@ export default function MemberProfile({ member, user }: any) {
             if (response.data.success) {
                 // Reload page to show new photo
                 router.reload();
-                toast.success('Photo uploaded successfully');
+                toast.success('Foto berhasil diunggah');
             }
         } catch (error) {
-            toast.error('Failed to upload photo');
+            toast.error('Gagal mengunggah foto');
         } finally {
             setUploading(false);
         }
@@ -119,17 +117,17 @@ export default function MemberProfile({ member, user }: any) {
 
     // Handle delete photo
     const handleDeletePhoto = async () => {
-        if (!confirm('Are you sure you want to delete your photo?')) return;
+        if (!confirm('Yakin ingin menghapus foto profil?')) return;
 
         try {
             const response = await axios.delete('/member/profile/delete-photo');
 
             if (response.data.success) {
                 router.reload();
-                toast.success('Photo deleted successfully');
+                toast.success('Foto berhasil dihapus');
             }
         } catch (error) {
-            toast.error('Failed to delete photo');
+            toast.error('Gagal menghapus foto');
         }
     };
 
@@ -141,12 +139,12 @@ export default function MemberProfile({ member, user }: any) {
         passwordForm.post('/member/profile/update-password', {
             preserveScroll: true,
             onSuccess: () => {
-                toast.success('Password changed successfully');
+                toast.success('Password berhasil diperbarui');
                 passwordForm.reset();
                 setChangingPassword(false);
             },
             onError: () => {
-                toast.error('Failed to change password');
+                toast.error('Gagal memperbarui password');
                 setChangingPassword(false);
             },
         });
@@ -158,270 +156,50 @@ export default function MemberProfile({ member, user }: any) {
     };
 
     return (
-        <AppLayout title="My Profile" member={member}>
-            <Head title="My Profile" />
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title="Profil Saya" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-6">
                 {/* Header */}
-                <div>
-                    <h1 className="text-2xl font-bold">My Profile</h1>
-                    <p className="text-gray-600 dark:text-gray-400">
-                        Manage your personal information and settings
+                <div className="flex flex-col gap-1">
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                        Pengaturan Profil
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        Kelola informasi pribadi dan keamanan akun Anda
                     </p>
                 </div>
 
-                {/* Profile Summary Card */}
-                <Card className="overflow-hidden">
-                    <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white">
-                        <div className="flex items-center gap-4">
-                            <Avatar className="h-20 w-20 border-4 border-white">
-                                <AvatarImage src={member.photo_url} />
-                                <AvatarFallback className="text-2xl">
-                                    {member.name.charAt(0)}
-                                </AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <h2 className="text-2xl font-bold">
-                                    {member.name}
-                                </h2>
-                                <p className="text-blue-100">
-                                    Member since {member.join_date}
-                                </p>
-                                <div className="mt-2 flex items-center gap-2">
-                                    <span className="rounded-full bg-white/20 px-3 py-1 text-sm">
-                                        {member.member_code}
-                                    </span>
-                                    <span
-                                        className={`rounded-full px-3 py-1 text-sm ${
-                                            member.status === 'active'
-                                                ? 'bg-green-500'
-                                                : 'bg-yellow-500'
-                                        }`}
-                                    >
-                                        {member.status}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </Card>
-
-                {/* Main Content Tabs */}
-                <Tabs
-                    value={activeTab}
-                    onValueChange={setActiveTab}
-                    className="space-y-4"
-                >
-                    <TabsList className="grid w-full grid-cols-3">
-                        <TabsTrigger value="profile">Profile</TabsTrigger>
-                        <TabsTrigger value="security">Security</TabsTrigger>
-                        <TabsTrigger value="card">Member Card</TabsTrigger>
-                    </TabsList>
-
-                    {/* TAB 1: PROFILE */}
-                    <TabsContent value="profile" className="space-y-4">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <User className="h-5 w-5" />
-                                    Personal Information
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <form
-                                    onSubmit={handleSubmit}
-                                    className="space-y-4"
-                                >
-                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                        {/* Name */}
-                                        <div className="space-y-2">
-                                            <Label htmlFor="name">
-                                                Full Name
-                                            </Label>
-                                            <Input
-                                                id="name"
-                                                value={data.name}
-                                                onChange={(e) =>
-                                                    setData(
-                                                        'name',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                disabled={processing}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                    {/* Kolom Kiri: Avatar & Ringkasan */}
+                    <div className="space-y-6">
+                        <Card className="overflow-hidden border-none bg-card shadow-md">
+                            <div className="h-24 bg-gradient-to-br from-orange-500 to-orange-600" />
+                            <CardContent className="relative px-6 pt-0 pb-6">
+                                <div className="-mt-12 flex flex-col items-center">
+                                    <div className="group relative">
+                                        <Avatar className="h-24 w-24 border-4 border-background shadow-xl">
+                                            <AvatarImage
+                                                src={member.photo_url}
+                                                className="object-cover"
                                             />
-                                            {errors.name && (
-                                                <p className="text-sm text-red-500">
-                                                    {errors.name}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        {/* Email */}
-                                        <div className="space-y-2">
-                                            <Label htmlFor="email">Email</Label>
-                                            <Input
-                                                id="email"
-                                                type="email"
-                                                value={data.email}
-                                                onChange={(e) =>
-                                                    setData(
-                                                        'email',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                disabled={processing}
-                                            />
-                                            {errors.email && (
-                                                <p className="text-sm text-red-500">
-                                                    {errors.email}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        {/* Phone */}
-                                        <div className="space-y-2">
-                                            <Label htmlFor="phone">
-                                                Phone Number
-                                            </Label>
-                                            <Input
-                                                id="phone"
-                                                value={data.phone}
-                                                onChange={(e) =>
-                                                    setData(
-                                                        'phone',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                disabled={processing}
-                                            />
-                                            {errors.phone && (
-                                                <p className="text-sm text-red-500">
-                                                    {errors.phone}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        {/* Gender */}
-                                        <div className="space-y-2">
-                                            <Label>Gender</Label>
-                                            <Select
-                                                value={data.gender}
-                                                onValueChange={(value) =>
-                                                    setData('gender', value)
-                                                }
-                                                disabled={processing}
-                                            >
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select gender" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="laki-laki">
-                                                        Male
-                                                    </SelectItem>
-                                                    <SelectItem value="perempuan">
-                                                        Female
-                                                    </SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                            {errors.gender && (
-                                                <p className="text-sm text-red-500">
-                                                    {errors.gender}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Address */}
-                                    <div className="space-y-2">
-                                        <Label htmlFor="address">Address</Label>
-                                        <Textarea
-                                            id="address"
-                                            value={data.address}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'address',
-                                                    e.target.value,
-                                                )
+                                            <AvatarFallback className="bg-muted text-2xl text-muted-foreground">
+                                                {member.name.charAt(0)}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <button
+                                            onClick={() =>
+                                                fileInputRef.current?.click()
                                             }
-                                            disabled={processing}
-                                            rows={3}
-                                        />
-                                        {errors.address && (
-                                            <p className="text-sm text-red-500">
-                                                {errors.address}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* Submit Button */}
-                                    <div className="flex justify-end">
-                                        <Button
-                                            type="submit"
-                                            disabled={processing || updating}
+                                            disabled={uploading}
+                                            className="absolute right-0 bottom-0 rounded-full border-2 border-background bg-orange-500 p-1.5 text-white shadow-lg transition-colors hover:bg-orange-600"
                                         >
-                                            {updating ? (
-                                                <>
-                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                    Saving...
-                                                </>
+                                            {uploading ? (
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                             ) : (
-                                                <>
-                                                    <Save className="mr-2 h-4 w-4" />
-                                                    Save Changes
-                                                </>
+                                                <Camera className="h-3.5 w-3.5" />
                                             )}
-                                        </Button>
-                                    </div>
-                                </form>
-                            </CardContent>
-                        </Card>
-
-                        {/* Photo Upload Card */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Camera className="h-5 w-5" />
-                                    Profile Photo
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="flex flex-col items-center gap-4 sm:flex-row">
-                                    <Avatar className="h-24 w-24 border-2">
-                                        <AvatarImage src={member.photo_url} />
-                                        <AvatarFallback className="text-3xl">
-                                            {member.name.charAt(0)}
-                                        </AvatarFallback>
-                                    </Avatar>
-
-                                    <div className="flex-1 space-y-3">
-                                        <div className="flex gap-2">
-                                            <Button
-                                                variant="outline"
-                                                onClick={() =>
-                                                    fileInputRef.current?.click()
-                                                }
-                                                disabled={uploading}
-                                            >
-                                                {uploading ? (
-                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                ) : (
-                                                    <Camera className="mr-2 h-4 w-4" />
-                                                )}
-                                                Upload New Photo
-                                            </Button>
-                                            {member.photo && (
-                                                <Button
-                                                    variant="destructive"
-                                                    onClick={handleDeletePhoto}
-                                                >
-                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                    Delete
-                                                </Button>
-                                            )}
-                                        </div>
-                                        <p className="text-sm text-gray-500">
-                                            JPG, JPEG or PNG. Max size 2MB.
-                                        </p>
+                                        </button>
                                         <input
                                             type="file"
                                             ref={fileInputRef}
@@ -430,146 +208,441 @@ export default function MemberProfile({ member, user }: any) {
                                             className="hidden"
                                         />
                                     </div>
+                                    {member.has_photo && (
+                                        <button
+                                            onClick={handleDeletePhoto}
+                                            className="mt-1 text-[10px] text-red-500 hover:text-red-600 hover:underline transition-colors"
+                                        >
+                                            Hapus Foto
+                                        </button>
+                                    )}
+
+                                    <div className="mt-4 text-center">
+                                        <h2 className="text-xl leading-tight font-bold text-foreground">
+                                            {member.name}
+                                        </h2>
+                                        <p className="mt-1 text-sm text-muted-foreground">
+                                            {member.member_code}
+                                        </p>
+                                        <div className="mt-3 flex items-center justify-center gap-2">
+                                            <Badge
+                                                variant={
+                                                    member.status === 'active'
+                                                        ? 'default'
+                                                        : 'secondary'
+                                                }
+                                                className={
+                                                    member.status === 'active'
+                                                        ? 'bg-emerald-500 hover:bg-emerald-600'
+                                                        : ''
+                                                }
+                                            >
+                                                {member.status.toUpperCase()}
+                                            </Badge>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="mt-6 space-y-4 border-t pt-6">
+                                    <div className="flex items-center justify-between text-sm">
+                                        <span className="text-muted-foreground">
+                                            Bergabung Sejak
+                                        </span>
+                                        <span className="font-medium">
+                                            {member.join_date}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between text-sm">
+                                        <span className="text-muted-foreground">
+                                            Masa Berlaku
+                                        </span>
+                                        <span className="font-medium text-orange-600">
+                                            {member.membership_expiry}
+                                        </span>
+                                    </div>
                                 </div>
                             </CardContent>
                         </Card>
-                    </TabsContent>
 
-                    {/* TAB 2: SECURITY */}
-                    <TabsContent value="security">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Lock className="h-5 w-5" />
-                                    Change Password
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <form
-                                    onSubmit={handleChangePassword}
-                                    className="space-y-4"
-                                >
-                                    {/* Current Password */}
-                                    <div className="space-y-2">
-                                        <Label htmlFor="current_password">
-                                            Current Password
-                                        </Label>
-                                        <Input
-                                            id="current_password"
-                                            type="password"
-                                            value={
-                                                passwordForm.data
-                                                    .current_password
-                                            }
-                                            onChange={(e) =>
-                                                passwordForm.setData(
-                                                    'current_password',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            disabled={changingPassword}
-                                        />
-                                        {passwordForm.errors
-                                            .current_password && (
-                                            <p className="text-sm text-red-500">
-                                                {
-                                                    passwordForm.errors
-                                                        .current_password
-                                                }
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* New Password */}
-                                    <div className="space-y-2">
-                                        <Label htmlFor="new_password">
-                                            New Password
-                                        </Label>
-                                        <Input
-                                            id="new_password"
-                                            type="password"
-                                            value={
-                                                passwordForm.data.new_password
-                                            }
-                                            onChange={(e) =>
-                                                passwordForm.setData(
-                                                    'new_password',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            disabled={changingPassword}
-                                        />
-                                        {passwordForm.errors.new_password && (
-                                            <p className="text-sm text-red-500">
-                                                {
-                                                    passwordForm.errors
-                                                        .new_password
-                                                }
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* Confirm New Password */}
-                                    <div className="space-y-2">
-                                        <Label htmlFor="new_password_confirmation">
-                                            Confirm New Password
-                                        </Label>
-                                        <Input
-                                            id="new_password_confirmation"
-                                            type="password"
-                                            value={
-                                                passwordForm.data
-                                                    .new_password_confirmation
-                                            }
-                                            onChange={(e) =>
-                                                passwordForm.setData(
-                                                    'new_password_confirmation',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            disabled={changingPassword}
-                                        />
-                                    </div>
-
-                                    {/* Password Requirements */}
-                                    <Alert>
-                                        <AlertCircle className="h-4 w-4" />
-                                        <AlertDescription>
-                                            Password must be at least 8
-                                            characters long and include a mix of
-                                            letters, numbers, and symbols.
-                                        </AlertDescription>
-                                    </Alert>
-
-                                    {/* Submit Button */}
-                                    <div className="flex justify-end">
-                                        <Button
-                                            type="submit"
-                                            disabled={changingPassword}
-                                        >
-                                            {changingPassword ? (
-                                                <>
-                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                    Updating...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Lock className="mr-2 h-4 w-4" />
-                                                    Update Password
-                                                </>
-                                            )}
-                                        </Button>
-                                    </div>
-                                </form>
+                        {/* Quick Info Card */}
+                        <Card className="border-none bg-muted/30 shadow-sm">
+                            <CardContent className="space-y-3 p-4">
+                                <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                                    <AlertCircle className="h-4 w-4 text-orange-500" />
+                                    <p>
+                                        Pastikan nomor HP aktif untuk menerima
+                                        notifikasi.
+                                    </p>
+                                </div>
                             </CardContent>
                         </Card>
-                    </TabsContent>
+                    </div>
 
-                    {/* TAB 3: MEMBER CARD */}
-                    <TabsContent value="card">
-                        <MemberCard member={member} />
-                    </TabsContent>
-                </Tabs>
+                    {/* Kolom Kanan: Tabs & Forms */}
+                    <div className="lg:col-span-2">
+                        <Tabs
+                            value={activeTab}
+                            onValueChange={setActiveTab}
+                            className="space-y-6"
+                        >
+                            <TabsList className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-muted p-1 text-muted-foreground sm:w-auto">
+                                <TabsTrigger
+                                    value="profile"
+                                    className="rounded-lg px-6 text-sm font-medium transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                                >
+                                    Profil
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="security"
+                                    className="rounded-lg px-6 text-sm font-medium transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                                >
+                                    Keamanan
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="card"
+                                    className="rounded-lg px-6 text-sm font-medium transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                                >
+                                    Kartu Member
+                                </TabsTrigger>
+                            </TabsList>
+
+                            {/* TAB: PROFIL */}
+                            <TabsContent
+                                value="profile"
+                                className="animate-in duration-300 fade-in-50"
+                            >
+                                <Card className="border-none shadow-md">
+                                    <CardHeader className="pb-4">
+                                        <CardTitle className="text-lg font-bold">
+                                            Informasi Pribadi
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <form
+                                            onSubmit={handleSubmit}
+                                            className="space-y-5"
+                                        >
+                                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                                                <div className="space-y-2">
+                                                    <Label
+                                                        htmlFor="name"
+                                                        className="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                                    >
+                                                        Nama Lengkap
+                                                    </Label>
+                                                    <Input
+                                                        id="name"
+                                                        value={data.name}
+                                                        onChange={(e) =>
+                                                            setData(
+                                                                'name',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        disabled={processing}
+                                                        className="rounded-xl border-muted bg-muted/20 transition-all focus:bg-background"
+                                                    />
+                                                    {errors.name && (
+                                                        <p className="mt-1 text-xs text-red-500">
+                                                            {errors.name}
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label
+                                                        htmlFor="email"
+                                                        className="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                                    >
+                                                        Email
+                                                    </Label>
+                                                    <Input
+                                                        id="email"
+                                                        type="email"
+                                                        value={data.email}
+                                                        onChange={(e) =>
+                                                            setData(
+                                                                'email',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        disabled={processing}
+                                                        className="rounded-xl border-muted bg-muted/20 transition-all focus:bg-background"
+                                                    />
+                                                    {errors.email && (
+                                                        <p className="mt-1 text-xs text-red-500">
+                                                            {errors.email}
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label
+                                                        htmlFor="phone"
+                                                        className="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                                    >
+                                                        Nomor HP
+                                                    </Label>
+                                                    <Input
+                                                        id="phone"
+                                                        value={data.phone}
+                                                        onChange={(e) =>
+                                                            setData(
+                                                                'phone',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        disabled={processing}
+                                                        className="rounded-xl border-muted bg-muted/20 transition-all focus:bg-background"
+                                                    />
+                                                    {errors.phone && (
+                                                        <p className="mt-1 text-xs text-red-500">
+                                                            {errors.phone}
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                                                        Jenis Kelamin
+                                                    </Label>
+                                                    <Select
+                                                        value={data.gender}
+                                                        onValueChange={(v) =>
+                                                            setData('gender', v)
+                                                        }
+                                                        disabled={processing}
+                                                    >
+                                                        <SelectTrigger className="rounded-xl border-muted bg-muted/20 transition-all focus:bg-background">
+                                                            <SelectValue placeholder="Pilih" />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="laki-laki">
+                                                                Laki-laki
+                                                            </SelectItem>
+                                                            <SelectItem value="perempuan">
+                                                                Perempuan
+                                                            </SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <Label
+                                                    htmlFor="address"
+                                                    className="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                                >
+                                                    Alamat Lengkap
+                                                </Label>
+                                                <Textarea
+                                                    id="address"
+                                                    value={data.address}
+                                                    onChange={(e) =>
+                                                        setData(
+                                                            'address',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    disabled={processing}
+                                                    rows={3}
+                                                    className="resize-none rounded-xl border-muted bg-muted/20 transition-all focus:bg-background"
+                                                />
+                                                {errors.address && (
+                                                    <p className="mt-1 text-xs text-red-500">
+                                                        {errors.address}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            <div className="flex justify-end pt-2">
+                                                <Button
+                                                    type="submit"
+                                                    disabled={
+                                                        processing || updating
+                                                    }
+                                                    className="rounded-xl bg-orange-500 px-8 shadow-sm transition-all hover:bg-orange-600"
+                                                >
+                                                    {updating ? (
+                                                        <>
+                                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />{' '}
+                                                            Menyimpan...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Save className="mr-2 h-4 w-4" />{' '}
+                                                            Simpan Perubahan
+                                                        </>
+                                                    )}
+                                                </Button>
+                                            </div>
+                                        </form>
+                                    </CardContent>
+                                </Card>
+                            </TabsContent>
+
+                            {/* TAB: KEAMANAN */}
+                            <TabsContent
+                                value="security"
+                                className="animate-in duration-300 fade-in-50"
+                            >
+                                <Card className="border-none shadow-md">
+                                    <CardHeader className="pb-4">
+                                        <CardTitle className="text-lg font-bold">
+                                            Ganti Password
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <form
+                                            onSubmit={handleChangePassword}
+                                            className="space-y-5"
+                                        >
+                                            <div className="space-y-2">
+                                                <Label htmlFor="current_password" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">
+                                                    Password Saat Ini
+                                                </Label>
+                                                <Input
+                                                    id="current_password"
+                                                    type="password"
+                                                    value={
+                                                        passwordForm.data
+                                                            .current_password
+                                                    }
+                                                    onChange={(e) =>
+                                                        passwordForm.setData(
+                                                            'current_password',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    disabled={changingPassword}
+                                                    className="rounded-xl border-muted bg-muted/20 transition-all focus:bg-background"
+                                                />
+                                                {passwordForm.errors
+                                                    .current_password && (
+                                                    <p className="mt-1 text-xs text-red-500">
+                                                        {
+                                                            passwordForm.errors
+                                                                .current_password
+                                                        }
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="new_password" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">
+                                                        Password Baru
+                                                    </Label>
+                                                    <Input
+                                                        id="new_password"
+                                                        type="password"
+                                                        value={
+                                                            passwordForm.data
+                                                                .new_password
+                                                        }
+                                                        onChange={(e) =>
+                                                            passwordForm.setData(
+                                                                'new_password',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            changingPassword
+                                                        }
+                                                        className="rounded-xl border-muted bg-muted/20 transition-all focus:bg-background"
+                                                    />
+                                                    {passwordForm.errors
+                                                        .new_password && (
+                                                        <p className="mt-1 text-xs text-red-500">
+                                                            {
+                                                                passwordForm
+                                                                    .errors
+                                                                    .new_password
+                                                            }
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="new_password_confirmation" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">
+                                                        Konfirmasi Password Baru
+                                                    </Label>
+                                                    <Input
+                                                        id="new_password_confirmation"
+                                                        type="password"
+                                                        value={
+                                                            passwordForm.data
+                                                                .new_password_confirmation
+                                                        }
+                                                        onChange={(e) =>
+                                                            passwordForm.setData(
+                                                                'new_password_confirmation',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            changingPassword
+                                                        }
+                                                        className="rounded-xl border-muted bg-muted/20 transition-all focus:bg-background"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <Alert className="rounded-xl border-blue-100 bg-blue-50 text-blue-800">
+                                                <AlertCircle className="h-4 w-4 text-blue-600" />
+                                                <AlertDescription className="text-xs">
+                                                    Gunakan minimal 8 karakter
+                                                    dengan kombinasi huruf dan
+                                                    angka untuk keamanan
+                                                    maksimal.
+                                                </AlertDescription>
+                                            </Alert>
+
+                                            <div className="flex justify-end pt-2">
+                                                <Button
+                                                    type="submit"
+                                                    disabled={changingPassword}
+                                                    className="rounded-xl bg-orange-500 px-8 shadow-sm transition-all hover:bg-orange-600"
+                                                >
+                                                    {changingPassword ? (
+                                                        <>
+                                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />{' '}
+                                                            Memperbarui...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Lock className="mr-2 h-4 w-4" />{' '}
+                                                            Perbarui Password
+                                                        </>
+                                                    )}
+                                                </Button>
+                                            </div>
+                                        </form>
+                                    </CardContent>
+                                </Card>
+                            </TabsContent>
+
+                            {/* TAB: KARTU MEMBER */}
+                            <TabsContent
+                                value="card"
+                                className="animate-in duration-300 fade-in-50"
+                            >
+                                <Card className="border-none shadow-md">
+                                    <CardHeader className="pb-4">
+                                        <CardTitle className="text-lg font-bold">
+                                            Kartu Member Digital
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="flex flex-col items-center py-4">
+                                            <MemberCard member={member} />
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </TabsContent>
+                        </Tabs>
+                    </div>
+                </div>
             </div>
         </AppLayout>
     );

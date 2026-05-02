@@ -1,7 +1,7 @@
 // resources/js/Pages/Member/Transactions.tsx
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -27,7 +27,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import MemberLayout from '@/layouts/MemberLayout';
 import { Head, router } from '@inertiajs/react';
 import {
     AlertCircle,
@@ -38,6 +37,7 @@ import {
     Eye,
     FileText,
     Filter,
+    History,
     Landmark,
     Printer,
     RefreshCw,
@@ -111,19 +111,23 @@ export default function MemberTransactions({
     const getStatusBadge = (status) => {
         const statusMap = {
             completed: {
-                bg: 'bg-green-100',
-                text: 'text-green-800',
+                label: 'Berhasil',
+                cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
                 icon: CheckCircle,
             },
             pending: {
-                bg: 'bg-yellow-100',
-                text: 'text-yellow-800',
+                label: 'Menunggu',
+                cls: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
                 icon: Clock,
             },
-            failed: { bg: 'bg-red-100', text: 'text-red-800', icon: XCircle },
+            failed: { 
+                label: 'Gagal',
+                cls: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200', 
+                icon: XCircle 
+            },
             expired: {
-                bg: 'bg-gray-100',
-                text: 'text-gray-800',
+                label: 'Kedaluwarsa',
+                cls: 'bg-slate-50 text-slate-700 ring-1 ring-slate-200',
                 icon: AlertCircle,
             },
         };
@@ -132,433 +136,331 @@ export default function MemberTransactions({
         const Icon = s.icon;
 
         return (
-            <Badge className={`${s.bg} ${s.text} border-0`}>
-                <Icon className="mr-1 h-3 w-3" />
-                {status.charAt(0).toUpperCase() + status.slice(1)}
-            </Badge>
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${s.cls}`}>
+                <Icon className="h-3 w-3" />
+                {s.label}
+            </span>
         );
     };
 
     const getPaymentIcon = (method) => {
         switch (method) {
             case 'midtrans':
-                return <CreditCard className="h-4 w-4" />;
+                return <CreditCard className="h-3.5 w-3.5" />;
             case 'cash':
-                return <Wallet className="h-4 w-4" />;
+                return <Wallet className="h-3.5 w-3.5" />;
             case 'transfer':
-                return <Landmark className="h-4 w-4" />;
+                return <Landmark className="h-3.5 w-3.5" />;
             case 'qris':
-                return <Smartphone className="h-4 w-4" />;
+                return <Smartphone className="h-3.5 w-3.5" />;
             default:
-                return <Wallet className="h-4 w-4" />;
+                return <Wallet className="h-3.5 w-3.5" />;
         }
     };
 
     return (
-        <AppLayout title="Transaction History" member={member}>
-            <Head title="Transaction History" />
+        <AppLayout
+            title="Riwayat Transaksi"
+            member={member}
+            breadcrumbs={[
+                { title: 'Dashboard', href: '/member/dashboard' },
+                { title: 'Riwayat Transaksi', href: '/member/transactions' },
+            ]}
+        >
+            <Head title="Riwayat Transaksi" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
-                {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <h1 className="text-2xl font-bold">
-                            Transaction History
-                        </h1>
-                        <p className="text-gray-600 dark:text-gray-400">
-                            View all your payment transactions
-                        </p>
+            <div className="flex flex-col gap-6 p-4 md:p-6">
+                {/* ── Header ── */}
+                <div className="flex flex-col gap-1">
+                    <h1 className="text-xl font-bold tracking-tight">
+                        Riwayat Transaksi 🧾
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        Pantau semua aktivitas pembayaran dan transaksi Anda di sini.
+                    </p>
+                </div>
+
+                {/* ── Summary Stats ── */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {[
+                        {
+                            label: 'Total Transaksi',
+                            value: summary.total_transactions,
+                            icon: History,
+                            iconColor: 'text-violet-500',
+                            iconBg: 'bg-violet-50',
+                            accent: '#8b5cf6'
+                        },
+                        {
+                            label: 'Total Pengeluaran',
+                            value: summary.total_spent_formatted,
+                            icon: Wallet,
+                            iconColor: 'text-emerald-500',
+                            iconBg: 'bg-emerald-50',
+                            accent: '#10b981'
+                        },
+                        {
+                            label: 'Transaksi Terakhir',
+                            value: summary.last_transaction || '-',
+                            icon: Clock,
+                            iconColor: 'text-sky-500',
+                            iconBg: 'bg-sky-50',
+                            accent: '#0ea5e9'
+                        },
+                    ].map((card) => (
+                        <div key={card.label} className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
+                            <div className="absolute inset-x-0 top-0 h-0.5 rounded-t-2xl" style={{ backgroundColor: card.accent }} />
+                            <div className="flex items-start justify-between">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{card.label}</p>
+                                <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${card.iconBg}`}>
+                                    <card.icon className={`h-4 w-4 ${card.iconColor}`} />
+                                </span>
+                            </div>
+                            <div>
+                                <p className="text-xl font-bold tabular-nums leading-none">{card.value}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                {/* ── Filters ── */}
+                <div className="rounded-2xl border bg-card p-5 shadow-sm">
+                    <div className="mb-4 flex items-center gap-2">
+                        <Filter className="h-4 w-4 text-muted-foreground" />
+                        <p className="text-sm font-semibold">Filter Transaksi</p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">Rentang Tanggal</Label>
+                            <div className="flex items-center gap-2">
+                                <Input
+                                    type="date"
+                                    value={dateRange.start}
+                                    onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
+                                    className="h-9 text-xs"
+                                />
+                                <span className="text-muted-foreground">-</span>
+                                <Input
+                                    type="date"
+                                    value={dateRange.end}
+                                    onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
+                                    className="h-9 text-xs"
+                                />
+                            </div>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">Jenis Transaksi</Label>
+                            <Select value={type} onValueChange={setType}>
+                                <SelectTrigger className="h-9 text-xs">
+                                    <SelectValue placeholder="Semua Jenis" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Semua Jenis</SelectItem>
+                                    <SelectItem value="member_registration">Pendaftaran</SelectItem>
+                                    <SelectItem value="member_renewal">Perpanjangan</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">Cari Kode</Label>
+                            <form onSubmit={handleSearch} className="flex gap-2">
+                                <Input
+                                    placeholder="Contoh: TX-..."
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    className="h-9 text-xs"
+                                />
+                                <Button type="submit" size="sm" className="h-9 bg-orange-600 hover:bg-orange-700">
+                                    <Search className="h-3.5 w-3.5" />
+                                </Button>
+                            </form>
+                        </div>
+                        <div className="flex items-end gap-2">
+                            <Button variant="outline" size="sm" onClick={resetFilter} className="h-9 flex-1 text-xs">
+                                <RefreshCw className="mr-1.5 h-3 w-3" />
+                                Reset
+                            </Button>
+                            <Button size="sm" onClick={applyFilter} className="h-9 flex-1 bg-orange-600 hover:bg-orange-700 text-xs">
+                                <Filter className="mr-1.5 h-3 w-3" />
+                                Terapkan
+                            </Button>
+                        </div>
                     </div>
                 </div>
 
-                {/* Summary Cards */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <Card>
-                        <CardContent className="p-6">
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                Total Transactions
-                            </p>
-                            <p className="text-2xl font-bold">
-                                {summary.total_transactions}
-                            </p>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardContent className="p-6">
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                Total Spent
-                            </p>
-                            <p className="text-2xl font-bold text-green-600">
-                                {summary.total_spent_formatted}
-                            </p>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardContent className="p-6">
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                Last Transaction
-                            </p>
-                            <p className="text-2xl font-bold">
-                                {summary.last_transaction || '-'}
-                            </p>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                {/* Filter Section */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-lg">
-                            <Filter className="h-5 w-5" />
-                            Filter Transactions
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-4">
-                            {/* Date Range */}
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <Label>Start Date</Label>
-                                    <Input
-                                        type="date"
-                                        value={dateRange.start}
-                                        onChange={(e) =>
-                                            setDateRange({
-                                                ...dateRange,
-                                                start: e.target.value,
-                                            })
-                                        }
-                                    />
-                                </div>
-                                <div>
-                                    <Label>End Date</Label>
-                                    <Input
-                                        type="date"
-                                        value={dateRange.end}
-                                        onChange={(e) =>
-                                            setDateRange({
-                                                ...dateRange,
-                                                end: e.target.value,
-                                            })
-                                        }
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Type and Search */}
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <Label>Transaction Type</Label>
-                                    <Select
-                                        value={type}
-                                        onValueChange={setType}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="All Types" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">
-                                                All Types
-                                            </SelectItem>
-                                            <SelectItem value="member_registration">
-                                                Registration
-                                            </SelectItem>
-                                            <SelectItem value="member_renewal">
-                                                Renewal
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div>
-                                    <Label>Search</Label>
-                                    <form
-                                        onSubmit={handleSearch}
-                                        className="flex gap-2"
-                                    >
-                                        <Input
-                                            placeholder="Transaction code..."
-                                            value={search}
-                                            onChange={(e) =>
-                                                setSearch(e.target.value)
-                                            }
-                                        />
-                                        <Button type="submit" size="icon">
-                                            <Search className="h-4 w-4" />
-                                        </Button>
-                                    </form>
-                                </div>
-                            </div>
-
-                            {/* Action Buttons */}
-                            <div className="flex justify-end gap-2">
-                                <Button variant="outline" onClick={resetFilter}>
-                                    <RefreshCw className="mr-2 h-4 w-4" />
-                                    Reset
-                                </Button>
-                                <Button onClick={applyFilter}>
-                                    <Filter className="mr-2 h-4 w-4" />
-                                    Apply Filter
-                                </Button>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Transactions Table */}
-                <Card>
-                    <CardContent className="p-0">
-                        <div className="overflow-x-auto">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Date & Time</TableHead>
-                                        <TableHead>Transaction Code</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead>Payment Method</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead className="text-right">
-                                            Amount
-                                        </TableHead>
-                                        <TableHead className="text-center">
-                                            Action
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {transactions.data.length > 0 ? (
-                                        transactions.data.map((tx) => (
-                                            <TableRow key={tx.id}>
-                                                <TableCell className="whitespace-nowrap">
-                                                    <div className="font-medium">
-                                                        {tx.date}
-                                                    </div>
-                                                    <div className="text-xs text-gray-500">
-                                                        {tx.time}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="font-mono text-sm">
-                                                    {tx.code}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge variant="outline">
-                                                        {tx.type_label}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <div className="flex items-center gap-2">
-                                                        {getPaymentIcon(
-                                                            tx.payment_method_raw,
-                                                        )}
-                                                        <span>
-                                                            {tx.payment_method}
-                                                        </span>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>
-                                                    {getStatusBadge(tx.status)}
-                                                </TableCell>
-                                                <TableCell className="text-right font-semibold whitespace-nowrap">
-                                                    {tx.amount_formatted}
-                                                </TableCell>
-                                                <TableCell className="text-center">
-                                                    <div className="flex justify-center gap-2">
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            onClick={() =>
-                                                                viewDetail(tx)
-                                                            }
-                                                        >
-                                                            <Eye className="h-4 w-4" />
-                                                        </Button>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            onClick={() =>
-                                                                downloadInvoice(
-                                                                    tx.id,
-                                                                )
-                                                            }
-                                                        >
-                                                            <Download className="h-4 w-4" />
-                                                        </Button>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    ) : (
-                                        <TableRow>
-                                            <TableCell
-                                                colSpan={7}
-                                                className="py-8 text-center text-gray-500"
-                                            >
-                                                No transactions found
+                {/* ── Transactions List ── */}
+                <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader className="bg-muted/30">
+                                <TableRow className="hover:bg-transparent border-b">
+                                    <TableHead className="h-10 text-[10px] font-bold uppercase tracking-wider">Tanggal</TableHead>
+                                    <TableHead className="h-10 text-[10px] font-bold uppercase tracking-wider">Kode</TableHead>
+                                    <TableHead className="h-10 text-[10px] font-bold uppercase tracking-wider">Tipe</TableHead>
+                                    <TableHead className="h-10 text-[10px] font-bold uppercase tracking-wider">Metode</TableHead>
+                                    <TableHead className="h-10 text-[10px] font-bold uppercase tracking-wider">Status</TableHead>
+                                    <TableHead className="h-10 text-right text-[10px] font-bold uppercase tracking-wider">Total</TableHead>
+                                    <TableHead className="h-10 text-center text-[10px] font-bold uppercase tracking-wider">Aksi</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {transactions.data.length > 0 ? (
+                                    transactions.data.map((tx) => (
+                                        <TableRow key={tx.id} className="hover:bg-muted/30 transition-colors border-b last:border-0">
+                                            <TableCell className="py-3">
+                                                <div className="text-xs font-semibold">{tx.date}</div>
+                                                <div className="text-[10px] text-muted-foreground">{tx.time}</div>
+                                            </TableCell>
+                                            <TableCell className="py-3">
+                                                <span className="font-mono text-[11px] bg-muted px-1.5 py-0.5 rounded leading-none">{tx.code}</span>
+                                            </TableCell>
+                                            <TableCell className="py-3">
+                                                <span className="text-xs font-medium text-muted-foreground">{tx.type_label}</span>
+                                            </TableCell>
+                                            <TableCell className="py-3">
+                                                <div className="flex items-center gap-1.5 text-xs">
+                                                    <span className="text-muted-foreground">{getPaymentIcon(tx.payment_method_raw)}</span>
+                                                    <span>{tx.payment_method}</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="py-3">
+                                                {getStatusBadge(tx.status)}
+                                            </TableCell>
+                                            <TableCell className="py-3 text-right">
+                                                <span className="text-sm font-bold tabular-nums">{tx.amount_formatted}</span>
+                                            </TableCell>
+                                            <TableCell className="py-3 text-center">
+                                                <div className="flex justify-center gap-1">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-orange-600 hover:bg-orange-50"
+                                                        onClick={() => viewDetail(tx)}
+                                                    >
+                                                        <Eye className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-sky-600 hover:bg-sky-50"
+                                                        onClick={() => downloadInvoice(tx.id)}
+                                                    >
+                                                        <Download className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={7} className="py-12 text-center">
+                                            <div className="flex flex-col items-center justify-center text-muted-foreground">
+                                                <History className="h-10 w-10 opacity-10 mb-2" />
+                                                <p className="text-sm font-medium">Tidak ada transaksi ditemukan</p>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+
+                    {/* ── Pagination ── */}
+                    {transactions.links && transactions.links.length > 3 && (
+                        <div className="border-t px-6 py-4 flex items-center justify-between bg-muted/10">
+                            <p className="text-xs text-muted-foreground font-medium">
+                                Menampilkan <span className="text-foreground">{transactions.from || 0}</span> - <span className="text-foreground">{transactions.to || 0}</span> dari <span className="text-foreground">{transactions.total}</span> transaksi
+                            </p>
+                            <div className="flex gap-1">
+                                {transactions.links.map((link, i) => (
+                                    <Button
+                                        key={i}
+                                        variant={link.active ? 'default' : 'outline'}
+                                        size="sm"
+                                        onClick={() => link.url && router.get(link.url)}
+                                        disabled={!link.url}
+                                        className={`h-8 min-w-[32px] px-2 text-[11px] ${
+                                            link.active ? 'bg-orange-600 hover:bg-orange-700' : ''
+                                        }`}
+                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                                    />
+                                ))}
+                            </div>
                         </div>
+                    )}
+                </div>
 
-                        {/* Pagination */}
-                        {transactions.links &&
-                            transactions.links.length > 3 && (
-                                <div className="border-t p-4">
-                                    <div className="flex flex-wrap justify-center gap-1">
-                                        {transactions.links.map((link, i) => (
-                                            <Button
-                                                key={i}
-                                                variant={
-                                                    link.active
-                                                        ? 'default'
-                                                        : 'outline'
-                                                }
-                                                size="sm"
-                                                onClick={() =>
-                                                    link.url &&
-                                                    router.get(link.url)
-                                                }
-                                                disabled={!link.url}
-                                                className={
-                                                    !link.url
-                                                        ? 'cursor-not-allowed opacity-50'
-                                                        : ''
-                                                }
-                                                dangerouslySetInnerHTML={{
-                                                    __html: link.label,
-                                                }}
-                                            />
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                    </CardContent>
-                </Card>
-
-                {/* Transaction Detail Modal */}
+                {/* ── Detail Modal ── */}
                 <Dialog open={showDetail} onOpenChange={setShowDetail}>
-                    <DialogContent className="max-w-2xl">
-                        <DialogHeader>
-                            <DialogTitle className="flex items-center gap-2">
-                                <FileText className="h-5 w-5" />
-                                Transaction Details
-                            </DialogTitle>
+                    <DialogContent className="max-w-md p-0 overflow-hidden rounded-2xl border-0 shadow-2xl">
+                        <DialogHeader className="bg-slate-900 text-white p-6">
+                            <div className="flex items-center justify-between">
+                                <DialogTitle className="flex items-center gap-2 text-lg font-bold">
+                                    <FileText className="h-5 w-5 text-orange-400" />
+                                    Detail Transaksi
+                                </DialogTitle>
+                                {selectedTransaction && getStatusBadge(selectedTransaction.status)}
+                            </div>
                         </DialogHeader>
 
                         {selectedTransaction && (
-                            <div className="space-y-4">
-                                {/* Header Info */}
-                                <div className="flex items-start justify-between">
-                                    <div>
-                                        <p className="text-sm text-gray-500">
-                                            Transaction Code
-                                        </p>
-                                        <p className="font-mono font-semibold">
-                                            {selectedTransaction.code}
-                                        </p>
-                                    </div>
-                                    {getStatusBadge(selectedTransaction.status)}
+                            <div className="p-6 space-y-6">
+                                <div className="flex flex-col items-center justify-center py-4 bg-muted/30 rounded-2xl border border-dashed">
+                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-1">Total Pembayaran</p>
+                                    <p className="text-3xl font-black text-foreground tabular-nums">{selectedTransaction.amount_formatted}</p>
+                                    <p className="mt-2 font-mono text-[10px] bg-white px-2 py-1 rounded-full border shadow-sm">{selectedTransaction.code}</p>
                                 </div>
 
-                                <Separator />
-
-                                {/* Transaction Info */}
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <p className="text-sm text-gray-500">
-                                            Date & Time
-                                        </p>
-                                        <p className="font-medium">
-                                            {selectedTransaction.datetime}
-                                        </p>
+                                <div className="grid grid-cols-2 gap-y-4 gap-x-6 text-sm">
+                                    <div className="space-y-1">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Tanggal & Waktu</p>
+                                        <p className="font-semibold">{selectedTransaction.datetime}</p>
                                     </div>
-                                    <div>
-                                        <p className="text-sm text-gray-500">
-                                            Type
-                                        </p>
-                                        <Badge variant="outline">
-                                            {selectedTransaction.type_label}
-                                        </Badge>
+                                    <div className="space-y-1">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Jenis</p>
+                                        <p className="font-semibold">{selectedTransaction.type_label}</p>
                                     </div>
-                                    <div>
-                                        <p className="text-sm text-gray-500">
-                                            Payment Method
-                                        </p>
-                                        <div className="mt-1 flex items-center gap-2">
-                                            {getPaymentIcon(
-                                                selectedTransaction.payment_method_raw,
-                                            )}
-                                            <span>
-                                                {
-                                                    selectedTransaction.payment_method
-                                                }
-                                            </span>
+                                    <div className="space-y-1">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Metode</p>
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="text-muted-foreground">{getPaymentIcon(selectedTransaction.payment_method_raw)}</span>
+                                            <span className="font-semibold">{selectedTransaction.payment_method}</span>
                                         </div>
                                     </div>
-                                    <div>
-                                        <p className="text-sm text-gray-500">
-                                            Amount
-                                        </p>
-                                        <p className="text-xl font-bold text-green-600">
-                                            {
-                                                selectedTransaction.amount_formatted
-                                            }
-                                        </p>
+                                    <div className="space-y-1">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Member</p>
+                                        <p className="font-semibold">{member.name}</p>
+                                        <p className="text-[10px] font-mono text-muted-foreground">{member.member_code}</p>
                                     </div>
                                 </div>
 
-                                {/* Member Info */}
-                                <div className="rounded-lg bg-gray-50 p-4 dark:bg-gray-800">
-                                    <p className="mb-2 font-medium">
-                                        Member Information
-                                    </p>
-                                    <div className="grid grid-cols-2 gap-2 text-sm">
-                                        <div>
-                                            <span className="text-gray-500">
-                                                Name:
-                                            </span>
-                                            <span className="ml-2 font-medium">
-                                                {member.name}
-                                            </span>
-                                        </div>
-                                        <div>
-                                            <span className="text-gray-500">
-                                                Code:
-                                            </span>
-                                            <span className="ml-2 font-mono">
-                                                {member.member_code}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
+                                <Separator className="bg-border/50" />
 
-                                {/* Action Buttons */}
-                                <div className="flex justify-end gap-2 pt-4">
+                                <div className="flex flex-col gap-2">
                                     <Button
-                                        variant="outline"
-                                        onClick={() => setShowDetail(false)}
-                                    >
-                                        Close
-                                    </Button>
-                                    <Button
-                                        onClick={() =>
-                                            downloadInvoice(
-                                                selectedTransaction.id,
-                                            )
-                                        }
+                                        onClick={() => downloadInvoice(selectedTransaction.id)}
+                                        className="w-full bg-orange-600 hover:bg-orange-700 h-10 rounded-xl font-bold"
                                     >
                                         <Download className="mr-2 h-4 w-4" />
-                                        Download Invoice
+                                        Unduh Invoice
                                     </Button>
-                                    <Button
-                                        variant="outline"
-                                        onClick={() => window.print()}
-                                    >
-                                        <Printer className="mr-2 h-4 w-4" />
-                                        Print
-                                    </Button>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Button
+                                            variant="outline"
+                                            onClick={() => window.print()}
+                                            className="h-10 rounded-xl font-semibold"
+                                        >
+                                            <Printer className="mr-2 h-4 w-4" />
+                                            Cetak
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            onClick={() => setShowDetail(false)}
+                                            className="h-10 rounded-xl font-semibold"
+                                        >
+                                            Tutup
+                                        </Button>
+                                    </div>
                                 </div>
                             </div>
                         )}

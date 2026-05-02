@@ -113,6 +113,7 @@ const getNavItems = (
             title: 'Pengaturan',
             href: '/settings',
             icon: Settings,
+            roles: ['admin', 'super-admin'],
         },
     ];
 

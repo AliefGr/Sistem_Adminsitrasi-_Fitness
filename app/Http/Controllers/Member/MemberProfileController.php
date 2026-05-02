@@ -38,6 +38,7 @@ class MemberProfileController extends Controller
                 'gender' => $member->gender,
                 'address' => $member->address,
                 'photo_url' => $member->photo_url,
+                'has_photo' => $member->has_photo,
                 'member_code' => $member->member_code,
                 'join_date' => $member->join_date->isoFormat('DD MMMM YYYY'),
                 'status' => $member->status,
