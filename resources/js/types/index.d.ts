@@ -48,6 +48,12 @@ export interface SharedData {
     quote: { message: string; author: string };
     auth: Auth;
     sidebarOpen: boolean;
+    flash: {
+        success?: string;
+        error?: string;
+        info?: string;
+        message?: string;
+    };
     [key: string]: unknown;
 }
 
@@ -60,5 +66,16 @@ export interface User {
     two_factor_enabled?: boolean;
     created_at: string;
     updated_at: string;
+    roles?: string[];
+    permissions?: string[];
     [key: string]: unknown; // This allows for additional properties...
+}
+
+// ===== Global Ziggy route() helper =====
+declare global {
+    function route(
+        name: string,
+        params?: Record<string, string | number | boolean> | string | number | (string | number)[],
+        absolute?: boolean
+    ): string;
 }

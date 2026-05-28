@@ -16,6 +16,7 @@ class MemberCheckin extends Model
         'card_number',
         'check_in_time',
         'notes',
+        'workout_schedule_id',
     ];
 
     protected $casts = [
@@ -31,6 +32,11 @@ class MemberCheckin extends Model
     public function staff()
     {
         return $this->belongsTo(User::class, 'staff_id');
+    }
+
+    public function workoutSchedule()
+    {
+        return $this->belongsTo(WorkoutSchedule::class);
     }
 
     // Method untuk Inertia

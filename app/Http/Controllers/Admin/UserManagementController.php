@@ -26,9 +26,12 @@ class UserManagementController extends Controller
 
     public function index(Request $request)
     {
-        $query = User::with('roles')
-            // Hanya tampilkan admin & kasir, bukan member/super-admin
-            ->whereHas('roles', fn($q) => $q->whereIn('name', ['admin', 'kasir']));
+        $query = User::with('roles');
+
+        // Jika tidak sedang mencari atau filter role tertentu, default sembunyikan role member & super-admin
+        if (!$request->filled('search') && (!$request->filled('role') || $request->role === 'all')) {
+            $query->whereHas('roles', fn($q) => $q->whereIn('name', ['admin', 'kasir']));
+        }
 
         if ($request->filled('role') && $request->role !== 'all') {
             $query->role($request->role);

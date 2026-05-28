@@ -80,6 +80,27 @@ class Member extends Model
         return $this->hasMany(MemberCheckin::class);
     }
 
+    // Workout / Forward Chaining relationships
+    public function fitnessProfile()
+    {
+        return $this->hasOne(MemberFitnessProfile::class);
+    }
+
+    public function workoutSchedules()
+    {
+        return $this->hasMany(WorkoutSchedule::class);
+    }
+
+    public function activeWorkoutSchedule()
+    {
+        return $this->hasOne(WorkoutSchedule::class)->where('status', 'aktif')->latest();
+    }
+
+    public function workoutLogs()
+    {
+        return $this->hasMany(WorkoutLog::class);
+    }
+
     public function canCheckIn(): bool
     {
         return $this->isActive() && !$this->isExpired();

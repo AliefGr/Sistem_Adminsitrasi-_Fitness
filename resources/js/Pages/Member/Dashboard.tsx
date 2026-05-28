@@ -8,10 +8,12 @@ import { Head, Link } from '@inertiajs/react';
 import { 
     Activity,
     Calendar, 
+    CalendarDays,
     CheckCircle, 
     Clock, 
     CreditCard, 
     Download,
+    Dumbbell,
     QrCode, 
     RefreshCw, 
     TrendingUp,
@@ -170,6 +172,32 @@ export default function MemberDashboard({
                         accent="#0ea5e9"
                     />
                 </div>
+
+                {/* ── Workout CTA Banner ── */}
+                <Link href="/member/workout" className="group block">
+                    <div className="relative flex items-center justify-between overflow-hidden rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-600 to-purple-700 p-5 shadow-sm transition-all hover:shadow-md dark:border-violet-800">
+                        <div className="flex items-center gap-4">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+                                <Dumbbell className="h-6 w-6 text-white" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-bold text-white">Jadwal Latihan Fitness</p>
+                                <p className="mt-0.5 text-xs text-violet-200">
+                                    Program latihan personal berbasis Forward Chaining AI
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="rounded-xl bg-white/20 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm group-hover:bg-white/30 transition-colors">
+                                Lihat Program
+                            </span>
+                            <ArrowRight className="h-4 w-4 text-white/70" />
+                        </div>
+                        {/* Decorative circles */}
+                        <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/5" />
+                        <div className="absolute -right-2 -bottom-6 h-16 w-16 rounded-full bg-white/5" />
+                    </div>
+                </Link>
 
                 {/* ── Main Content Grid ── */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">

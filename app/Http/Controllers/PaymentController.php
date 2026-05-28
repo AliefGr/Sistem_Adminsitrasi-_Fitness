@@ -226,12 +226,9 @@ class PaymentController extends Controller
             DB::commit();
             
             // Redirect to success page
-            return Inertia::render('Payment/Success', [
-                'transaction' => $transaction,
-                'payable' => $payable,
-                'payment_method' => 'cash',
-                'message' => 'Pembayaran cash berhasil diproses!',
-            ]);
+            return redirect()->route('payment.success', [
+                'transaction' => $transaction->id,
+            ])->with('message', 'Pembayaran cash berhasil diproses!');
             
         } catch (\Exception $e) {
             DB::rollBack();
@@ -688,19 +685,38 @@ public function handleCallback(Request $request)
      */
     private function handlePaymentFailed($transaction, $payable, $request)
     {
-        $transaction->update([
-            'status' => 'failed',
-            'gateway_response' => json_encode($request->all()),
-        ]);
-        
-        // Update payable status if needed
-        if ($transaction->type == 'member_registration') {
-            $payable->update(['payment_status' => 'failed']);
+        DB::beginTransaction();
+        try {
+            $transaction->update([
+                'status' => 'failed',
+                'gateway_response' => json_encode($request->all()),
+            ]);
+
+            // Jika pendaftaran member baru dibatalkan/gagal, hapus data "draft" member & usernya
+            if ($transaction->type == 'member_registration' && $payable) {
+                $user = $payable->user;
+                $payable->delete(); // Ini akan men-set null member_id di transaksi (karena FK set null)
+                if ($user) {
+                    $user->delete();
+                }
+                Log::info('Member registration data cleaned up due to payment failure', ['transaction_id' => $transaction->id]);
+            }
+
+            // Jika kunjungan harian dibatalkan/gagal, hapus datanya
+            if ($transaction->type == 'daily_visitor' && $payable) {
+                $payable->delete();
+                Log::info('Daily visitor data cleaned up due to payment failure', ['transaction_id' => $transaction->id]);
+            }
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Error cleaning up failed payment data: ' . $e->getMessage());
         }
-        
+
         Log::info('Payment failed:', [
             'transaction_id' => $transaction->id,
-            'status' => $request->transaction_status,
+            'status' => $request->transaction_status ?? 'unknown',
         ]);
     }
     

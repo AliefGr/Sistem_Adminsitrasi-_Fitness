@@ -52,7 +52,7 @@ class DailyVisitorController extends Controller
         ]);
     }
 
-public function checkIn(Request $request)
+public function store(Request $request)
 {
     $validated = $request->validate([
         'visitor_name' => 'required|string|max:100',
@@ -92,7 +92,7 @@ public function checkIn(Request $request)
     } catch (\Exception $e) {
         Log::error('Daily visitor error: ' . $e->getMessage());
         return redirect()->route('kasir.index', ['tab' => 'daily'])
-            ->with('error', 'Gagal check-in: ' . $e->getMessage())
+            ->with('error', 'Gagal transaksi: ' . $e->getMessage())
             ->withInput();
     }
 }

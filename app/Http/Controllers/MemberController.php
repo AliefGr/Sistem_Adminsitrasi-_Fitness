@@ -108,9 +108,30 @@ class MemberController extends Controller
             'ids.*' => 'exists:members,id',
         ]);
 
-        Member::whereIn('id', $request->ids)->delete();
+        try {
+            $members = Member::whereIn('id', $request->ids)->get();
 
-        return redirect()->back()->with('success', count($request->ids) . ' members deleted successfully.');
+            foreach ($members as $member) {
+                // Delete files
+                if ($member->qr_code_path && Storage::disk('public')->exists($member->qr_code_path)) {
+                    Storage::disk('public')->delete($member->qr_code_path);
+                }
+                if ($member->photo && Storage::disk('public')->exists($member->photo)) {
+                    Storage::disk('public')->delete($member->photo);
+                }
+
+                $user = $member->user;
+                $member->delete();
+
+                if ($user) {
+                    $user->delete();
+                }
+            }
+
+            return redirect()->back()->with('success', count($request->ids) . ' member dan akun user berhasil dihapus.');
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Gagal menghapus beberapa member: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -281,11 +302,19 @@ class MemberController extends Controller
                 Storage::disk('public')->delete($member->photo);
             }
 
+            // Simpan reference ke user sebelum member dihapus
+            $user = $member->user;
+
             $member->delete();
 
-            return back()->with('success', 'Member deleted successfully');
+            // Hapus akun user jika ada
+            if ($user) {
+                $user->delete();
+            }
+
+            return back()->with('success', 'Member dan akun user berhasil dihapus');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to delete member: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menghapus member: ' . $e->getMessage());
         }
     }
 }

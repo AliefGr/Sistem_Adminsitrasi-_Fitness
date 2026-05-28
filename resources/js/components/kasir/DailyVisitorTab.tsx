@@ -129,11 +129,11 @@ export default function DailyVisitorTab({
         const randPart = Math.floor(100000 + Math.random() * 900000);
         const generatedReceipt = `VIS-${datePart}-${randPart}`;
 
-        post(route('daily-visitors.checkin'), {
+        post(route('daily-visitors.store'), {
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
-                toast.success('Pengunjung berhasil didaftarkan!');
+                toast.success('Transaksi berhasil!');
                 setLastSuccess({
                     name: submittedName,
                     type: submittedPlan?.name ?? 'Visitor',
@@ -275,7 +275,7 @@ export default function DailyVisitorTab({
                         </div>
                         <div className="flex-1">
                             <p className="font-semibold">
-                                ✅ {lastSuccess.name} berhasil didaftarkan!
+                                ✅ {lastSuccess.name} berhasil bayar!
                             </p>
                             <p className="text-sm text-gray-600">
                                 {lastSuccess.type} Pass · {lastSuccess.price}
@@ -527,7 +527,7 @@ export default function DailyVisitorTab({
                 {processing
                     ? '⏳ Memproses...'
                     : selectedPlan
-                      ? `Daftarkan · ${selectedPlan.name} Pass · Rp ${selectedPlan.price.toLocaleString('id-ID')}`
+                      ? `Bayar Sekarang · ${selectedPlan.name} Pass · Rp ${selectedPlan.price.toLocaleString('id-ID')}`
                       : 'Pilih Tipe Pengunjung'}
             </Button>
 
@@ -612,9 +612,9 @@ export default function DailyVisitorTab({
                             <p className="font-semibold text-muted-foreground">
                                 Belum ada pengunjung hari ini
                             </p>
-                            <p className="mt-1 text-sm text-muted-foreground">
+                            {/* <p className="mt-1 text-sm text-muted-foreground">
                                 Daftarkan pengunjung pertama menggunakan form di atas
-                            </p>
+                            </p> */}
                         </div>
                     ) : (
                         <div className="max-h-60 space-y-2 overflow-y-auto">
@@ -667,7 +667,7 @@ export default function DailyVisitorTab({
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
                             <CheckCircle className="h-5 w-5 text-orange-500" />
-                            Konfirmasi Daftar Pengunjung
+                            Konfirmasi Bayar Pengunjung
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>
                             <div className="space-y-3 pt-2">
@@ -699,7 +699,7 @@ export default function DailyVisitorTab({
                             onClick={handleConfirmSubmit}
                             style={{ backgroundColor: BRAND.primary, color: 'black' }}
                         >
-                            Ya, Daftarkan
+                            Ya, Bayar Sekarang
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

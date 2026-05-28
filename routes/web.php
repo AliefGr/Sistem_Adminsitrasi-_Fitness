@@ -3,12 +3,16 @@
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EmailTemplateController;
+use App\Http\Controllers\Admin\ExerciseController;
+use App\Http\Controllers\Admin\FcRuleController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Admin\WorkoutController as AdminWorkoutController;
 use App\Http\Controllers\DailyVisitorController;
 use App\Http\Controllers\KasirController;
 use App\Http\Controllers\Member\MemberDashboardController;
 use App\Http\Controllers\Member\MemberProfileController;
+use App\Http\Controllers\Member\WorkoutController as MemberWorkoutController;
 use App\Http\Controllers\MemberCardController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberRegistrationController;
@@ -138,11 +142,8 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
 
     // Route::post('/members/{member}/check-in', [MemberScanController::class, 'checkIn']);
     // Daily Visitors
-    // Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn']);
-    // Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
-    // ->name('daily-visitors.checkin');
-    Route::post('/daily-visitors/checkin', [DailyVisitorController::class, 'checkIn'])
-        ->name('daily-visitors.checkin');
+    Route::post('/daily-visitors/store', [DailyVisitorController::class, 'store'])
+        ->name('daily-visitors.store');
     Route::get('/daily-visitors/statistics', [DailyVisitorController::class, 'statistics'])
         ->name('daily-visitors.statistics');
 
@@ -236,6 +237,19 @@ Route::middleware(['auth', 'role_or_permission:super-admin|view users'])->group(
     Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->middleware('can:edit users')->name('users.reset-password');
     Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->middleware('can:delete users')->name('users.destroy');
     Route::post('/users/bulk-action', [UserManagementController::class, 'bulkAction'])->name('users.bulk-action');
+});
+
+// ===== ADMIN: WORKOUT SCHEDULING (super-admin & admin only) =====
+Route::middleware(['auth', 'role:super-admin|admin'])->prefix('admin')->name('admin.')->group(function () {
+    // Lihat jadwal latihan semua member
+    Route::get('/workout', [AdminWorkoutController::class, 'index'])->name('workout.index');
+    Route::get('/workout/{member}', [AdminWorkoutController::class, 'show'])->name('workout.show');
+
+    // CRUD FC Rules
+    Route::resource('fc-rules', FcRuleController::class);
+
+    // CRUD Exercises
+    Route::resource('exercises', ExerciseController::class);
 });
 
 // SUPER-ADMIN ONLY: Permission Management & Activity Log
@@ -364,8 +378,15 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
         ->name('checkins');
     Route::get('/checkins/{id}', [App\Http\Controllers\Member\MemberCheckinController::class, 'show'])
         ->name('checkins.show');
-    // Route::get('/profile/download-card', [MemberProfileController::class, 'downloadCard'])
-    //     ->name('profile.download-card');
+
+    // ===== WORKOUT SCHEDULING (FORWARD CHAINING) =====
+    Route::prefix('workout')->name('workout.')->group(function () {
+        Route::get('/', [MemberWorkoutController::class, 'index'])->name('index');
+        Route::get('/create', [MemberWorkoutController::class, 'create'])->name('create');
+        Route::post('/', [MemberWorkoutController::class, 'store'])->name('store');
+        Route::post('/mark-done', [MemberWorkoutController::class, 'markDone'])->name('mark-done');
+        Route::post('/skip', [MemberWorkoutController::class, 'skip'])->name('skip');
+    });
 });
 
 
