@@ -42,6 +42,7 @@ interface Stats {
     registration_revenue?: number;
     expired_members: number;
     pending_members: number;
+    pending_transactions?: number;
     today_renewals?: number;
     generated_at?: string;
 }
@@ -269,10 +270,10 @@ export default function KasirIndex() {
                                 tab.id === 'scan'    ? stats.today_member_checkins :
                                 tab.id === 'daily'   ? stats.today_daily_visitors  :
                                 tab.id === 'renew'   ? (stats.expired_members ?? 0):
-                                tab.id === 'pending' ? (stats.pending_members ?? 0):
+                                tab.id === 'pending' ? (stats.pending_transactions ?? stats.pending_members ?? 0):
                                 null;
                             const isAlert   = tab.id === 'renew'   && (stats.expired_members ?? 0) > 0;
-                            const isPending = tab.id === 'pending'  && (stats.pending_members ?? 0) > 0;
+                            const isPending = tab.id === 'pending'  && (stats.pending_transactions ?? stats.pending_members ?? 0) > 0;
                             const isActive  = activeTab === tab.id;
 
                             return (

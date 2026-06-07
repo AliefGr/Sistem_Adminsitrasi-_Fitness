@@ -133,20 +133,25 @@ export default function DailyVisitorTab({
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
-                toast.success('Transaksi berhasil!');
-                setLastSuccess({
-                    name: submittedName,
-                    type: submittedPlan?.name ?? 'Visitor',
-                    price: submittedPlan
-                        ? `Rp ${submittedPlan.price.toLocaleString('id-ID')}`
-                        : '-',
-                    receiptNumber: generatedReceipt,
-                });
-                // Auto-clear setelah 5 detik + auto-focus input kembali
-                setTimeout(() => {
-                    setLastSuccess(null);
-                    nameInputRef.current?.focus();
-                }, 5000);
+                // Hanya tampilkan "Transaksi berhasil" untuk cash
+                // Untuk midtrans, onSuccess = redirect ke checkout (belum benar-benar bayar)
+                if (data.payment_method === 'cash') {
+                    toast.success('Transaksi berhasil!');
+                    setLastSuccess({
+                        name: submittedName,
+                        type: submittedPlan?.name ?? 'Visitor',
+                        price: submittedPlan
+                            ? `Rp ${submittedPlan.price.toLocaleString('id-ID')}`
+                            : '-',
+                        receiptNumber: generatedReceipt,
+                    });
+                    // Auto-clear setelah 5 detik + auto-focus input kembali
+                    setTimeout(() => {
+                        setLastSuccess(null);
+                        nameInputRef.current?.focus();
+                    }, 5000);
+                }
+                // Untuk midtrans — halaman akan redirect otomatis ke checkout
             },
             onError: (errors) =>
                 toast.error(

@@ -81,6 +81,9 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     Route::post('/kasir/pending/{member}/confirm-cash', [KasirController::class, 'confirmPendingCash'])->name('kasir.confirm-pending-cash');
     Route::post('/kasir/pending/{member}/cancel', [KasirController::class, 'cancelPending'])->name('kasir.cancel-pending');
     Route::post('/kasir/pending/{member}/regenerate-token', [KasirController::class, 'regenerateToken'])->name('kasir.regenerate-token');
+    Route::get('/kasir/pending-transactions', [KasirController::class, 'pendingTransactions'])->name('kasir.pending-transactions');
+    Route::post('/kasir/transactions/{transaction}/cancel', [KasirController::class, 'cancelTransaction'])->name('kasir.cancel-transaction');
+    Route::post('/kasir/transactions/{transaction}/confirm-cash', [KasirController::class, 'confirmTransactionCash'])->name('kasir.confirm-transaction-cash');
     // Route::post('/members/scan', [MemberScanController::class, 'scan']);
     Route::get('/scan', [MemberScanController::class, 'index'])->name('scan.index');
     // Scan Member
@@ -98,13 +101,18 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
 
     // Checkout page
     Route::get('/payment/checkout/{transaction}', function (Transaction $transaction) {
+        $transaction->load('member');
         return Inertia::render('Payment/Checkout', [
             'snap_token' => $transaction->snap_token,
             'client_key' => config('services.midtrans.client_key'),
-            'order_id' => $transaction->gateway_order_id,
+            'order_id' => $transaction->gateway_order_id ?? $transaction->transaction_code,
+            'transaction_code' => $transaction->transaction_code,
             'transaction_id' => $transaction->id,
             'type' => $transaction->type,
             'is_production' => config('services.midtrans.is_production', false),
+            'customer_name' => $transaction->customer_name ?? $transaction->member?->name ?? 'Pelanggan',
+            'total_amount' => $transaction->total_amount,
+            'plan_name' => $transaction->plan_name ?? $transaction->type,
         ]);
     })->name('payment.checkout');
     // Status pages
@@ -120,6 +128,10 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Retry payment
     Route::post('/payments/{transaction}/retry', [PaymentController::class, 'retryPayment'])
         ->name('payments.retry');
+
+    // Verify payment status (AJAX polling)
+    Route::get('/payment/{transaction}/verify', [PaymentController::class, 'verifyStatus'])
+        ->name('payment.verify');
 
 
     // ========== PAYMENT HISTORY ==========

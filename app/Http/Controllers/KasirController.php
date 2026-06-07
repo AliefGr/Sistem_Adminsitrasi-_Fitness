@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\WelcomeMemberMail;
 use App\Models\DailyVisitor;
 use App\Models\Member;
 use App\Models\MemberCheckin;
@@ -9,9 +10,13 @@ use App\Models\MembershipPlan;
 use App\Models\RenewalTransaction;
 use App\Models\Invoice;
 use App\Models\Transaction;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
@@ -251,6 +256,7 @@ class KasirController extends Controller
             ->where('status', 'completed')->count();
 
         $pendingMembers = Member::where('status', 'pending')->count();
+        $pendingTransactions = Transaction::where('status', 'pending')->count();
 
         return response()->json([
             'today_member_checkins'  => $todayMemberCheckins,
@@ -262,6 +268,7 @@ class KasirController extends Controller
             'registration_revenue'   => $registrationRevenue,
             'expired_members'        => $expiredMembers,
             'pending_members'        => $pendingMembers,
+            'pending_transactions'   => $pendingTransactions,
             'today_renewals'         => $todayRenewals,
             'generated_at'           => now()->format('H:i:s'),
         ]);
@@ -324,13 +331,64 @@ class KasirController extends Controller
             $member->transactions()
                 ->where('type', 'member_registration')
                 ->where('status', 'pending')
-                ->update(['status' => 'completed', 'paid_at' => now()]);
+                ->update(['status' => 'completed', 'paid_at' => now(), 'payment_method' => 'cash']);
+
+            // Kirim welcome email dengan password baru
+            $emailSent = false;
+            try {
+                $user = $member->user;
+                if ($user) {
+                    $newPassword = Str::random(12);
+                    $user->update(['password' => Hash::make($newPassword)]);
+
+                    $plan = $member->membershipPlan;
+                    $emailData = [
+                        'user' => ['name' => $user->name, 'email' => $user->email],
+                        'password' => $newPassword,
+                        'member' => [
+                            'member_code' => $member->member_code,
+                            'card_number' => $member->card_number,
+                            'membership_expiry' => $member->membership_expiry
+                                ? $member->membership_expiry->format('d F Y')
+                                : '-',
+                            'join_date' => $member->join_date
+                                ? $member->join_date->format('d F Y')
+                                : now()->format('d F Y'),
+                        ],
+                        'membership_plan' => [
+                            'name' => $plan ? $plan->name : 'Member',
+                            'price' => $plan ? 'Rp ' . number_format($plan->price, 0, ',', '.') : '-',
+                            'duration' => $plan ? $plan->duration_days . ' hari' : '-',
+                        ],
+                        'gym_info' => [
+                            'name' => 'Bandy Gym',
+                            'address' => 'Jl. Contoh No. 123, Kota Anda',
+                            'phone' => '(021) 1234-5678',
+                        ],
+                    ];
+
+                    Mail::to($user->email)->send(new WelcomeMemberMail($emailData));
+                    $emailSent = true;
+                    Log::info('✅ Welcome email sent after cash confirmation: ' . $user->email);
+                }
+            } catch (\Exception $e) {
+                Log::error('❌ Failed to send welcome email after cash confirmation: ' . $e->getMessage());
+                // Email gagal tidak boleh rollback transaksi
+            }
 
             \DB::commit();
 
+            $message = "✅ {$member->name} berhasil diaktifkan. Pembayaran cash dikonfirmasi.";
+            if ($emailSent) {
+                $message .= " Email & password login telah dikirim ke {$member->email}.";
+            } else {
+                $message .= " ⚠️ Email gagal dikirim, silakan informasikan akun login secara manual.";
+            }
+
             return response()->json([
                 'success' => true,
-                'message' => "✅ {$member->name} berhasil diaktifkan. Pembayaran cash dikonfirmasi.",
+                'message' => $message,
+                'email_sent' => $emailSent,
             ]);
         } catch (\Exception $e) {
             \DB::rollBack();
@@ -340,7 +398,8 @@ class KasirController extends Controller
     }
 
     /**
-     * Batalkan registrasi member pending
+     * Batalkan registrasi member pending — hapus data member & user secara permanen
+     * Karena member pending belum pernah aktif, datanya tidak berguna.
      */
     public function cancelPending(Member $member)
     {
@@ -350,26 +409,45 @@ class KasirController extends Controller
 
         \DB::beginTransaction();
         try {
-            $member->update([
-                'status'         => 'inactive',
-                'payment_status' => 'failed',
-            ]);
+            $memberName = $member->name;
+            $user = $member->user;
 
+            // 1. Update transaksi terkait → status 'cancelled'
             $member->transactions()
                 ->where('type', 'member_registration')
-                ->where('status', 'pending')
-                ->update(['status' => 'failed']);
+                ->whereIn('status', ['pending', 'failed'])
+                ->update(['status' => 'cancelled']);
+
+            // 2. Hapus foto member dari storage jika ada
+            if ($member->photo && Storage::disk('public')->exists($member->photo)) {
+                Storage::disk('public')->delete($member->photo);
+                Log::info('Deleted member photo: ' . $member->photo);
+            }
+
+            // 3. Hapus QR code jika ada
+            if ($member->qr_code_path && Storage::disk('public')->exists($member->qr_code_path)) {
+                Storage::disk('public')->delete($member->qr_code_path);
+            }
+
+            // 4. Hapus data member
+            $member->delete();
+
+            // 5. Hapus user account (member pending belum pernah login)
+            if ($user) {
+                $user->delete();
+                Log::info('Deleted user account for cancelled registration: ' . $user->email);
+            }
 
             \DB::commit();
 
             return response()->json([
                 'success' => true,
-                'message' => "❌ Registrasi {$member->name} dibatalkan.",
+                'message' => "❌ Registrasi {$memberName} dibatalkan. Data member & akun telah dihapus.",
             ]);
         } catch (\Exception $e) {
             \DB::rollBack();
             \Log::error('Cancel pending error: ' . $e->getMessage());
-            return response()->json(['success' => false, 'message' => 'Gagal membatalkan registrasi.'], 500);
+            return response()->json(['success' => false, 'message' => 'Gagal membatalkan registrasi: ' . $e->getMessage()], 500);
         }
     }
 
@@ -492,6 +570,264 @@ class KasirController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal membuat token pembayaran: ' . $errorMsg,
+            ], 500);
+        }
+    }
+
+    /**
+     * Konfirmasi pembayaran cash untuk SEMUA tipe transaksi pending
+     */
+    public function confirmTransactionCash(Transaction $transaction)
+    {
+        if ($transaction->status !== 'pending') {
+            return response()->json(['success' => false, 'message' => 'Transaksi bukan dalam status pending.'], 422);
+        }
+
+        \DB::beginTransaction();
+        try {
+            // Update transaksi
+            $transaction->update([
+                'status'         => 'completed',
+                'payment_method' => 'cash',
+                'paid_at'        => now(),
+            ]);
+
+            $emailSent = false;
+
+            switch ($transaction->type) {
+                case 'member_registration':
+                    $member = $transaction->member;
+                    if ($member) {
+                        $member->update(['status' => 'active', 'payment_status' => 'paid']);
+
+                        // Kirim welcome email
+                        try {
+                            $user = $member->user;
+                            if ($user) {
+                                $newPassword = Str::random(12);
+                                $user->update(['password' => Hash::make($newPassword)]);
+
+                                $plan = $member->membershipPlan;
+                                Mail::to($user->email)->send(new \App\Mail\WelcomeMemberMail([
+                                    'user'            => ['name' => $user->name, 'email' => $user->email],
+                                    'password'        => $newPassword,
+                                    'member'          => [
+                                        'member_code'       => $member->member_code,
+                                        'card_number'       => $member->card_number,
+                                        'membership_expiry' => $member->membership_expiry?->format('d F Y') ?? '-',
+                                        'join_date'         => $member->join_date?->format('d F Y') ?? now()->format('d F Y'),
+                                    ],
+                                    'membership_plan' => [
+                                        'name'     => $plan?->name ?? 'Member',
+                                        'price'    => $plan ? 'Rp ' . number_format($plan->price, 0, ',', '.') : '-',
+                                        'duration' => $plan ? $plan->duration_days . ' hari' : '-',
+                                    ],
+                                    'gym_info'        => [
+                                        'name'    => 'Bandy Gym',
+                                        'address' => 'Jl. Contoh No. 123, Kota Anda',
+                                        'phone'   => '(021) 1234-5678',
+                                    ],
+                                ]));
+                                $emailSent = true;
+                                Log::info('✅ Welcome email sent (cash confirm): ' . $user->email);
+                            }
+                        } catch (\Exception $e) {
+                            Log::error('❌ Email gagal: ' . $e->getMessage());
+                        }
+                    }
+                    break;
+
+                case 'member_renewal':
+                    $member  = $transaction->member;
+                    $renewal = $transaction->renewalTransaction;
+                    if ($renewal) {
+                        $renewal->update(['status' => 'completed', 'paid_at' => now(), 'payment_method' => 'cash']);
+
+                        if ($member) {
+                            $member->update([
+                                'membership_expiry'  => $renewal->end_date,
+                                'membership_plan_id' => $renewal->membership_plan_id ?? $member->membership_plan_id,
+                                'status'             => 'active',
+                            ]);
+                        }
+
+                        // Update invoice
+                        $invoice = \App\Models\Invoice::where('renewal_transaction_id', $renewal->id)->first();
+                        if ($invoice) {
+                            $invoice->update(['status' => 'paid', 'paid_at' => now()]);
+                        }
+                    }
+                    Log::info('✅ Renewal cash confirmed', ['transaction_id' => $transaction->id]);
+                    break;
+
+                case 'daily_visitor':
+                    $visitor = $transaction->dailyVisitor;
+                    if ($visitor) {
+                        $visitor->update([
+                            'payment_status' => 'paid',
+                            'payment_method' => 'cash',
+                        ]);
+                    }
+                    Log::info('✅ Daily visitor cash confirmed', ['transaction_id' => $transaction->id]);
+                    break;
+            }
+
+            \DB::commit();
+
+            $typeName = match ($transaction->type) {
+                'member_registration' => 'Registrasi member',
+                'member_renewal'      => 'Perpanjangan member',
+                'daily_visitor'       => 'Kunjungan harian',
+                default               => 'Transaksi',
+            };
+
+            $message = "✅ {$typeName} ({$transaction->customer_name}) berhasil dikonfirmasi pembayaran cash.";
+            if ($emailSent) {
+                $message .= " Email & password login telah dikirim.";
+            }
+
+            return response()->json([
+                'success'    => true,
+                'message'    => $message,
+                'email_sent' => $emailSent,
+            ]);
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            Log::error('Confirm transaction cash error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal mengkonfirmasi pembayaran.'], 500);
+        }
+    }
+
+    /**
+     * Semua transaksi pending (registrasi, renewal, daily visitor)
+     */
+    public function pendingTransactions()
+    {
+        $transactions = Transaction::with(['member.membershipPlan', 'dailyVisitor', 'renewalTransaction.plan', 'renewalTransaction.member'])
+            ->where('status', 'pending')
+            ->latest()
+            ->get()
+            ->map(function ($t) {
+                $data = [
+                    'id'                     => $t->id,
+                    'transaction_code'       => $t->transaction_code,
+                    'type'                   => $t->type,
+                    'status'                 => $t->status,
+                    'total_amount'           => $t->total_amount,
+                    'total_amount_formatted' => $t->getFormattedAmount(),
+                    'payment_method'         => $t->payment_method,
+                    'customer_name'          => $t->customer_name,
+                    'customer_email'         => $t->customer_email ?? null,
+                    'snap_token'             => $t->snap_token,
+                    'created_at'             => $t->created_at->format('d M Y H:i'),
+                    'expired_at'             => $t->expired_at?->format('d M Y H:i'),
+                    'checkout_url'           => route('payment.checkout', $t->id),
+                    'member'                 => null,
+                    'daily_visitor'          => null,
+                    'plan_name'              => null,
+                ];
+
+                // Data spesifik per tipe
+                if (in_array($t->type, ['member_registration', 'member_renewal']) && $t->member) {
+                    $data['member'] = [
+                        'id'          => $t->member->id,
+                        'name'        => $t->member->name,
+                        'email'       => $t->member->email,
+                        'phone'       => $t->member->phone,
+                        'member_code' => $t->member->member_code,
+                        'card_number' => $t->member->card_number,
+                        'photo_url'   => $t->member->photo_url,
+                        'status'      => $t->member->status,
+                    ];
+                    $data['plan_name'] = $t->member->membershipPlan?->name ?? '-';
+                }
+
+                // Untuk renewal, ambil info plan baru dari RenewalTransaction
+                if ($t->type === 'member_renewal' && $t->renewalTransaction) {
+                    $data['plan_name'] = $t->renewalTransaction->plan?->name ?? $data['plan_name'];
+                }
+
+                if ($t->type === 'daily_visitor' && $t->dailyVisitor) {
+                    $data['daily_visitor'] = [
+                        'id'           => $t->dailyVisitor->id,
+                        'visitor_name' => $t->dailyVisitor->visitor_name,
+                        'visitor_type' => $t->dailyVisitor->visitor_type,
+                    ];
+                }
+
+                return $data;
+            });
+
+        return response()->json([
+            'success'      => true,
+            'transactions' => $transactions,
+        ]);
+    }
+
+    /**
+     * Batalkan transaksi pending (renewal / daily visitor)
+     * Untuk registrasi, gunakan cancelPending() yang menghapus member + user
+     */
+    public function cancelTransaction(Transaction $transaction)
+    {
+        if ($transaction->status !== 'pending') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Transaksi bukan dalam status pending.',
+            ], 422);
+        }
+
+        \DB::beginTransaction();
+        try {
+            // Update status transaksi
+            $transaction->update(['status' => 'cancelled']);
+
+            // Handle per tipe
+            if ($transaction->type === 'member_registration' && $transaction->member) {
+                // Untuk registrasi: hapus member + user (sama seperti cancelPending)
+                $member = $transaction->member;
+                $user = $member->user;
+
+                if ($member->photo && \Storage::disk('public')->exists($member->photo)) {
+                    \Storage::disk('public')->delete($member->photo);
+                }
+                if ($member->qr_code_path && \Storage::disk('public')->exists($member->qr_code_path)) {
+                    \Storage::disk('public')->delete($member->qr_code_path);
+                }
+
+                $member->delete();
+                if ($user) $user->delete();
+
+                Log::info('Registration cancelled via transaction cancel', ['transaction_id' => $transaction->id]);
+            }
+
+            if ($transaction->type === 'member_renewal') {
+                // Untuk renewal: batalkan RenewalTransaction terkait
+                $renewal = $transaction->renewalTransaction;
+                if ($renewal) {
+                    $renewal->update(['status' => 'cancelled']);
+                }
+                Log::info('Renewal cancelled', ['transaction_id' => $transaction->id]);
+            }
+
+            if ($transaction->type === 'daily_visitor' && $transaction->dailyVisitor) {
+                // Untuk daily visitor: hapus data visitor
+                $transaction->dailyVisitor->delete();
+                Log::info('Daily visitor cancelled', ['transaction_id' => $transaction->id]);
+            }
+
+            \DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => '✅ Transaksi berhasil dibatalkan.',
+            ]);
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            Log::error('Cancel transaction error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membatalkan transaksi: ' . $e->getMessage(),
             ], 500);
         }
     }

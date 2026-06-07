@@ -383,6 +383,8 @@ class PaymentController extends Controller
             'payment_status' => 'paid',
         ]);
 
+        $emailSent = false;
+
         // Kirim welcome email dengan temporary password baru
         try {
             $user = $member->user;
@@ -417,16 +419,22 @@ class PaymentController extends Controller
                 ];
 
                 Mail::to($user->email)->send(new WelcomeMemberMail($emailData));
+                $emailSent = true;
                 Log::info('✅ Welcome email sent after Midtrans payment: ' . $user->email);
             }
         } catch (\Exception $e) {
             Log::error('❌ Failed to send welcome email after payment: ' . $e->getMessage());
-            // Email gagal tidak boleh rollback transaksi
         }
+
+        // Simpan flag email_sent di transaksi agar Success page bisa baca
+        $response = $transaction->gateway_response ?? [];
+        $response['email_sent'] = $emailSent;
+        $transaction->update(['gateway_response' => $response]);
 
         Log::info('Member registration completed:', [
             'member_id' => $member->id,
             'transaction_id' => $transaction->id,
+            'email_sent' => $emailSent,
         ]);
     }
     
@@ -733,20 +741,22 @@ public function success(Transaction $transaction)
         'id' => $transaction->id,
         'code' => $transaction->transaction_code,
         'status' => $transaction->status,
-        'payment_status' => $transaction->payment_status ?? 'N/A',
     ]);
     
-    // Auto-complete jika masih pending
+    // Jika masih pending, cek ke Midtrans API dulu (AMAN, tidak blind auto-complete)
     if ($transaction->status === 'pending') {
-        $this->autoCompleteTransaction($transaction, $transaction->transaction_code);
+        $this->verifyMidtransStatus($transaction);
         $transaction->refresh();
     }
     
     // Get payable
     $payable = $this->getPayableFromTransaction($transaction);
 
-    // Ambil email_sent dari session (dikirim oleh MemberRegistrationController)
+    // Ambil email_sent dari transaksi (disimpan oleh completeMemberRegistration)
     $emailSent = session('email_sent', null);
+    if ($emailSent === null && $transaction->type === 'member_registration') {
+        $emailSent = $transaction->gateway_response['email_sent'] ?? null;
+    }
     
     return Inertia::render('Payment/Success', [
         'transaction' => $transaction,
@@ -755,7 +765,7 @@ public function success(Transaction $transaction)
         'payment_method' => $transaction->payment_method,
         'type' => $transaction->type,
         'title' => 'Pembayaran Berhasil!',
-        'email_sent' => $emailSent, // ✅ null = email sent by Midtrans callback, true/false = cash payment
+        'email_sent' => $emailSent,
     ]);
 }
     
@@ -823,40 +833,59 @@ public function success(Transaction $transaction)
     }
 
 
-    private function autoCompleteTransaction($transaction, $orderId)
-{
-    DB::beginTransaction();
-    try {
-        Log::info('Auto-completing transaction:', [
-            'transaction_id' => $transaction->id,
-            'order_id' => $orderId,
-        ]);
-        
-        $payable = $this->getPayableFromTransaction($transaction);
-        
-        if ($payable) {
-            $transaction->update([
-                'status' => 'completed',
-                'paid_at' => now(),
-                'gateway_transaction_id' => $orderId,
+    /**
+     * Verify payment status via Midtrans API sebelum auto-complete.
+     * Ini AMAN karena hanya complete jika Midtrans konfirmasi settlement/capture.
+     */
+    private function verifyMidtransStatus(Transaction $transaction)
+    {
+        try {
+            $orderId = $transaction->gateway_order_id ?? $transaction->transaction_code;
+            
+            // Cek status ke Midtrans API
+            $status = \Midtrans\Transaction::status($orderId);
+            
+            Log::info('Midtrans status check result:', [
+                'order_id' => $orderId,
+                'transaction_status' => $status->transaction_status ?? 'unknown',
             ]);
             
-            $this->completePayment($transaction, $payable);
+            $txStatus = $status->transaction_status ?? null;
             
-            DB::commit();
-            Log::info('Auto-complete SUCCESS');
-            return true;
+            if (in_array($txStatus, ['settlement', 'capture'])) {
+                // Pembayaran benar-benar sukses di Midtrans → safe to complete
+                DB::beginTransaction();
+                try {
+                    $payable = $this->getPayableFromTransaction($transaction);
+                    if ($payable) {
+                        $transaction->update([
+                            'status' => 'completed',
+                            'paid_at' => now(),
+                            'payment_method' => 'midtrans',
+                            'gateway_transaction_id' => $status->transaction_id ?? $orderId,
+                            'gateway_payment_type' => $status->payment_type ?? null,
+                        ]);
+                        $this->completePayment($transaction, $payable);
+                        DB::commit();
+                        Log::info('✅ Transaction verified and completed via Midtrans API');
+                    } else {
+                        DB::rollBack();
+                    }
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    Log::error('Verify-complete failed: ' . $e->getMessage());
+                }
+            } elseif (in_array($txStatus, ['deny', 'expire', 'cancel'])) {
+                $transaction->update(['status' => 'failed']);
+                Log::info('Transaction marked as failed based on Midtrans API');
+            }
+            // Jika masih 'pending', biarkan tetap pending
+            
+        } catch (\Exception $e) {
+            // Midtrans API gagal (network issue, dll) → biarkan pending, jangan force complete
+            Log::warning('Midtrans status check failed: ' . $e->getMessage());
         }
-        
-        DB::rollBack();
-        return false;
-        
-    } catch (\Exception $e) {
-        DB::rollBack();
-        Log::error('Auto-complete failed: ' . $e->getMessage());
-        return false;
     }
-}
 
 /**
  * Midtrans finish URL (with query params)
@@ -889,12 +918,11 @@ public function retryPayment(Transaction $transaction)
 {
     // Only allow retry for pending transactions
     if ($transaction->status !== 'pending') {
-        return back()->with('error', 'Only pending payments can be retried');
+        return back()->with('error', 'Hanya transaksi pending yang bisa diulang.');
     }
 
     // Check if expired
     if ($transaction->expired_at && $transaction->expired_at->isPast()) {
-        // Extend expiration
         $transaction->update([
             'expired_at' => now()->addHours(24),
         ]);
@@ -904,7 +932,7 @@ public function retryPayment(Transaction $transaction)
     $snapToken = $this->generateMidtransToken($transaction);
 
     if (!$snapToken) {
-        return back()->with('error', 'Failed to generate payment token. Please try again.');
+        return back()->with('error', 'Gagal membuat token pembayaran. Silakan coba lagi.');
     }
 
     // Update transaction
@@ -915,6 +943,36 @@ public function retryPayment(Transaction $transaction)
 
     // Redirect to checkout
     return redirect()->route('payment.checkout', ['transaction' => $transaction->id]);
+}
+
+/**
+ * Verify payment status (AJAX endpoint for frontend polling)
+ */
+public function verifyStatus(Transaction $transaction)
+{
+    // Jika masih pending, cek ke Midtrans
+    if ($transaction->status === 'pending') {
+        $this->verifyMidtransStatus($transaction);
+        $transaction->refresh();
+    }
+
+    $payable = $this->getPayableFromTransaction($transaction);
+
+    return response()->json([
+        'success' => true,
+        'transaction' => [
+            'id' => $transaction->id,
+            'status' => $transaction->status,
+            'type' => $transaction->type,
+            'total_amount' => $transaction->total_amount,
+            'formatted_amount' => 'Rp ' . number_format($transaction->total_amount, 0, ',', '.'),
+            'paid_at' => $transaction->paid_at?->isoFormat('D MMMM YYYY HH:mm'),
+        ],
+        'member' => $payable ? [
+            'name' => $payable->name ?? null,
+            'member_code' => $payable->member_code ?? null,
+        ] : null,
+    ]);
 }
 
 

@@ -22,18 +22,47 @@ export default function Success({
 
     // Toast notifikasi email saat halaman dimuat
     useEffect(() => {
-        if (initialTransaction?.type === 'member_registration') {
-            if (email_sent === true) {
+        const showEmailToast = (sent: boolean | null) => {
+            if (sent === true) {
                 toast.success('✅ Email selamat datang telah dikirim!', {
                     description: `Password login sudah dikirim ke ${initialMember?.email ?? 'email member'}.`,
                     duration: 8000,
                 });
-            } else if (email_sent === false) {
+            } else if (sent === false) {
                 toast.error('⚠️ Gagal mengirim email', {
                     description:
                         'Member berhasil didaftarkan, tapi email password gagal terkirim. Informasikan password secara manual.',
                     duration: 10000,
                 });
+            }
+        };
+
+        if (initialTransaction?.type === 'member_registration') {
+            if (email_sent !== null && email_sent !== undefined) {
+                showEmailToast(email_sent);
+            } else {
+                // Webhook mungkin belum selesai — retry setelah 3 detik
+                const timer = setTimeout(async () => {
+                    try {
+                        const res = await fetch(`/payment/${initialTransaction.id}/verify`, {
+                            headers: { Accept: 'application/json' },
+                        });
+                        const data = await res.json();
+                        const sent = data?.transaction?.gateway_response?.email_sent ?? null;
+                        if (sent !== null) {
+                            showEmailToast(sent);
+                        } else {
+                            // Jika masih null, kemungkinan email sudah terkirim tapi flag belum tersimpan
+                            // Cek status member — jika sudah active, email kemungkinan sudah dikirim
+                            if (data?.transaction?.status === 'completed') {
+                                showEmailToast(true);
+                            }
+                        }
+                    } catch {
+                        // Silent fail — tidak perlu ganggu user
+                    }
+                }, 3000);
+                return () => clearTimeout(timer);
             }
         }
     }, []);
