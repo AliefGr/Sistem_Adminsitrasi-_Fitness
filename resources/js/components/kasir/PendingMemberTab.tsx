@@ -1,6 +1,7 @@
 // resources/js/components/kasir/PendingMemberTab.tsx
 import axios from 'axios';
 import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { route } from 'ziggy-js';
 
@@ -224,27 +225,45 @@ export default function PendingMemberTab() {
     const countByType = (type: string) => transactions.filter((t) => t.type === type).length;
 
     return (
-        <div className="space-y-4">
-            {/* ── Header ── */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 ring-1 ring-amber-200">
-                        <Clock className="h-4 w-4 text-amber-500" />
+        <div className="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
+            {/* Brand Header — konsisten dengan tab lain */}
+            <motion.div
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-xl border bg-card px-5 py-4"
+            >
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 ring-1 ring-amber-100">
+                            <Clock className="h-5 w-5 text-amber-500" />
+                        </div>
+                        <div>
+                            <h1 className="text-xl font-bold">
+                                Transaksi Pending
+                            </h1>
+                            <p className="text-sm text-muted-foreground">
+                                Bandy Gym · Semua transaksi yang belum selesai pembayaran
+                            </p>
+                        </div>
                     </div>
-                    <div>
-                        <h2 className="text-base font-semibold">Transaksi Pending</h2>
-                        <p className="text-xs text-muted-foreground">Semua transaksi yang belum selesai pembayaran</p>
+                    <div className="flex items-center gap-2">
+                        <div className="text-center">
+                            <div className="text-xl font-bold">
+                                {transactions.length}
+                            </div>
+                            <div className="text-sm text-muted-foreground">Pending</div>
+                        </div>
+                        <button
+                            onClick={loadPendingTransactions}
+                            disabled={loading}
+                            className="flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                        >
+                            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                            Refresh
+                        </button>
                     </div>
                 </div>
-                <button
-                    onClick={loadPendingTransactions}
-                    disabled={loading}
-                    className="flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
-                >
-                    <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                    Refresh
-                </button>
-            </div>
+            </motion.div>
 
             {/* ── Info Guide ── */}
             <div className="rounded-xl border bg-muted/30 px-4 py-3">

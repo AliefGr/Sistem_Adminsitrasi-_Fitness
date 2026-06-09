@@ -1,5 +1,15 @@
 // resources/js/Pages/Admin/UserManagement/Index.tsx
 import Authorized from '@/components/Authorized';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,7 +55,7 @@ import {
     UserCheck,
     UserX,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 const ROLE_CONFIG: Record<string, { label: string; className: string }> = {
@@ -88,9 +98,14 @@ export default function UserManagement({ users, roles, filters }: any) {
     const [role, setRole] = useState(filters.role || 'all');
     const [status, setStatus] = useState(filters.status || 'all');
 
-    // Tampilkan flash message
-    if (flash?.success) toast.success(flash.success);
-    if (flash?.error) toast.error(flash.error);
+    // Target user for single delete modal
+    const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
+
+    // Tampilkan flash message hanya sekali saat mount / saat flash berubah
+    useEffect(() => {
+        if (flash?.success) toast.success(flash.success);
+        if (flash?.error) toast.error(flash.error);
+    }, [flash?.success, flash?.error]);
 
     const applyFilter = () =>
         router.get(
@@ -123,15 +138,11 @@ export default function UserManagement({ users, roles, filters }: any) {
         }
     };
 
-    const handleDelete = (user: UserRow) => {
-        if (
-            !confirm(
-                `Hapus akun ${user.name}? Aksi ini tidak dapat dibatalkan.`,
-            )
-        )
-            return;
-        router.delete(`/users/${user.id}`, {
-            onSuccess: () => toast.success(`Akun ${user.name} dihapus.`),
+    // Confirm delete from modal
+    const confirmDelete = () => {
+        if (!deleteTarget) return;
+        router.delete(`/users/${deleteTarget.id}`, {
+            onFinish: () => setDeleteTarget(null),
         });
     };
 
@@ -159,7 +170,7 @@ export default function UserManagement({ users, roles, filters }: any) {
             deactivate: 'menonaktifkan',
             delete: 'menghapus',
         };
-        if (!confirm(`${labels[action]} ${selectedUsers.length} akun?`)) return;
+        if (!confirm(`Yakin ${labels[action]} ${selectedUsers.length} akun?`)) return;
         router.post(
             '/users/bulk-action',
             { action, user_ids: selectedUsers },
@@ -480,9 +491,7 @@ export default function UserManagement({ users, roles, filters }: any) {
                                                                     <DropdownMenuSeparator />
                                                                     <DropdownMenuItem
                                                                         onClick={() =>
-                                                                            handleDelete(
-                                                                                user,
-                                                                            )
+                                                                            setDeleteTarget(user)
                                                                         }
                                                                         className="text-red-600 focus:text-red-600"
                                                                     >
@@ -538,6 +547,35 @@ export default function UserManagement({ users, roles, filters }: any) {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* ── Delete Confirmation Modal ── */}
+            <AlertDialog
+                open={!!deleteTarget}
+                onOpenChange={(open) => !open && setDeleteTarget(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Hapus Akun User?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Akun{' '}
+                            <span className="font-semibold text-foreground">
+                                {deleteTarget?.name}
+                            </span>{' '}
+                            ({deleteTarget?.role_label}) akan dihapus permanen
+                            dari sistem. Tindakan ini tidak dapat dibatalkan.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Batal</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmDelete}
+                            className="bg-red-600 hover:bg-red-700"
+                        >
+                            Ya, Hapus
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </AppLayout>
     );
 }

@@ -424,7 +424,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                             <div className="text-xl font-bold">
                                 {props.todayMemberCheckins?.length || 0}
                             </div>
-                            <div className="text-sm text-white/80">
+                            <div className="text-sm text-muted-foreground">
                                 Hari Ini
                             </div>
                         </div>

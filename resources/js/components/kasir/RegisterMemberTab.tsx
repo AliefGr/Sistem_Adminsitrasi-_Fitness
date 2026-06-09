@@ -751,7 +751,7 @@ export default function RegisterMemberTab() {
                         <AlertDialogCancel>Batal</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={handleConfirmSubmit}
-                            style={{ backgroundColor: BRAND.primary, color: 'black' }}
+                            style={{ backgroundColor: BRAND.primary, color: 'white' }}
                         >
                             Ya, Daftarkan Sekarang
                         </AlertDialogAction>

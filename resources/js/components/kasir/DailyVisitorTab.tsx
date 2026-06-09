@@ -234,7 +234,7 @@ export default function DailyVisitorTab({
                         <div className="text-xl font-bold">
                             {summary.total ?? summary.total_visitors ?? 0}
                         </div>
-                        <div className="text-sm text-white/80">Hari Ini</div>
+                        <div className="text-sm text-muted-foreground">Hari Ini</div>
                     </div>
                 </div>
             </motion.div>
@@ -527,7 +527,7 @@ export default function DailyVisitorTab({
                 }
                 className="w-full"
                 size="lg"
-                style={{ backgroundColor: BRAND.primary, color: 'black', fontWeight: 600 }}
+                style={{ backgroundColor: BRAND.primary, color: 'white', fontWeight: 600 }}
             >
                 {processing
                     ? '⏳ Memproses...'
@@ -702,7 +702,7 @@ export default function DailyVisitorTab({
                         <AlertDialogCancel>Batal</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={handleConfirmSubmit}
-                            style={{ backgroundColor: BRAND.primary, color: 'black' }}
+                            style={{ backgroundColor: BRAND.primary, color: 'white' }}
                         >
                             Ya, Bayar Sekarang
                         </AlertDialogAction>

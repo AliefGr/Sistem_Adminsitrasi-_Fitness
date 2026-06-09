@@ -36,6 +36,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { BRAND } from '@/lib/brand';
 
 // Icons
 import {
@@ -64,8 +65,8 @@ import {
     Zap,
 } from 'lucide-react';
 
-// BRAND COLOR
-const BRAND_COLOR = '#f97316'; // orange-500
+// Use shared brand constant
+const BRAND_COLOR = BRAND.primary;
 
 interface PageProps {
     membership_plans?: any[];
@@ -558,20 +559,6 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
             animate={{ opacity: 1, y: 0 }}
             className="space-y-6"
         >
-            <div className="text-center">
-                <div className="mb-4 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-yellow-100 to-yellow-50 p-4">
-                    <RefreshCw
-                        className="h-10 w-10"
-                        style={{ color: BRAND_COLOR }}
-                    />
-                </div>
-                <h2 className="text-2xl font-bold text-gray-800">
-                    Perpanjang Membership
-                </h2>
-                <p className="mt-2 text-gray-600">
-                    Cari member yang ingin memperpanjang keanggotaan
-                </p>
-            </div>
 
             {/* Quick Stats */}
             <div className="grid grid-cols-3 gap-4">
@@ -1632,7 +1619,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                             ← Renewal Lagi
                         </Button>
                         <Button
-                            style={{ backgroundColor: BRAND_COLOR, color: 'black' }}
+                            style={{ backgroundColor: BRAND_COLOR, color: 'white' }}
                             onClick={() => (window.location.href = '/kasir')}
                         >
                             Kembali ke Kasir
@@ -1913,7 +1900,77 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
 
     // Main render
     return (
-        <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
+        <div className="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
+            {/* Brand Header — konsisten dengan tab lain */}
+            <motion.div
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-xl border bg-card px-5 py-4"
+            >
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-100">
+                            <RefreshCw className="h-5 w-5 text-orange-500" />
+                        </div>
+                        <div>
+                            <h1 className="text-xl font-bold">
+                                Perpanjangan Membership
+                            </h1>
+                            <p className="text-sm text-muted-foreground">
+                                Bandy Gym · Renewal paket membership member
+                            </p>
+                        </div>
+                    </div>
+                    <div className="text-center">
+                        <div className="text-xl font-bold">
+                            {stats?.today ?? 0}
+                        </div>
+                        <div className="text-sm text-muted-foreground">Hari Ini</div>
+                    </div>
+                </div>
+            </motion.div>
+
+            {/* Member Info Strip — tampil saat member sudah dipilih (step >= 2) */}
+            {memberInfo && step >= 2 && step < 4 && (
+                <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex items-center gap-3 rounded-xl border px-4 py-2.5"
+                    style={{ borderColor: BRAND_COLOR, backgroundColor: `${BRAND_COLOR}08` }}
+                >
+                    <Avatar className="h-8 w-8">
+                        <AvatarImage src={memberInfo.photo_url} />
+                        <AvatarFallback
+                            className="text-xs font-bold"
+                            style={{ backgroundColor: BRAND_COLOR, color: 'white' }}
+                        >
+                            {memberInfo.name?.charAt(0)}
+                        </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                        <p className="truncate text-sm font-semibold">{memberInfo.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                            {memberInfo.member_code} · {memberInfo.card_number}
+                            {memberInfo.is_expired && <span className="ml-1 text-red-600 font-semibold">· EXPIRED</span>}
+                        </p>
+                    </div>
+                    <Badge
+                        variant="outline"
+                        className={memberInfo.is_expired ? 'border-red-300 bg-red-50 text-red-700' : 'border-orange-300 bg-orange-50 text-orange-700'}
+                    >
+                        {memberInfo.is_expired ? `Expired ${Math.round(Math.abs(memberInfo.days_until_expiry))} hari lalu` : `${Math.round(memberInfo.days_until_expiry)} hari lagi`}
+                    </Badge>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => { setStep(1); setMemberInfo(null); setCalculation(null); }}
+                        className="text-xs text-muted-foreground"
+                    >
+                        Ganti
+                    </Button>
+                </motion.div>
+            )}
+
             {/* Progress Bar */}
             <div className="space-y-2">
                 <div className="flex justify-between text-sm">
@@ -1987,7 +2044,7 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
                         <AlertDialogCancel>Batal</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={() => handleRenew()}
-                            style={{ backgroundColor: BRAND_COLOR, color: 'black' }}
+                            style={{ backgroundColor: BRAND_COLOR, color: 'white' }}
                         >
                             {paymentMethod === 'online' ? 'Lanjut ke Pembayaran' : 'Ya, Proses Sekarang'}
                         </AlertDialogAction>

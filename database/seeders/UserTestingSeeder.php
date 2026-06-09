@@ -51,6 +51,7 @@ class UserTestingSeeder extends Seeder
                 'password' => bcrypt('password123'),
             ]
         );
+        
         $superAdmin->syncRoles('super-admin');
 
         $this->command->info('Testing users created/updated!');
@@ -59,4 +60,5 @@ class UserTestingSeeder extends Seeder
         $this->command->info('Member     : member@fitpro.com / password123');
         $this->command->info('Super Admin: super@fitpro.com / password123');
     }
+
 }
