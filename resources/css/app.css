@@ -26,6 +26,8 @@
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
 
+    --font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
@@ -72,6 +74,27 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+
+    --color-cardbox: var(--cardbox);
+
+    --animate-background-shine: background-shine 5s linear infinite;
+    --animate-marquee: marquee var(--duration) infinite linear;
+    --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+
+    @keyframes background-shine {
+        from { background-position: 0 0; }
+        to { background-position: -200% 0; }
+    }
+
+    @keyframes marquee {
+        from { transform: translateX(0); }
+        to { transform: translateX(calc(-100% - var(--gap))); }
+    }
+
+    @keyframes marquee-vertical {
+        from { transform: translateY(0); }
+        to { transform: translateY(calc(-100% - var(--gap))); }
+    }
 }
 
 :root {
@@ -153,4 +176,131 @@
     body {
         @apply bg-background text-foreground;
     }
+}
+
+/* ============================================
+   LANDING PAGE — Isolated Dark Theme (Orange)
+   ============================================ */
+
+.landing-dark {
+    --background: #010104;
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: #F97316;
+    --primary-foreground: #ffffff;
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: #F97316;
+    --radius: 0.625rem;
+    --cardbox: #111112;
+
+    color: oklch(0.985 0 0);
+    background-color: #010104;
+}
+
+/* Landing page utility classes */
+.landing-dark .lp-title {
+    @apply text-4xl md:text-5xl lg:text-6xl font-black text-white text-balance text-center leading-none tracking-wide uppercase;
+    font-family: 'Bebas Neue', cursive;
+    letter-spacing: 0.05em;
+}
+
+.landing-dark .lp-desc {
+    @apply text-xs text-balance text-center max-w-md mx-auto uppercase tracking-widest font-bold;
+    color: rgb(107 114 128);
+}
+
+/* Landing heading font */
+.landing-dark h1,
+.landing-dark h2,
+.landing-dark h3 {
+    font-family: 'Bebas Neue', cursive;
+    letter-spacing: 0.05em;
+    font-weight: 400;
+}
+
+.landing-dark h4,
+.landing-dark h5,
+.landing-dark h6 {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+}
+
+/* Shimmer keyframe */
+@keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* Rotate border keyframe */
+@keyframes rotate-border {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Badge styles */
+.badge-glow {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow:
+        0 0 20px rgba(249, 115, 22, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.badge-minimal {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* Rotating border effect */
+.rotating-border {
+    position: relative;
+}
+
+.rotating-border::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    background: conic-gradient(from 0deg, transparent 0%, #F97316 50%, transparent 100%);
+    border-radius: inherit;
+    animation: rotate-border 3s linear infinite;
+    z-index: -1;
+}
+
+.rotating-border::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(1, 1, 4, 0.95);
+    border-radius: inherit;
+    z-index: -1;
+}
+
+/* Scrollbar hide for landing */
+.landing-dark::-webkit-scrollbar {
+    width: 0px;
+}
+
+/* Button flair effect */
+.button__flair {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    transform: scale(0);
+    transform-origin: 0 0;
+    will-change: transform;
+    background: oklch(0.985 0 0);
+    mix-blend-mode: difference;
+    border-radius: 100px;
 }

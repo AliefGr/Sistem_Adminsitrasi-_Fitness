@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>IRONFORGE | Push Beyond Limits</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <!-- Google Fonts: Bebas Neue for headings, Inter for body -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Inter:wght@300;400;600;800&amp;display=swap"
+    rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'forge-red': '#FF0000',
+            'forge-dark': '#0A0A0A',
+            'forge-gray': '#1A1A1A',
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            heading: ['Bebas Neue', 'cursive'],
+          },
+        }
+      }
+    }
+  </script>
+  <style data-purpose="custom-typography">
+    h1,
+    h2,
+    h3,
+    .brand-font {
+      font-family: 'Bebas Neue', cursive;
+      letter-spacing: 0.05em;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #000;
+      color: #fff;
+    }
+  </style>
+  <style data-purpose="layout-effects">
+    .text-glow-red {
+      text-shadow: 0 0 10px rgba(255, 0, 0, 0.7);
+    }
+
+    .bg-overlay-dark {
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.95));
+    }
+
+    .red-glow-border {
+      box-shadow: 0 0 25px rgba(255, 0, 0, 0.4);
+      border: 1px solid rgba(255, 0, 0, 0.6);
+    }
+
+    .card-zoom:hover img {
+      transform: scale(1.05);
+    }
+
+    .card-zoom img {
+      transition: transform 0.5s ease;
+    }
+  </style>
+</head>
+
+<body class="bg-black text-white antialiased">
+  <!-- BEGIN: MainHeader -->
+  <header class="fixed top-0 left-0 w-full z-50 bg-black/80 backdrop-blur-md border-b border-white/10"
+    data-purpose="navigation-header">
+    <div class="container mx-auto px-6 h-20 flex items-center justify-between">
+      <!-- Logo -->
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 bg-forge-red rounded-sm flex items-center justify-center">
+          <span class="brand-font text-white text-xl">I</span>
+        </div>
+        <span class="brand-font text-2xl tracking-tighter">IRON<span class="text-forge-red">FORGE</span></span>
+      </div>
+      <!-- Nav Links -->
+      <nav class="hidden md:flex items-center gap-8 text-xs font-semibold uppercase tracking-widest text-gray-300">
+        <a class="hover:text-forge-red transition-colors" href="#programs">Programs</a>
+        <a class="hover:text-forge-red transition-colors" href="#trainers">Trainers</a>
+        <a class="hover:text-forge-red transition-colors" href="#transformations">Transformations</a>
+        <a class="hover:text-forge-red transition-colors" href="#pricing">Pricing</a>
+        <a class="hover:text-forge-red transition-colors" href="#contact">Contact</a>
+      </nav>
+      <!-- CTA -->
+      <a class="bg-forge-red hover:bg-red-700 text-white px-6 py-2 text-xs font-bold uppercase tracking-widest transition-all"
+        href="#pricing">
+        Join Now
+      </a>
+    </div>
+  </header>
+  <!-- END: MainHeader -->
+  <main>
+    <!-- BEGIN: HeroSection -->
+    <section class="relative h-screen flex items-center justify-center overflow-hidden">
+      <!-- Hero Background Image (Red Lit Gym) -->
+      <div class="absolute inset-0 z-0">
+        <img alt="Gritty Gym Background" class="w-full h-full object-cover opacity-60"
+          src="https://lh3.googleusercontent.com/aida-public/AB6AXuCJCAH4OAGCcxiJqoXazTqnIQPdRW2C1LQ8I3NMzsmc17Kb24HFL0tjPeGyMyQ6tL7x-q6FayJIvc-1zC-zlzO0aZdntGOtI_laBEnJJXH4CVWL_IzFXJlH38kPwNoH-oIlVgpSaNnt6xljzi69vWiboeUdnAWdFIuCV5JJvrj4A3MV7tzYVCdZFoLo2q5Hkg9CVGKQoOhO34QKy096V5OQoJDRenHm4d1QrkSW70IGA8UbK2C-5eCTqANSRQSBoPRPuaz9SeojP3kx" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/60"></div>
+        <div class="absolute inset-0 bg-red-900/10"></div>
+      </div>
+      <div class="container mx-auto px-6 relative z-10 text-center">
+        <h4 class="text-forge-red font-bold uppercase tracking-[0.3em] mb-4 text-sm md:text-base">Elite Performance Gym
+        </h4>
+        <h1 class="text-7xl md:text-9xl font-black mb-6 leading-none">
+          PUSH BEYOND<br />
+          <span class="text-forge-red italic">LIMITS.</span>
+        </h1>
+        <p class="max-w-2xl mx-auto text-gray-400 text-lg mb-10 font-light leading-relaxed">
+          Transform your body and mind with expert coaching, brutal training, and a community built to forge champions.
+          This is where weakness dies.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+          <button
+            class="bg-forge-red hover:bg-red-700 text-white px-10 py-4 text-sm font-bold uppercase tracking-widest transition-all">Join
+            Now ›</button>
+          <button
+            class="border border-white/30 hover:border-white text-white px-10 py-4 text-sm font-bold uppercase tracking-widest transition-all bg-white/5 backdrop-blur-sm">Start
+            Training</button>
+        </div>
+      </div>
+      <!-- Stats Overlay at Bottom of Hero -->
+      <div class="absolute bottom-10 left-0 w-full z-20">
+        <div class="container mx-auto px-6 flex justify-start gap-12 text-left">
+          <div>
+            <div class="text-4xl font-heading text-white">500+</div>
+            <div class="text-[10px] uppercase tracking-widest text-gray-500 font-bold">Members</div>
+          </div>
+          <div>
+            <div class="text-4xl font-heading text-white">15+</div>
+            <div class="text-[10px] uppercase tracking-widest text-gray-500 font-bold">Trainers</div>
+          </div>
+          <div>
+            <div class="text-4xl font-heading text-white">10K+</div>
+            <div class="text-[10px] uppercase tracking-widest text-gray-500 font-bold">Transformations</div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- END: HeroSection -->
+    <!-- BEGIN: ProgramsSection -->
+    <section class="py-32 bg-forge-dark" id="programs">
+      <div class="container mx-auto px-6">
+        <div class="mb-16">
+          <p class="text-forge-red font-bold uppercase tracking-widest text-xs mb-2">What we offer</p>
+          <h2 class="text-5xl md:text-6xl font-heading">OUR <span class="text-forge-red">PROGRAMS</span></h2>
+          <p class="text-gray-500 mt-4 max-w-md uppercase text-xs tracking-wide font-bold">Four pillars of performance.
+            Pick your path. Show up. Get to work.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <!-- Program Card 1 -->
+          <div class="group relative overflow-hidden bg-black aspect-[3/4] card-zoom" data-purpose="program-card">
+            <img alt="Strength Training"
+              class="w-full h-full object-cover opacity-50 grayscale hover:grayscale-0 transition-all duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDH9psUtBahjpGKMzypSnoFeeankZH9ogepvJakEPlNLshdw-BpQ0ryxi2yqS_jvfDqnkmrE-PnosUCLSPLL_K6tUF-mpjFJat8B9KkMYk45woO7PQPBWyHm_m7iCu4GUttIcN4cTYrRADaH64iiifvX1prDPYoXxg9Do05bwxax83RIrWPLU0Ojr-DC75Dni0JXArsuWZCRFz6siWEyvOfiZqzJAaOYpg86cn3D1J2kdJSKwhOg3pRjdNqjz4WW1ggc2yQ_hJKIbe1" />
+            <div
+              class="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent p-8 flex flex-col justify-end">
+              <div class="text-forge-red mb-4">
+                <svg class="w-8 h-8" fill="currentColor" viewbox="0 0 24 24">
+                  <path
+                    d="M20.57 14.86L22 13.43L20.57 12L17 15.57L8.43 7L12 3.43L10.57 2L9.14 3.43L7.71 2L5.57 4.14L4.14 2.71L2.71 4.14L4.14 5.57L2 7.71L3.43 9.14L2 10.57L3.43 12L7 8.43L15.57 17L12 20.57L13.43 22L14.86 20.57L16.29 22L18.43 19.86L19.86 21.29L21.29 19.86L19.86 18.43L22 16.29L20.57 14.86Z">
+                  </path>
+                </svg>
+              </div>
+              <h3 class="text-2xl font-heading mb-2">Strength Training</h3>
+              <p class="text-xs text-gray-400 leading-relaxed mb-4">Build raw power with progressive overload, compound
+                lifts, and battle-tested programming.</p>
+              <a class="text-[10px] font-bold uppercase tracking-widest text-white hover:text-forge-red transition-colors"
+                href="#">Learn More ›</a>
+            </div>
+          </div>
+          <!-- Program Card 2 -->
+          <div class="group relative overflow-hidden bg-black aspect-[3/4] card-zoom" data-purpose="program-card">
+            <img alt="Weight Loss"
+              class="w-full h-full object-cover opacity-50 grayscale hover:grayscale-0 transition-all duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuCBe_AwkYCYoZImH3kdIWpwV_HFnIb6JEZo53XAkRIiHBGiMfYGMNJATYFnnZXezhU8LuXjxT4FDiZ-ZHrXKgsCHk4fMHRvRtktny3az_ydpA3SqBFuiVI5dyI4y6UouKjieyNkXxzFAl29jXLhiWBObepkg4UfR_dlKNnITHC7w1bxopW-3LwszH_bj2dULggmVmHeqhX9NBqA9cXgBNpIeGlPst8xNkgCJHNIkl98NjBqqR7kxJ8S_2S0yzNEPiyIbrWCRI-yj0VS" />
+            <div
+              class="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent p-8 flex flex-col justify-end">
+              <div class="text-forge-red mb-4">
+                <svg class="w-8 h-8" fill="currentColor" viewbox="0 0 24 24">
+                  <path
+                    d="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4M13,7V11H17V13H13V17H11V13H7V11H11V7H13Z">
+                  </path>
+                </svg>
+              </div>
+              <h3 class="text-2xl font-heading mb-2">Weight Loss</h3>
+              <p class="text-xs text-gray-400 leading-relaxed mb-4">Burn fat and reshape your body with high-intensity
+                conditioning and nutrition coaching.</p>
+              <a class="text-[10px] font-bold uppercase tracking-widest text-white hover:text-forge-red transition-colors"
+                href="#">Learn More ›</a>
+            </div>
+          </div>
+          <!-- Program Card 3 -->
+          <div class="group relative overflow-hidden bg-black aspect-[3/4] card-zoom" data-purpose="program-card">
+            <img alt="Personal Coaching"
+              class="w-full h-full object-cover opacity-50 grayscale hover:grayscale-0 transition-all duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDYDCEbM5tmX5ORdLeezEkSAsQQZz2YllL9WgtoI3PNpWWxXLasmS9zp78Y2J-O-TcqUcQ3KPLWEnYnCzOWXt6CKLmm-hI5Bh7U53gtQvzi5KfqHYqYgOVTogsSe4Nq_aUIhZDQZDBnWfX54zQEN8e67lMbXFn--jC42nxb4cU5tOiOBBxsndD1w6usBWYEDoKysGN8bP3_BeSFoY6o8Q1tPXQdLK3K1Ay_kVSiBdCo1GR9aLmIA1OkjbmVbPw41kuRRsdCUxMNBjzm" />
+            <div
+              class="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent p-8 flex flex-col justify-end">
+              <div class="text-forge-red mb-4">
+                <svg class="w-8 h-8" fill="currentColor" viewbox="0 0 24 24">
+                  <path
+                    d="M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z">
+                  </path>
+                </svg>
+              </div>
+              <h3 class="text-2xl font-heading mb-2">Personal Coaching</h3>
+              <p class="text-xs text-gray-400 leading-relaxed mb-4">1-on-1 mentorship from elite coaches who push you
+                past every plateau.</p>
+              <a class="text-[10px] font-bold uppercase tracking-widest text-white hover:text-forge-red transition-colors"
+                href="#">Learn More ›</a>
+            </div>
+          </div>
+          <!-- Program Card 4 -->
+          <div class="group relative overflow-hidden bg-black aspect-[3/4] card-zoom" data-purpose="program-card">
+            <img alt="Online Programs"
+              class="w-full h-full object-cover opacity-50 grayscale hover:grayscale-0 transition-all duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuB3sqtgZrPT7trRgE0iubp7TvflQPif-z4drO5z3kanypIp5ARumiViSv0w1gBpWtd3piRnQI7A6gfMAFYZm-ei0I8poaUECR7AkUHwv5eS-GxWS_7z2R3IDth1TjWphMVu7Eiq541VHoqiaHOlYd6_9OFZktJtaXi1gMqu9iVREih0UbtSD7dhzEUgf2blNRL1u8JiEwAxWYxevi_NQTAdQZZNetiblBMsMWlUgkHOL8kytTGa5fIJiAO-UuhYTTfKo9EFTULbcRC1" />
+            <div
+              class="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent p-8 flex flex-col justify-end">
+              <div class="text-forge-red mb-4">
+                <svg class="w-8 h-8" fill="currentColor" viewbox="0 0 24 24">
+                  <path
+                    d="M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5Z">
+                  </path>
+                </svg>
+              </div>
+              <h3 class="text-2xl font-heading mb-2">Online Programs</h3>
+              <p class="text-xs text-gray-400 leading-relaxed mb-4">Train anywhere with structured plans, video demos,
+                and direct coach access.</p>
+              <a class="text-[10px] font-bold uppercase tracking-widest text-white hover:text-forge-red transition-colors"
+                href="#">Learn More ›</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- END: ProgramsSection -->
+    <!-- BEGIN: TransformationsSection -->
+    <section class="py-24 bg-black border-y border-white/5" id="transformations">
+      <div class="container mx-auto px-6">
+        <div class="mb-12">
+          <p class="text-forge-red font-bold uppercase tracking-widest text-xs mb-2">Real Results</p>
+          <h2 class="text-5xl md:text-6xl font-heading">TRANS<span class="text-forge-red">FORMATIONS</span></h2>
+          <p class="text-gray-500 mt-2 text-xs font-bold uppercase tracking-wide">Numbers don't lie. Sweat doesn't lie.
+            These are the receipts.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12">
+          <!-- Stat 1 -->
+          <div class="border-l border-white/10 pl-6 py-4">
+            <div class="text-forge-red mb-2 text-xl italic">🏆</div>
+            <div class="text-5xl font-heading mb-1 text-white">-30 LBS</div>
+            <div class="text-[10px] uppercase font-bold text-gray-500 tracking-widest mb-6">12 WEEKS</div>
+            <p class="text-sm italic text-gray-400 font-light leading-relaxed">"I'm finally the strongest version of
+              myself."</p>
+            <p class="text-[10px] uppercase font-bold text-white tracking-widest mt-4">— Marcus T.</p>
+          </div>
+          <!-- Stat 2 -->
+          <div class="border-l border-white/10 pl-6 py-4">
+            <div class="text-forge-red mb-2 text-xl italic">🏆</div>
+            <div class="text-5xl font-heading mb-1 text-white">+15 LBS</div>
+            <div class="text-[10px] uppercase font-bold text-gray-500 tracking-widest mb-6">MUSCLE / 6 MONTHS</div>
+            <p class="text-sm italic text-gray-400 font-light leading-relaxed">"Real coaching. Real gains. No
+              shortcuts."</p>
+            <p class="text-[10px] uppercase font-bold text-white tracking-widest mt-4">— David R.</p>
+          </div>
+          <!-- Stat 3 -->
+          <div class="border-l border-white/10 pl-6 py-4">
+            <div class="text-forge-red mb-2 text-xl italic">🏆</div>
+            <div class="text-5xl font-heading mb-1 text-white">-25%</div>
+            <div class="text-[10px] uppercase font-bold text-gray-500 tracking-widest mb-6">BODY FAT</div>
+            <p class="text-sm italic text-gray-400 font-light leading-relaxed">"I came for results, I stayed for the
+              family."</p>
+            <p class="text-[10px] uppercase font-bold text-white tracking-widest mt-4">— Elena K.</p>
+          </div>
+          <!-- Stat 4 -->
+          <div class="border-l border-white/10 pl-6 py-4">
+            <div class="text-forge-red mb-2 text-xl italic">🏆</div>
+            <div class="text-5xl font-heading mb-1 text-white">+200%</div>
+            <div class="text-[10px] uppercase font-bold text-gray-500 tracking-widest mb-6">STRENGTH</div>
+            <p class="text-sm italic text-gray-400 font-light leading-relaxed">"My deadlift went from 225 to 545.
+              Insane."</p>
+            <p class="text-[10px] uppercase font-bold text-white tracking-widest mt-4">— Jordan A.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- END: TransformationsSection -->
+    <!-- BEGIN: AboutSection -->
+    <section class="py-32 bg-forge-dark overflow-hidden" id="about">
+      <div class="container mx-auto px-6">
+        <div class="flex flex-col lg:flex-row items-center gap-16">
+          <div class="w-full lg:w-1/2 relative">
+            <div class="absolute -top-10 -left-10 w-40 h-40 border-l-4 border-t-4 border-forge-red"></div>
+            <img alt="Gym Environment" class="w-full aspect-square object-cover shadow-2xl"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuCQozSG7JVIzZs3yRpxtbExoU0ua20JobSBPuRD3JrAuX5EKGlLH3LA-bm16RAXrH3K9OHnb_oUH3jtM72BFdDm-eYIoPCFBLqCfLTlLlkSBEJt4_-uVwW8DptNMUQMJQ0-8M30zbdKiNZKASWjzagBE9JkIT-ozp4n4r2TONYg-KO1Qydh_9kooGC_p2Hm8-KnbS2wiC5Q0rxgTwWrV4TEc4_k8xsrXOowx1VMKLicITUKVBNZt78OyESqaLza7QHHLFKhdz74HJxd" />
+            <div
+              class="absolute bottom-6 left-6 brand-font text-sm uppercase tracking-widest bg-black/60 backdrop-blur-md px-4 py-2 border border-white/10">
+              Est. 2014 — Brooklyn, NY</div>
+          </div>
+          <div class="w-full lg:w-1/2">
+            <p class="text-forge-red font-bold uppercase tracking-widest text-xs mb-4">• About Us</p>
+            <h2 class="text-6xl md:text-8xl font-heading mb-8 leading-[0.9]">FORGED IN <span
+                class="text-forge-red">IRON</span></h2>
+            <div class="space-y-6 text-gray-400 font-light leading-relaxed">
+              <p>We don't sell memberships. We forge people. IRONFORGE was built by lifters, fighters, and athletes who
+                were tired of watered-down gyms and influencer fluff.</p>
+              <p>Inside these walls you'll find brutal honesty, world-class equipment, and coaches who actually give a
+                damn whether you show up. This is where average gets left at the door.</p>
+            </div>
+            <div class="mt-12 grid grid-cols-3 gap-8 pt-8 border-t border-white/10">
+              <div>
+                <div class="text-3xl font-heading text-white mb-1">500+</div>
+                <div class="text-[8px] uppercase tracking-widest text-gray-500 font-bold">Active Members</div>
+              </div>
+              <div>
+                <div class="text-3xl font-heading text-white mb-1">15+</div>
+                <div class="text-[8px] uppercase tracking-widest text-gray-500 font-bold">Elite Trainers</div>
+              </div>
+              <div>
+                <div class="text-3xl font-heading text-white mb-1">10K+</div>
+                <div class="text-[8px] uppercase tracking-widest text-gray-500 font-bold">Transformations</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- END: AboutSection -->
+    <!-- BEGIN: GallerySection -->
+    <section class="py-24 bg-black" id="gallery">
+      <div class="container mx-auto px-6">
+        <div class="mb-12">
+          <p class="text-forge-red font-bold uppercase tracking-widest text-xs mb-2">• Inside the Forge</p>
+          <h2 class="text-5xl font-heading">THE <span class="text-forge-red">GRIND</span></h2>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 auto-rows-[250px]">
+          <div class="row-span-2 overflow-hidden">
+            <img alt="Chains" class="w-full h-full object-cover grayscale hover:grayscale-0 transition duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuA1yLVjGEBxJKdZe35HOvgBDwcJvbmdZ3Ln2GGG2YgroDxph-KS2FzmqRpamvYvHIAiy_6iJj23AxgKtebaYzr17_unYLbZ54h2ubzjI67NhmfYVQVMx-ciYlvcMUwaPFqp4sV6T7yENl8VMFNpYxi_F-PLg0xqUzmh-CVbrTIi0x4vfnjq_U3p9Kft6b-uU5qx0kB-NRHrZhjEG70y6Zl48o79Of1QvMfp9ECbUgQH-2nWsMWF0Ldz2hlD25K-56kF250lUAhrdnYL" />
+          </div>
+          <div class="overflow-hidden">
+            <img alt="Plates" class="w-full h-full object-cover grayscale hover:grayscale-0 transition duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDWayPFS3VedOIxRsN-hIvD7i_P8jDLd2pOLegxHhI7bIhnD6foBMKZ4arYMHrg03GiwUzJsfrxppNJvscf4hzzXScdf3Xbd-Mi4fB-l7ZRJJjGVq56IdkjyyyUG_F5tbDpAPJ9SMLKAD1Q-YsPBnu_1ILZBsFm4pJa9o-8q2tLymz8O8l_uJ6WvCbStZgcwiwoDzoPQHMiULys-LuX173Klt6pbkexv-2uTZ1DhT6TcGB5uiyGrOwKis_fJlfhJbxAya2nIArU99Yb" />
+          </div>
+          <div class="row-span-2 overflow-hidden">
+            <img alt="Kettlebells"
+              class="w-full h-full object-cover grayscale hover:grayscale-0 transition duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDsNlDbVU66NMhLgvviyxHBZkclyeWxDlWD-V-Pr-D7UrV9uF4JBC_ThiHuFQH7tO7dMs9G_M0IrAqK0wLN30aZoKF_m3vU8qWENYFb20u-5lVkpDkMjbCEBgAXIKfkgbXzNacDf0n9DruAZYjMV555Vwizr0h4FzLRnR7Gj9E9jdRB4P3KwCQ4Ei8jQACB6M4q3vbWu5SJ2q-_YUL923rJBEISvzi9R0nvE97bDAxkDFPjDudC2ijbDw7Sw-yrg6KvP7HhhA3IMeb1" />
+          </div>
+          <div class="overflow-hidden">
+            <img alt="Boxing Bag" class="w-full h-full object-cover grayscale hover:grayscale-0 transition duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuD8Afx_4GaHFfDhn34O2V5qA5vh8dahS0A5nbI_z6HILW-MQCUjqBKM2Ucaw1NxQVXFkgNwrup_BVoX9Mm-QAvIqmZG3-j56XgIPJwZbTdZ3B55oQjkU_bLVPFXE_Gag9ZrDOMJBKeMiQFtRf9sGZy6qleJn6OXapV64Fd7mlGeWu4zgm7UiVWLBoOaBa775QZ7J2pTr5tWUmg0VJE6cEHpBRJ8j3NJkzN5PAWTN9waexGyCiaoih3bo9_lQJ4nZUKpxWvLUm-3hs4z" />
+          </div>
+          <div class="overflow-hidden">
+            <img alt="Squat Rack" class="w-full h-full object-cover grayscale hover:grayscale-0 transition duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuBvn9mw_1jTkAXaSt6GBDYfLOZB6cceRS50LfkluxNcjVIQ-XtGubEK8QFvZT6cWRZoS68YcJebPV2MEBisT0M3iI1vN-CMtIFUQrlbYgh4EIJgNI9tvsQdf8_GAgwZnxed2nxTlRkMIJc1ebN7r-k1_QaDPHJBiUR80iQso27j0rS-z9otQieWG4y37Zy5qm-lzEQRm0uTIx1Icqdtq3-4FAKNzHRJHHzGEutS-cFKs6ga9KKU1yWaHeXlYfACEin_zs5MCCRnt7BU" />
+          </div>
+          <div class="overflow-hidden">
+            <img alt="Gym" class="w-full h-full object-cover grayscale hover:grayscale-0 transition duration-700"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDJkkKiDQ4AeykqU0FFZnHJA_L9P3tDJXsCeVYowaQ32QDdmrB8nRi3OPeqP56TBViDLOtWlTM9M08STKK7whX4mxRph1y_zMWExA40GmguO_Gb0rz_Ll7G2yYALaLHi0fuz6JcYYnu_bRYmb2WCIaU_k-kzgxn__RE2-jGz7pYBtYJVuNucg6xnPEHZ2yjuzQWQWdrUgSNRBuQCHTtNaq-g2z6U6C5k-gDRDNFRwU8xzByKPYEbW8lZeNIq72MrVqCPshF6lVnljS1" />
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- END: GallerySection -->
+    <!-- BEGIN: TrainersSection -->
+    <section class="py-32 bg-forge-dark" id="trainers">
+      <div class="container mx-auto px-6">
+        <div class="mb-16 text-left">
+          <p class="text-forge-red font-bold uppercase tracking-widest text-xs mb-2">• Meet the crew</p>
+          <h2 class="text-5xl md:text-6xl font-heading">ELITE <span class="text-forge-red">TRAINERS</span></h2>
+          <p class="text-gray-500 mt-2 text-xs font-bold uppercase tracking-wide">Certified, decorated, and obsessed
+            with your progress.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
+          <!-- Trainer 1 -->
+          <div class="group" data-purpose="trainer-card">
+            <div class="relative overflow-hidden aspect-[4/5] bg-black mb-6">
+              <img alt="Marcus Cole"
+                class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition duration-500 group-hover:scale-105"
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBMhsykoyzqpA_3nVdQNapL47FedbvbJkb3zQ6pQ6UxV6PcZhlhJxAxsVbD_0aZUt7qYiulwuT19BFoT-7Ij9zd0FIYUJRPlZkDuZ6MyV3lipIVksc_eqNnL0zqYP2aYr5LpPeT4OC0QBGFAxV5j6q7y5xzHGmbYZ97B6AFkLYGpef2UsuyTvay7XcQxIzy97WhY5nD6faBCLS6w0j5_7tjhjT-V2mM_B1xvjX9BrO4O62fy2n-y5wLu4oRaFk8OaYWD5LWrZ5_2N0m" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+              <div class="absolute bottom-6 left-6">
+                <span class="text-[10px] font-bold text-forge-red uppercase tracking-widest">Ex / Coach</span>
+                <h3 class="text-3xl font-heading text-white">Marcus Cole</h3>
+                <p class="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Strength &amp; Conditioning</p>
+              </div>
+            </div>
+          </div>
+          <!-- Trainer 2 -->
+          <div class="group" data-purpose="trainer-card">
+            <div class="relative overflow-hidden aspect-[4/5] bg-black mb-6">
+              <img alt="Sasha Vega"
+                class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition duration-500 group-hover:scale-105"
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBa_9VIte-IEOkqjI614rrfxk87zHdbE7zq0xAFOkbR238CGoTCqkVwrY5WXxWGhBnaZCaltLei3uZSPoA0anfa5FzxxYPHQVNQtXvlBHCb9ZID_l3sSeR-A1-fQVVnC3M3SumVmUaHEqT1PLDSJ5DF_S2Kx_ocvD6uepvC-2Q6e_S59shmqWRIukpNvRtYbuunb5RYMr-k3npn_n-DIpoB-UmDW8UUQEGkn1F6Z-QcpLo4-Nw-O4zXozHZM2zJ_uoG7KokjI58-_NE" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+              <div class="absolute bottom-6 left-6">
+                <span class="text-[10px] font-bold text-forge-red uppercase tracking-widest">Ex / Coach</span>
+                <h3 class="text-3xl font-heading text-white">Sasha Vega</h3>
+                <p class="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Hypertrophy &amp; Aesthetics</p>
+              </div>
+            </div>
+          </div>
+          <!-- Trainer 3 -->
+          <div class="group" data-purpose="trainer-card">
+            <div class="relative overflow-hidden aspect-[4/5] bg-black mb-6">
+              <img alt="Ryker Kane"
+                class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition duration-500 group-hover:scale-105"
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCEZzhzZlr0tXkiCFI8eMeoESuYFNOKjh1THYPMtPVb3sr21Y5mj76YBkpcOHcFYDPBi40bcxGXb2c18Ffj7i8wf3lliFXRcrsADXOrStvZVtNNtfT7rc7S3qhPmBA3KBm29n2zqIwKZc4rhObgWjEzWulLHj4iOzx0j8FD1X7KxbfW3AUStUJV6MZNdB40ddo51AFEUMchJoi8OaQF7AVUcT4AzCV7NymXBK8vZfLQBhPOYmavBshy7HkfHOkbD3nzaq_7NBk8nCSQ" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+              <div class="absolute bottom-6 left-6">
+                <span class="text-[10px] font-bold text-forge-red uppercase tracking-widest">Ex / Coach</span>
+                <h3 class="text-3xl font-heading text-white">Ryker Kane</h3>
+                <p class="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Athletic Performance</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- END: TrainersSection -->
+    <!-- BEGIN: PricingSection -->
+    <section class="py-32 bg-black" id="pricing">
+      <div class="container mx-auto px-6">
+        <div class="mb-16 text-left">
+          <p class="text-forge-red font-bold uppercase tracking-widest text-xs mb-2">• Membership</p>
+          <h2 class="text-5xl md:text-6xl font-heading uppercase">CHOOSE YOUR <span class="text-forge-red">PLAN</span>
+          </h2>
+          <p class="text-gray-500 mt-2 text-xs font-bold uppercase tracking-wide">No hidden fees. No long-term
+            contracts. Just results.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+          <!-- Tier 1: Basic -->
+          <div class="bg-forge-dark p-10 border border-white/5 flex flex-col" data-purpose="pricing-tier">
+            <div class="mb-8">
+              <h3 class="text-2xl font-heading mb-2">BASIC</h3>
+              <p class="text-[10px] text-gray-500 uppercase tracking-wider">Get started with essential gym access.</p>
+            </div>
+            <div class="mb-10 flex items-baseline">
+              <span class="text-5xl font-heading">$29</span>
+              <span class="text-gray-500 text-xs ml-2 uppercase tracking-widest">/ month</span>
+            </div>
+            <ul class="space-y-4 mb-12 flex-grow">
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> Full gym
+                access</li>
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> Locker room
+                &amp; showers</li>
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> Open hours:
+                5am - 11pm</li>
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> Community
+                events</li>
+            </ul>
+            <button
+              class="w-full bg-white text-black py-4 text-xs font-bold uppercase tracking-widest hover:bg-forge-red hover:text-white transition-all">Get
+              Started</button>
+          </div>
+          <!-- Tier 2: Pro (Featured) -->
+          <div class="bg-forge-dark p-10 red-glow-border flex flex-col relative transform scale-105 z-10"
+            data-purpose="pricing-tier">
+            <div
+              class="absolute -top-4 left-1/2 -translate-x-1/2 bg-forge-red text-white text-[10px] font-bold uppercase px-4 py-1 tracking-widest">
+              Most Popular</div>
+            <div class="mb-8">
+              <h3 class="text-2xl font-heading mb-2 text-forge-red">PRO</h3>
+              <p class="text-[10px] text-gray-500 uppercase tracking-wider">Most chosen — built for serious training.
+              </p>
+            </div>
+            <div class="mb-10 flex items-baseline">
+              <span class="text-5xl font-heading text-glow-red">$59</span>
+              <span class="text-gray-500 text-xs ml-2 uppercase tracking-widest">/ month</span>
+            </div>
+            <ul class="space-y-4 mb-12 flex-grow">
+              <li class="flex items-center text-xs text-white"><span class="text-forge-red mr-2">✓</span> Everything in
+                Basic</li>
+              <li class="flex items-center text-xs text-white"><span class="text-forge-red mr-2">✓</span> Group classes
+                unlimited</li>
+              <li class="flex items-center text-xs text-white"><span class="text-forge-red mr-2">✓</span> Personalized
+                program</li>
+              <li class="flex items-center text-xs text-white"><span class="text-forge-red mr-2">✓</span> Nutrition
+                consult</li>
+              <li class="flex items-center text-xs text-white"><span class="text-forge-red mr-2">✓</span> Recovery zone
+                access</li>
+            </ul>
+            <button
+              class="w-full bg-forge-red text-white py-4 text-xs font-bold uppercase tracking-widest hover:bg-red-700 transition-all">Get
+              Started</button>
+          </div>
+          <!-- Tier 3: Elite -->
+          <div class="bg-forge-dark p-10 border border-white/5 flex flex-col" data-purpose="pricing-tier">
+            <div class="mb-8">
+              <h3 class="text-2xl font-heading mb-2">ELITE</h3>
+              <p class="text-[10px] text-gray-500 uppercase tracking-wider">1-on-1 coaching and total transformation.
+              </p>
+            </div>
+            <div class="mb-10 flex items-baseline">
+              <span class="text-5xl font-heading">$99</span>
+              <span class="text-gray-500 text-xs ml-2 uppercase tracking-widest">/ month</span>
+            </div>
+            <ul class="space-y-4 mb-12 flex-grow">
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> Everything
+                in Pro</li>
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> Weekly 1:1
+                coaching</li>
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> InBody
+                composition scans</li>
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> Custom meal
+                plans</li>
+              <li class="flex items-center text-xs text-gray-400"><span class="text-forge-red mr-2">✓</span> Priority
+                booking 24/7</li>
+            </ul>
+            <button
+              class="w-full bg-white text-black py-4 text-xs font-bold uppercase tracking-widest hover:bg-forge-red hover:text-white transition-all">Get
+              Started</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- END: PricingSection -->
+    <!-- BEGIN: FinalCTA -->
+    <section class="relative py-48 overflow-hidden">
+      <div class="absolute inset-0 z-0">
+        <img alt="Boxing Ring" class="w-full h-full object-cover opacity-40 grayscale"
+          src="https://lh3.googleusercontent.com/aida-public/AB6AXuCl7QN_XYoGCiOS6tGTjSdgMv1sTeK2jEksphLyF3-JCw7z2IUCkao3IjN4qMfgv4Zp81SD5X6-1spPO2Rc58Yjhcm53pQ0h9eNrjwdaOEalFd9jHLVdTlSjnbomNI4UTfpOba3HE7YpcTAQAafnkv5WBwswuOUCwsnCuJIBiqqpSzkmrKSQjsxpfWS84MciCH0mIgNHE2Wk3Og9voprR7tBJC6yEhwMsQueNCW_ymMNhUnk-g0jMyeGpOqcp_Kn4lfuRP1H-ozUCRk" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-black"></div>
+        <div class="absolute inset-0 bg-red-950/20"></div>
+      </div>
+      <div class="container mx-auto px-6 relative z-10 text-center">
+        <p class="text-forge-red font-bold uppercase tracking-[0.4em] mb-4 text-xs font-heading">Your Move</p>
+        <h2 class="text-6xl md:text-8xl font-heading mb-10 leading-[0.9]">
+          START YOUR FITNESS<br />
+          JOURNEY <span class="text-forge-red italic">TODAY</span>
+        </h2>
+        <p class="max-w-xl mx-auto text-gray-400 text-sm mb-12 uppercase tracking-widest font-bold">
+          The hardest rep is the first one. Walk through the door — we'll handle the rest.
+        </p>
+        <button
+          class="bg-forge-red hover:bg-red-700 text-white px-12 py-5 text-sm font-bold uppercase tracking-[0.2em] transition-all shadow-[0_0_30px_rgba(255,0,0,0.4)]">Join
+          Now ›</button>
+      </div>
+    </section>
+    <!-- END: FinalCTA -->
+  </main>
+  <!-- BEGIN: Footer -->
+  <footer class="bg-black pt-24 pb-12 border-t border-white/5" id="contact">
+    <div class="container mx-auto px-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-16 mb-20">
+        <!-- Brand Info -->
+        <div class="col-span-1 lg:col-span-1">
+          <div class="flex items-center gap-2 mb-6">
+            <div class="w-8 h-8 bg-forge-red rounded-sm flex items-center justify-center">
+              <span class="brand-font text-white text-xl">I</span>
+            </div>
+            <span class="brand-font text-2xl tracking-tighter">IRON<span class="text-forge-red">FORGE</span></span>
+          </div>
+          <p class="text-xs text-gray-500 leading-relaxed max-w-xs mb-8">
+            Forge your strongest self. Elite coaching. Brutal training. Real results. Join the ranks of those who demand
+            more.
+          </p>
+          <div class="flex gap-4">
+            <a class="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-gray-400 hover:text-forge-red hover:border-forge-red transition-all"
+              href="#">
+              <svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24">
+                <path
+                  d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8A3.6 3.6 0 0 0 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6A3.6 3.6 0 0 0 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z">
+                </path>
+              </svg>
+            </a>
+            <a class="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-gray-400 hover:text-forge-red hover:border-forge-red transition-all"
+              href="#">
+              <svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24">
+                <path
+                  d="M22.46 6c-.77.35-1.6.58-2.46.69.88-.53 1.56-1.37 1.88-2.38-.83.5-1.75.85-2.72 1.05C18.37 4.5 17.26 4 16 4c-2.35 0-4.27 1.92-4.27 4.29 0 .34.04.67.11.98C8.28 9.09 5.11 7.38 3 4.79c-.37.63-.58 1.37-.58 2.15 0 1.48.75 2.78 1.9 3.55-.7 0-1.35-.2-1.94-.53v.05c0 2.05 1.47 3.77 3.41 4.16-.36.1-.73.15-1.11.15-.27 0-.54-.02-.8-.08.54 1.68 2.11 2.9 3.97 2.93-1.46 1.14-3.3 1.82-5.31 1.82-.34 0-.68-.02-1.02-.06C3.44 20.29 5.7 21 8.12 21 16 21 20.33 14.46 20.33 8.79c0-.19 0-.37-.01-.56.84-.6 1.56-1.36 2.14-2.23z">
+                </path>
+              </svg>
+            </a>
+            <a class="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-gray-400 hover:text-forge-red hover:border-forge-red transition-all"
+              href="#">
+              <svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24">
+                <path
+                  d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z">
+                </path>
+              </svg>
+            </a>
+          </div>
+        </div>
+        <!-- Links Column 1 -->
+        <div>
+          <h4 class="text-white text-[10px] font-bold uppercase tracking-[0.2em] mb-8">Quick Links</h4>
+          <ul class="space-y-4">
+            <li><a class="text-xs text-gray-500 hover:text-white transition-colors" href="#programs">Programs</a></li>
+            <li><a class="text-xs text-gray-500 hover:text-white transition-colors" href="#trainers">Trainers</a></li>
+            <li><a class="text-xs text-gray-500 hover:text-white transition-colors"
+                href="#transformations">Transformations</a></li>
+            <li><a class="text-xs text-gray-500 hover:text-white transition-colors" href="#pricing">Pricing</a></li>
+          </ul>
+        </div>
+        <!-- Links Column 2 -->
+        <div>
+          <h4 class="text-white text-[10px] font-bold uppercase tracking-[0.2em] mb-8">Programs</h4>
+          <ul class="space-y-4">
+            <li><a class="text-xs text-gray-500 hover:text-white transition-colors" href="#">Strength Training</a></li>
+            <li><a class="text-xs text-gray-500 hover:text-white transition-colors" href="#">Weight Loss</a></li>
+            <li><a class="text-xs text-gray-500 hover:text-white transition-colors" href="#">Personal Coaching</a></li>
+            <li><a class="text-xs text-gray-500 hover:text-white transition-colors" href="#">Online Programs</a></li>
+          </ul>
+        </div>
+        <!-- Contact Info -->
+        <div>
+          <h4 class="text-white text-[10px] font-bold uppercase tracking-[0.2em] mb-8">Get in Touch</h4>
+          <ul class="space-y-4">
+            <li class="flex items-start gap-3">
+              <span class="text-forge-red text-xs mt-1">📍</span>
+              <span class="text-xs text-gray-500 leading-relaxed">1750 Industrial Ave, Brooklyn NY</span>
+            </li>
+            <li class="flex items-center gap-3">
+              <span class="text-forge-red text-xs">📞</span>
+              <span class="text-xs text-gray-500">+1 (555) 010-2025</span>
+            </li>
+            <li class="flex items-center gap-3">
+              <span class="text-forge-red text-xs">✉️</span>
+              <span class="text-xs text-gray-500">train@ironforge.gym</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="pt-12 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6">
+        <p class="text-[10px] text-gray-600 uppercase tracking-widest">© 2024 IRONFORGE. ALL RIGHTS RESERVED.</p>
+        <div class="flex gap-8">
+          <a class="text-[10px] text-gray-600 uppercase tracking-widest hover:text-white transition-colors"
+            href="#">Privacy Policy</a>
+          <a class="text-[10px] text-gray-600 uppercase tracking-widest hover:text-white transition-colors"
+            href="#">Terms of Service</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+  <!-- END: Footer -->
+</body>
+
+</html>
