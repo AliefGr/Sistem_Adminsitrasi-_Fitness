@@ -163,7 +163,7 @@ class MemberController extends Controller
             'address' => 'required|string',
             'membership_plan_id' => 'required|exists:membership_plans,id',
             // 'trainer_id' => 'nullable|exists:users,id',
-            'member_type' => 'required|in:member,non_member',
+            'member_type' => 'required|in:umum,pelajar',
             'photo' => 'nullable|image|max:2048', // 2MB max
         ]);
 

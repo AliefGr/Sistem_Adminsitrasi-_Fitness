@@ -85,7 +85,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
     };
 
     const [isScanning, setIsScanning] = useState(false);
-    const [scanMethod, setScanMethod] = useState<'manual' | 'qr'>('manual');
+    const [scanMethod, setScanMethod] = useState<'manual' | 'qr'>('qr');
     const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
     const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
     const [lastScannedCode, setLastScannedCode] = useState<string>('');
@@ -93,6 +93,10 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
     const [pulseEffect, setPulseEffect] = useState(false);
     const [showMemberModal, setShowMemberModal] = useState(false);
     const [scanResult, setScanResult] = useState<any>(null);
+    const [isValidating, setIsValidating] = useState(false);
+    const [suggestions, setSuggestions] = useState<any[]>([]);
+    const [showSuggestions, setShowSuggestions] = useState(false);
+    const [isSearchingSuggestions, setIsSearchingSuggestions] = useState(false);
 
     const inputRef = useRef<HTMLInputElement>(null);
     const webcamRef = useRef<Webcam>(null);
@@ -119,6 +123,43 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
         check_in_method: 'manual',
         notes: '',
     });
+
+    // Fetch suggestions based on manual input (debounced)
+    useEffect(() => {
+        const q = validateData.card_number.trim();
+        if (q.length < 2) {
+            setSuggestions([]);
+            setShowSuggestions(false);
+            return;
+        }
+
+        const delayDebounceFn = setTimeout(async () => {
+            setIsSearchingSuggestions(true);
+            try {
+                const response = await fetch(route('scan.search-members', { query: q }));
+                const data = await response.json();
+                setSuggestions(data);
+                setShowSuggestions(data.length > 0);
+            } catch (err) {
+                console.error(err);
+            } finally {
+                setIsSearchingSuggestions(false);
+            }
+        }, 300);
+
+        return () => clearTimeout(delayDebounceFn);
+    }, [validateData.card_number]);
+
+    // Close suggestions dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (showSuggestions && !(event.target as HTMLElement).closest('.suggestions-container')) {
+                setShowSuggestions(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showSuggestions]);
 
     const handleQRScan = async (qrDataRaw: string) => {
         // Guard 1: sedang diproses — abaikan scan berikutnya
@@ -161,11 +202,13 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
 
         // PENTING: Gunakan router.post langsung (bukan validatePost dari useForm)
         // karena setValidateData() adalah async — validatePost akan kirim data LAMA (kosong)
+        setIsValidating(true);
         router.post(
             route('scan.validate'),
             { card_number: cardNumber },
             {
                 preserveScroll: true,
+                onFinish: () => setIsValidating(false),
                 onSuccess: (page) => {
                     const pageProps = page.props as any;
                     if (pageProps.member_info) {
@@ -177,6 +220,9 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                             check_in_method: 'qr',
                             notes: '',
                         });
+                        if (pageProps.scan_error) {
+                            toast.warning(pageProps.scan_error);
+                        }
                     } else if (pageProps.scan_error) {
                         toast.error(pageProps.scan_error);
                         isProcessingRef.current = false;
@@ -287,11 +333,13 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
         }
 
         // Gunakan router.post langsung (sama pola dengan QR scan)
+        setIsValidating(true);
         router.post(
             route('scan.validate'),
             { card_number: cardNumber },
             {
                 preserveScroll: true,
+                onFinish: () => setIsValidating(false),
                 onSuccess: (page) => {
                     const pageProps = page.props as any;
                     if (pageProps.member_info) {
@@ -334,6 +382,16 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
         if (!memberId) {
             toast.error('Tidak ada member yang divalidasi');
             return;
+        }
+
+        // Konfirmasi tambahan jika member sudah check-in hari ini
+        if (scanResult?.has_checked_in_today) {
+            const confirmCheckin = window.confirm(
+                `⚠️ Peringatan: Member "${scanResult.name}" sudah check-in hari ini pada pukul ${scanResult.last_checkin_today_time}.\n\nApakah Anda yakin ingin melakukan check-in ulang untuk member ini?`
+            );
+            if (!confirmCheckin) {
+                return;
+            }
         }
 
         router.post(
@@ -404,7 +462,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="rounded-xl border bg-card px-5 py-4"
-                    
+
                 >
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
@@ -557,39 +615,112 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                     >
                                         <div>
                                             <Label htmlFor="card_number">
-                                                Nomor Kartu / Kode Member
+                                                Nomor Kartu / Kode Member / Nama / Email
                                             </Label>
-                                            <Input
-                                                ref={inputRef}
-                                                id="card_number"
-                                                placeholder="Cth: BG25010012 atau FIT2604008"
-                                                value={validateData.card_number}
-                                                onChange={(e) =>
-                                                    setValidateData(
-                                                        'card_number',
-                                                        e.target.value.toUpperCase(),
-                                                    )
-                                                }
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter')
-                                                        handleValidate(
-                                                            e as any,
-                                                        );
-                                                }}
-                                                className="h-12 font-mono text-lg"
-                                                disabled={validating}
-                                                autoComplete="off"
-                                            />
+                                            <div className="relative suggestions-container">
+                                                <Input
+                                                    ref={inputRef}
+                                                    id="card_number"
+                                                    placeholder="Cth: Nama, Email, Kode, Kartu..."
+                                                    value={validateData.card_number}
+                                                    onChange={(e) =>
+                                                        setValidateData(
+                                                            'card_number',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    onFocus={() => {
+                                                        if (suggestions.length > 0) {
+                                                            setShowSuggestions(true);
+                                                        }
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') {
+                                                            setShowSuggestions(false);
+                                                            handleValidate(
+                                                                e as any,
+                                                            );
+                                                        }
+                                                    }}
+                                                    className="h-12 text-lg"
+                                                    disabled={validating || isValidating}
+                                                    autoComplete="off"
+                                                />
+
+                                                {/* Render Suggestions Dropdown */}
+                                                {showSuggestions && (
+                                                    <div className="absolute left-0 right-0 mt-1 z-30 rounded-lg border bg-popover text-popover-foreground shadow-lg max-h-60 overflow-y-auto">
+                                                        <div className="p-1">
+                                                            {suggestions.map((m: any) => (
+                                                                <button
+                                                                    key={m.id}
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setValidateData('card_number', m.card_number || m.member_code);
+                                                                        setShowSuggestions(false);
+
+                                                                        // Trigger validation immediately
+                                                                        setIsValidating(true);
+                                                                        router.post(
+                                                                            route('scan.validate'),
+                                                                            { card_number: m.card_number || m.member_code },
+                                                                            {
+                                                                                preserveScroll: true,
+                                                                                onFinish: () => setIsValidating(false),
+                                                                                onSuccess: (page) => {
+                                                                                    const pageProps = page.props as any;
+                                                                                    if (pageProps.member_info) {
+                                                                                        setScanResult(pageProps.member_info);
+                                                                                        setShowMemberModal(true);
+                                                                                        setCheckinData({
+                                                                                            member_id: pageProps.member_info.id,
+                                                                                            card_number: pageProps.member_info.card_number,
+                                                                                            check_in_method: 'manual',
+                                                                                            notes: '',
+                                                                                        });
+                                                                                        if (pageProps.scan_error) {
+                                                                                            toast.warning(pageProps.scan_error);
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        );
+                                                                    }}
+                                                                    className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+                                                                >
+                                                                    <Avatar className="h-8 w-8 flex-shrink-0">
+                                                                        <AvatarImage src={m.photo_url} />
+                                                                        <AvatarFallback className="text-xs bg-orange-100 text-orange-600">
+                                                                            {m.name?.charAt(0)}
+                                                                        </AvatarFallback>
+                                                                    </Avatar>
+                                                                    <div className="min-w-0 flex-1">
+                                                                        <p className="truncate font-medium">{m.name}</p>
+                                                                        <p className="truncate text-xs text-muted-foreground font-mono">
+                                                                            {m.member_code} · {m.email || 'No Email'}
+                                                                        </p>
+                                                                    </div>
+                                                                    <Badge
+                                                                        variant={m.status === 'active' ? 'default' : 'secondary'}
+                                                                        className="text-[10px] scale-90"
+                                                                    >
+                                                                        {m.status.toUpperCase()}
+                                                                    </Badge>
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
                                             <p className="mt-1 text-xs text-muted-foreground">
-                                                Bisa nomor kartu fisik atau kode
-                                                member. Tekan Enter atau klik
-                                                Cari.
+                                                Masukkan nomor kartu, kode member, nama lengkap, atau alamat email.
                                             </p>
                                         </div>
                                         <Button
                                             onClick={handleValidate}
                                             disabled={
                                                 validating ||
+                                                isValidating ||
                                                 !validateData.card_number.trim()
                                             }
                                             size="lg"
@@ -599,7 +730,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                                 color: 'white',
                                             }}
                                         >
-                                            {validating ? (
+                                            {validating || isValidating ? (
                                                 <>
                                                     <Loader2 className="h-4 w-4 animate-spin" />
                                                     Memvalidasi...
@@ -705,40 +836,63 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                                             className="h-64 w-full object-cover md:h-80"
                                                             mirrored={false}
                                                         />
+                                                        {/* Modern scan grid overlay */}
+                                                        {isScanning && (
+                                                            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(249,115,22,0.02),rgba(255,255,255,0.01),rgba(249,115,22,0.02))] bg-[size:100%_4px,6px_100%] opacity-20 z-10" />
+                                                        )}
+
                                                         {isScanning && (
                                                             <>
-                                                                <motion.div
-                                                                    animate={{
-                                                                        y: [
-                                                                            '0%',
-                                                                            '100%',
-                                                                            '0%',
-                                                                        ],
-                                                                        opacity:
-                                                                            [
-                                                                                1,
-                                                                                0.5,
-                                                                                1,
-                                                                            ],
-                                                                    }}
-                                                                    transition={{
-                                                                        duration: 2,
-                                                                        repeat: Infinity,
-                                                                        ease: 'easeInOut',
-                                                                    }}
-                                                                    className="absolute right-0 left-0 h-1 bg-gradient-to-r from-transparent via-orange-500 to-transparent"
-                                                                />
-                                                                <div className="absolute top-1/2 left-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2">
-                                                                    <div className="absolute -top-2 -left-2 h-8 w-8 rounded-tl-lg border-t-4 border-l-4 border-orange-500"></div>
-                                                                    <div className="absolute -top-2 -right-2 h-8 w-8 rounded-tr-lg border-t-4 border-r-4 border-orange-500"></div>
-                                                                    <div className="absolute -bottom-2 -left-2 h-8 w-8 rounded-bl-lg border-b-4 border-l-4 border-orange-500"></div>
-                                                                    <div className="absolute -right-2 -bottom-2 h-8 w-8 rounded-br-lg border-r-4 border-b-4 border-orange-500"></div>
-                                                                    <div
-                                                                        className={`absolute inset-0 rounded-lg border-2 ${pulseEffect ? 'border-orange-500' : 'border-orange-300'} transition-all duration-300`}
-                                                                    ></div>
+                                                                {/* Tech brackets and pulse rings */}
+                                                                <div className="absolute top-1/2 left-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 z-10">
+                                                                    <div className="absolute -top-2 -left-2 h-8 w-8 rounded-tl-xl border-t-4 border-l-4 border-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.3)]"></div>
+                                                                    <div className="absolute -top-2 -right-2 h-8 w-8 rounded-tr-xl border-t-4 border-r-4 border-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.3)]"></div>
+                                                                    <div className="absolute -bottom-2 -left-2 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.3)]"></div>
+                                                                    <div className="absolute -right-2 -bottom-2 h-8 w-8 rounded-br-xl border-r-4 border-b-4 border-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.3)]"></div>
+
+                                                                    {/* Confinement Wrapper for the laser scan line and inside content */}
+                                                                    <div className="relative h-full w-full overflow-hidden rounded-xl bg-orange-500/5">
+                                                                        {/* Glowing Neon Laser scan line - Confined to the target box! */}
+                                                                        <motion.div
+                                                                            animate={{
+                                                                                top: ['4%', '94%', '4%'],
+                                                                            }}
+                                                                            transition={{
+                                                                                duration: 2.6,
+                                                                                repeat: Infinity,
+                                                                                ease: 'easeInOut',
+                                                                            }}
+                                                                            className="absolute left-1.5 right-1.5 z-10"
+                                                                            style={{
+                                                                                height: '4px',
+                                                                                background: 'linear-gradient(90deg, transparent 0%, rgba(249,115,22,0) 8%, #f97316 20%, #f97316 80%, rgba(249,115,22,0) 92%, transparent 100%)',
+                                                                                boxShadow: '0 0 10px 2px rgba(249,115,22,0.65)',
+                                                                                clipPath: 'polygon(0% 50%, 3% 40%, 10% 30%, 20% 20%, 35% 10%, 50% 0%, 65% 10%, 80% 20%, 90% 30%, 97% 40%, 100% 50%, 97% 60%, 90% 70%, 80% 80%, 65% 90%, 50% 100%, 35% 90%, 20% 80%, 10% 70%, 3% 60%, 0% 50%)',
+                                                                            }}
+                                                                        />
+
+                                                                        {/* Subtle inside pulse */}
+                                                                        <motion.div
+                                                                            animate={{
+                                                                                scale: [0.95, 1.05, 0.95],
+                                                                                opacity: [0.3, 0.7, 0.3],
+                                                                            }}
+                                                                            transition={{
+                                                                                duration: 2,
+                                                                                repeat: Infinity,
+                                                                                ease: 'easeInOut',
+                                                                            }}
+                                                                            className="absolute inset-0 rounded-xl border border-orange-500/20"
+                                                                        />
+                                                                    </div>
+
+                                                                    {/* Center target crosshair */}
+                                                                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none">
+                                                                        <div className="h-1.5 w-1.5 rounded-full bg-orange-500 shadow-[0_0_6px_2px_rgba(249,115,22,0.8)]" />
+                                                                    </div>
                                                                 </div>
-                                                                <div className="absolute bottom-6 left-1/2 -translate-x-1/2">
-                                                                    <div className="flex items-center gap-2">
+                                                                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10">
+                                                                    <div className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 backdrop-blur-sm">
                                                                         <div className="flex gap-1">
                                                                             {[
                                                                                 1,
@@ -777,14 +931,33 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                                                                 ),
                                                                             )}
                                                                         </div>
-                                                                        <span className="text-sm font-medium text-white">
-                                                                            Scanning
-                                                                            QR
-                                                                            Code...
+                                                                        <span className="text-xs font-semibold tracking-wider font-mono text-white">
+                                                                            SCANNING QR CODE...
                                                                         </span>
                                                                     </div>
                                                                 </div>
                                                             </>
+                                                        )}
+                                                        {/* Futuristic validating HUD spinner */}
+                                                        {(validating || isValidating) && (
+                                                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 backdrop-blur-sm z-20">
+                                                                <div className="relative flex items-center justify-center">
+                                                                    <motion.div
+                                                                        animate={{ rotate: 360 }}
+                                                                        transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
+                                                                        className="h-20 w-20 rounded-full border-t-2 border-b-2 border-orange-500 border-r-2 border-l-transparent shadow-[0_0_15px_rgba(249,115,22,0.3)]"
+                                                                    />
+                                                                    <motion.div
+                                                                        animate={{ rotate: -360 }}
+                                                                        transition={{ duration: 1.5, repeat: Infinity, ease: 'linear' }}
+                                                                        className="absolute h-14 w-14 rounded-full border-t-2 border-b-2 border-orange-300 border-l-2 border-r-transparent"
+                                                                    />
+                                                                    <Scan className="absolute h-6 w-6 text-orange-500 animate-pulse" />
+                                                                </div>
+                                                                <p className="mt-4 font-mono text-[10px] tracking-[0.2em] text-orange-400 animate-pulse">
+                                                                    VALIDATING DATA...
+                                                                </p>
+                                                            </div>
                                                         )}
                                                         {!isScanning && (
                                                             <div className="absolute inset-0 flex items-center justify-center bg-black/70">
@@ -1002,12 +1175,12 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                                                     <div className="mt-0.5 flex items-center gap-1.5">
                                                                         <span
                                                                             className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ${checkin.method ===
-                                                                                    'qr'
-                                                                                    ? 'bg-blue-100 text-blue-700'
-                                                                                    : checkin.method ===
-                                                                                        'scan'
-                                                                                        ? 'bg-purple-100 text-purple-700'
-                                                                                        : 'bg-gray-100 text-gray-600'
+                                                                                'qr'
+                                                                                ? 'bg-blue-100 text-blue-700'
+                                                                                : checkin.method ===
+                                                                                    'scan'
+                                                                                    ? 'bg-purple-100 text-purple-700'
+                                                                                    : 'bg-gray-100 text-gray-600'
                                                                                 }`}
                                                                         >
                                                                             {checkin.method ===
@@ -1115,7 +1288,10 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                     open={showMemberModal}
                     onOpenChange={(open) => {
                         setShowMemberModal(open);
-                        if (!open) isProcessingRef.current = false;
+                        if (!open) {
+                            isProcessingRef.current = false;
+                            setLastScannedCode('');
+                        }
                     }}
                 >
                     <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
@@ -1236,6 +1412,18 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                         </div>
                                     )}
 
+                                    {scanResult.has_checked_in_today && (
+                                        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex items-start gap-2 shadow-sm">
+                                            <span className="text-base mt-0.5">⚠️</span>
+                                            <div>
+                                                <p className="font-bold">Sudah Check-in Hari Ini</p>
+                                                <p className="text-xs opacity-90 mt-0.5">
+                                                    Member ini sudah melakukan check-in hari ini pada pukul <strong>{scanResult.last_checkin_today_time}</strong>.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {!scanResult.is_expired && (
                                         <div>
                                             <Label htmlFor="modal-notes">
@@ -1268,6 +1456,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                     onClick={() => {
                                         setShowMemberModal(false);
                                         isProcessingRef.current = false;
+                                        setLastScannedCode('');
                                         startQRScanner();
                                     }}
                                 >
@@ -1300,10 +1489,17 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                                 (!scanResult.is_active ||
                                                     scanResult.is_expired))
                                         }
-                                        style={{
-                                            backgroundColor: BRAND.primary,
-                                            color: 'white',
-                                        }}
+                                        style={
+                                            scanResult?.has_checked_in_today
+                                                ? {
+                                                    backgroundColor: '#f59e0b', // Amber 500
+                                                    color: 'white',
+                                                }
+                                                : {
+                                                    backgroundColor: BRAND.primary,
+                                                    color: 'white',
+                                                }
+                                        }
                                     >
                                         {checkingIn ? (
                                             <>
@@ -1313,7 +1509,7 @@ export default function ScanMemberTab(externalProps: ScanMemberTabProps = {}) {
                                         ) : (
                                             <>
                                                 <CheckCircle className="mr-2 h-4 w-4" />
-                                                Check-in
+                                                {scanResult?.has_checked_in_today ? 'Check-in Lagi' : 'Check-in'}
                                             </>
                                         )}
                                     </Button>

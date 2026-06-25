@@ -115,12 +115,10 @@ class RenewalController extends Controller
             $discount = 0;
             $discountReason = '';
 
-            if ($member->member_type === 'student') {
-                $discount = $subtotal * 0.1; // 10% student discount
+            $isPelajarPlan = str_contains(strtolower($plan->name), 'pelajar');
+            if ($isPelajarPlan) {
+                $discount = $subtotal * 0.1; // 10% diskon pelajar
                 $discountReason = 'Diskon Pelajar (10%)';
-            } elseif ($member->member_type === 'corporate') {
-                $discount = $subtotal * 0.15; // 15% corporate discount
-                $discountReason = 'Diskon Korporat (15%)';
             }
 
             $finalTotal = $total - $discount;
@@ -208,10 +206,9 @@ class RenewalController extends Controller
             $subtotal = $plan->price;
             $discount = 0;
 
-            if ($member->member_type === 'student') {
+            $isPelajarPlan = str_contains(strtolower($plan->name), 'pelajar');
+            if ($isPelajarPlan) {
                 $discount = $subtotal * 0.1;
-            } elseif ($member->member_type === 'corporate') {
-                $discount = $subtotal * 0.15;
             }
 
             $total = $subtotal - $discount;
@@ -240,8 +237,7 @@ class RenewalController extends Controller
                     'old_expiry_date' => $currentExpiry->format('Y-m-d'),
                     'new_expiry_date' => $newExpiry->format('Y-m-d'),
                     'discount_amount' => $discount,
-                    'discount_reason' => $member->member_type === 'student' ? 'Student 10%' :
-                        ($member->member_type === 'corporate' ? 'Corporate 15%' : null),
+                    'discount_reason' => $member->member_type === 'pelajar' ? 'Pelajar 10%' : null,
                 ],
                 'expired_at' => now()->addHours(24),
             ]);
@@ -340,11 +336,13 @@ class RenewalController extends Controller
 
             // ===== CASH/QRIS/TRANSFER PAYMENT =====
             // Complete renewal untuk non-online payment
+            $newMemberType = str_contains(strtolower($plan->name), 'pelajar') ? 'pelajar' : 'umum';
             $member->update([
                 'membership_expiry' => $newExpiry,
                 'membership_plan_id' => $plan->id,
                 'status' => 'active',
                 'last_checkin' => now(),
+                'member_type' => $newMemberType,
             ]);
 
             $renewal->update([
@@ -728,11 +726,14 @@ class RenewalController extends Controller
                     'midtrans_snap_token' => $transaction->snap_token,
                 ]);
 
-                // Update member
+                // Update member + sync member_type berdasarkan plan baru
+                $newPlan = MembershipPlan::find($transaction->membership_plan_id);
+                $newMemberType = $newPlan && str_contains(strtolower($newPlan->name), 'pelajar') ? 'pelajar' : 'umum';
                 $transaction->member->update([
                     'membership_expiry' => $renewal->end_date,
                     'membership_plan_id' => $transaction->membership_plan_id,
                     'status' => 'active',
+                    'member_type' => $newMemberType,
                 ]);
 
                 // Update invoice jika ada

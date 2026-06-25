@@ -44,6 +44,7 @@ class MemberRenewalController extends Controller
                     'duration_days' => $plan->duration_days,
                     'duration_formatted' => $this->formatDuration($plan->duration_days),
                     'features' => $plan->features ?? [],
+                    'category' => $this->getPlanCategory($plan->name),
                 ];
             });
 
@@ -52,6 +53,7 @@ class MemberRenewalController extends Controller
                 'id' => $member->id,
                 'name' => $member->name,
                 'member_code' => $member->member_code,
+                'member_type' => $member->member_type ?? 'umum',
                 'current_plan' => $member->membershipPlan ? [
                     'id' => $member->membershipPlan->id,
                     'name' => $member->membershipPlan->name,
@@ -86,16 +88,13 @@ class MemberRenewalController extends Controller
         $startDate = $currentExpiry->isPast() ? now() : $currentExpiry;
         $newExpiry = $startDate->copy()->addDays($plan->duration_days);
 
-        // Hitung diskon (jika ada)
+        // Hitung diskon — Paket Pelajar mendapat 10% diskon pelajar
         $discount = 0;
         $discountReason = '';
 
-        if ($member->member_type === 'student') {
-            $discount = $plan->price * 0.1; // 10% student discount
+        if ($this->getPlanCategory($plan->name) === 'pelajar') {
+            $discount = $plan->price * 0.1; // 10% diskon pelajar
             $discountReason = 'Diskon Pelajar 10%';
-        } elseif ($member->member_type === 'corporate') {
-            $discount = $plan->price * 0.15; // 15% corporate discount
-            $discountReason = 'Diskon Korporat 15%';
         }
 
         $total = $plan->price - $discount;
@@ -296,5 +295,17 @@ class MemberRenewalController extends Controller
         } else {
             return $days . ' Hari';
         }
+    }
+
+    /**
+     * Tentukan kategori paket berdasarkan nama
+     */
+    private function getPlanCategory(string $name): string
+    {
+        $lower = strtolower($name);
+        if (str_contains($lower, 'pelajar')) {
+            return 'pelajar';
+        }
+        return 'umum';
     }
 }

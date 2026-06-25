@@ -117,24 +117,24 @@ const getNavItems = (
             icon: Settings,
             roles: ['admin', 'super-admin'],
         },
-        {
-            title: 'Jadwal Latihan',
-            href: '/admin/workout',
-            icon: CalendarDays,
-            roles: ['admin', 'super-admin'],
-        },
-        {
-            title: 'FC Rules',
-            href: '/admin/fc-rules',
-            icon: Brain,
-            roles: ['admin', 'super-admin'],
-        },
-        {
-            title: 'Data Exercises',
-            href: '/admin/exercises',
-            icon: Dumbbell,
-            roles: ['admin', 'super-admin'],
-        },
+        // {
+        //     title: 'Jadwal Latihan',
+        //     href: '/admin/workout',
+        //     icon: CalendarDays,
+        //     roles: ['admin', 'super-admin'],
+        // },
+        // {
+        //     title: 'FC Rules',
+        //     href: '/admin/fc-rules',
+        //     icon: Brain,
+        //     roles: ['admin', 'super-admin'],
+        // },
+        // {
+        //     title: 'Data Exercises',
+        //     href: '/admin/exercises',
+        //     icon: Dumbbell,
+        //     roles: ['admin', 'super-admin'],
+        // },
     ];
 
     const memberItems: NavItem[] = [

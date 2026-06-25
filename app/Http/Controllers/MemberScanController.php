@@ -21,9 +21,11 @@ class MemberScanController extends Controller
 
         $cardNumber = trim($request->card_number);
 
-        // Cari member by card_number atau member_code
+        // Cari member by card_number, member_code, email, atau nama (fuzzy)
         $member = Member::where('card_number', $cardNumber)
             ->orWhere('member_code', $cardNumber)
+            ->orWhere('email', $cardNumber)
+            ->orWhere('name', 'like', '%' . $cardNumber . '%')
             ->with('membershipPlan')
             ->first();
 
@@ -45,6 +47,16 @@ class MemberScanController extends Controller
         if ($member->status !== 'active') {
             return redirect()->back()
                 ->with('scan_error', '🚫 Akun member tidak aktif (status: ' . $member->status . '). Hubungi admin.')
+                ->with('member_info', $memberData);
+        }
+
+        // Cek duplicate check-in harian
+        if ($member->hasCheckedInToday()) {
+            $lastCheckin = $member->lastCheckinToday();
+            $time = $lastCheckin ? $lastCheckin->check_in_time->format('H:i') : now()->format('H:i');
+
+            return redirect()->back()
+                ->with('scan_warning', '⚠️ Member ini sudah check-in hari ini pada pukul ' . $time . '.')
                 ->with('member_info', $memberData);
         }
 
@@ -122,5 +134,29 @@ class MemberScanController extends Controller
             ->with('scan_error', null)
             ->with('member_info', null)
             ->with('checkin_info', null);
+    }
+
+    /**
+     * Search members for suggestions in manual input (JSON)
+     */
+    public function searchMembers(Request $request)
+    {
+        $query = trim($request->get('query'));
+        if (strlen($query) < 2) {
+            return response()->json([]);
+        }
+
+        $members = Member::where('name', 'like', "%{$query}%")
+            ->orWhere('email', 'like', "%{$query}%")
+            ->orWhere('member_code', 'like', "%{$query}%")
+            ->orWhere('card_number', 'like', "%{$query}%")
+            ->with('membershipPlan')
+            ->limit(8)
+            ->get()
+            ->map(function ($m) {
+                return $m->toInertiaArray();
+            });
+
+        return response()->json($members);
     }
 }

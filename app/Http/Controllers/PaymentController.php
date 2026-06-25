@@ -489,10 +489,14 @@ class PaymentController extends Controller
             ]);
             
             // 2. Update Member
+            $newPlan = $renewal->plan;
+            $newMemberType = $newPlan && str_contains(strtolower($newPlan->name), 'pelajar') ? 'pelajar' : 'umum';
+            
             $member->update([
                 'membership_expiry' => $renewal->end_date,
                 'membership_plan_id' => $renewal->membership_plan_id ?? $member->membership_plan_id,
                 'status' => 'active',
+                'member_type' => $newMemberType,
             ]);
             
             // 3. Update Invoice
@@ -529,9 +533,14 @@ class PaymentController extends Controller
                 $newExpiry = $currentExpiry->addMonths($durationMonths);
             }
             
+            $newPlan = $transaction->membershipPlan;
+            $newMemberType = $newPlan && str_contains(strtolower($newPlan->name), 'pelajar') ? 'pelajar' : 'umum';
+
             $member->update([
                 'membership_expiry' => $newExpiry,
                 'status' => 'active',
+                'membership_plan_id' => $transaction->membership_plan_id ?? $member->membership_plan_id,
+                'member_type' => $newMemberType,
             ]);
             
             Log::info('✅ Member renewal completed (pure fallback - no renewal record):', [

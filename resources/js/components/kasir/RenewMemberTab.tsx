@@ -525,12 +525,10 @@ export default function RenewalTab({ prefillCardNumber, onPrefillConsumed }: Ren
     // Get member type badge color
     const getMemberTypeColor = (type: string) => {
         switch (type) {
-            case 'student':
+            case 'pelajar':
                 return 'bg-blue-100 text-blue-800';
-            case 'corporate':
-                return 'bg-purple-100 text-purple-800';
-            case 'vip':
-                return 'bg-yellow-100 text-yellow-800';
+            case 'umum':
+                return 'bg-emerald-100 text-emerald-800';
             default:
                 return 'bg-gray-100 text-gray-800';
         }

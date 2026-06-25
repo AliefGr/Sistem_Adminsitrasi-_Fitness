@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Login | BANDY GYM</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&amp;family=Inter:wght@400;500&amp;family=JetBrains+Mono:wght@700&amp;display=swap"
+        rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+        rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+        rel="stylesheet" />
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "error-container": "#93000a",
+                        "secondary": "#c8c6c5",
+                        "secondary-container": "#474746",
+                        "on-error": "#690005",
+                        "tertiary": "#c6c6c7",
+                        "surface-dim": "#131313",
+                        "outline-variant": "#5a4136",
+                        "on-primary-container": "#572000",
+                        "secondary-fixed-dim": "#c8c6c5",
+                        "outline": "#a98a7d",
+                        "tertiary-container": "#989999",
+                        "surface-container": "#201f1f",
+                        "error": "#ffb4ab",
+                        "primary": "#ffb693",
+                        "on-surface-variant": "#e2bfb0",
+                        "on-tertiary-fixed": "#1a1c1c",
+                        "surface": "#131313",
+                        "primary-fixed": "#ffdbcc",
+                        "on-tertiary-container": "#2f3132",
+                        "inverse-primary": "#a04100",
+                        "background": "#0F0F0F",
+                        "primary-fixed-dim": "#ffb693",
+                        "surface-variant": "#353534",
+                        "tertiary-fixed-dim": "#c6c6c7",
+                        "on-secondary": "#303030",
+                        "surface-container-low": "#1c1b1b",
+                        "on-tertiary": "#2f3131",
+                        "inverse-on-surface": "#313030",
+                        "inverse-surface": "#e5e2e1",
+                        "surface-container-highest": "#353534",
+                        "on-primary-fixed": "#351000",
+                        "on-surface": "#e5e2e1",
+                        "on-background": "#e5e2e1",
+                        "on-secondary-fixed-variant": "#474746",
+                        "secondary-fixed": "#e5e2e1",
+                        "surface-tint": "#ffb693",
+                        "on-secondary-container": "#b7b5b4",
+                        "on-secondary-fixed": "#1b1c1c",
+                        "on-error-container": "#ffdad6",
+                        "surface-container-high": "#2a2a2a",
+                        "tertiary-fixed": "#e2e2e2",
+                        "surface-bright": "#3a3939",
+                        "on-tertiary-fixed-variant": "#454747",
+                        "surface-container-lowest": "#0e0e0e",
+                        "primary-container": "#ff6b00",
+                        "on-primary-fixed-variant": "#7a3000",
+                        "on-primary": "#561f00"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "section-gap": "128px",
+                        "edge-margin": "80px",
+                        "stack-sm": "8px",
+                        "stack-md": "24px",
+                        "stack-lg": "64px",
+                        "gutter": "32px",
+                        "container-max": "1440px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Sora"],
+                        "label-caps": ["JetBrains Mono"],
+                        "headline-md": ["Sora"],
+                        "display-xl": ["Sora"],
+                        "stat-value": ["Sora"],
+                        "body-md": ["Inter"],
+                        "body-lg": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["48px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "label-caps": ["12px", { "lineHeight": "1.0", "letterSpacing": "0.1em", "fontWeight": "700" }],
+                        "headline-md": ["32px", { "lineHeight": "1.3", "fontWeight": "600" }],
+                        "display-xl": ["72px", { "lineHeight": "1.1", "letterSpacing": "-0.04em", "fontWeight": "800" }],
+                        "stat-value": ["24px", { "lineHeight": "1.0", "fontWeight": "700" }],
+                        "body-md": ["16px", { "lineHeight": "1.6", "fontWeight": "400" }],
+                        "body-lg": ["18px", { "lineHeight": "1.6", "fontWeight": "400" }]
+                    }
+                },
+            },
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0F0F0F;
+            color: #e5e2e1;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .orange-underglow {
+            position: relative;
+        }
+
+        .orange-underglow::after {
+            content: '';
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 40px;
+            background: radial-gradient(circle, rgba(255, 107, 0, 0.4) 0%, transparent 70%);
+            filter: blur(20px);
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .orange-underglow:hover::after {
+            opacity: 1;
+        }
+
+        .input-glow:focus {
+            box-shadow: 0 0 15px rgba(255, 107, 0, 0.3);
+        }
+
+        .hero-gradient {
+            background: linear-gradient(to right, rgba(15, 15, 15, 1) 30%, rgba(15, 15, 15, 0.6) 60%, rgba(15, 15, 15, 0) 100%);
+        }
+    </style>
+</head>
+
+<body class="font-body-md text-body-md selection:bg-primary-container selection:text-white">
+    <!-- Hero / Login Section Wrapper -->
+    <main class="relative min-h-screen flex items-center overflow-hidden">
+        <!-- Background Image Container -->
+        <div class="absolute inset-0 z-0">
+            <img alt="Elite Performance Gym"
+                class="w-full h-full object-cover grayscale opacity-40 mix-blend-luminosity"
+                data-alt="A moody, high-contrast interior of an elite performance gym with heavy iron weights and red neon accents. The scene is illuminated by dramatic red highlights reflecting off polished black equipment and industrial steel structures. Atmospheric smoke or chalk dust hangs in the air, creating a sense of intense physical effort and focus. The overall aesthetic is dark, luxurious, and aggressive, emphasizing strength and discipline."
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuAMTcjaGeGxrSjGg4q1SA3E0pQN8jFLQyQFgATlcTs-NEED7SS6QKMFczwxRx--Wp2oThyD1sxioyhgM4_az27GrCLaA6zm0B9YTs5HIN5Gnd8N05eGbx2-AVXqGJ_SN5n8D9-zfaOt2iT8yz8gZ6cFgT-Cusd3CIbIbUoGZn7ZX0WfnxDupfHeloQsnFA_Pgbt-owxYYjeUFERrQ6xJvHPaQ1r80yOIecKvnmv1SBuC8FLStNqk0DqZhJAn0zBCrdjG-BSwwGsC1Ko" />
+            <div class="absolute inset-0 hero-gradient"></div>
+            <!-- Animated Shader Overlay for Texture -->
+
+        </div>
+        <!-- Content Shell -->
+        <div
+            class="relative z-10 w-full max-w-container-max mx-auto px-edge-margin flex flex-col lg:flex-row items-center gap-stack-lg">
+            <!-- Branding/Value Prop Side -->
+            <div class="hidden lg:flex flex-col flex-1 gap-stack-md">
+                <div class="inline-block py-2 px-4 glass-card rounded-full self-start">
+                    <span class="font-label-caps text-label-caps text-primary-container">ENGINEERED FOR
+                        PERFORMANCE</span>
+                </div>
+                <h1 class="font-display-xl text-display-xl uppercase leading-none tracking-tighter">
+                    RECLAIM YOUR<br />
+                    <span class="text-primary-container">STRENGTH</span>
+                </h1>
+                <p class="font-body-lg text-body-lg text-secondary max-w-lg">
+                    Access your elite training dashboard. Track your metrics, manage your programs, and push beyond your
+                    previous limits.
+                </p>
+                <div class="flex items-center gap-stack-md mt-stack-md">
+                    <div class="flex flex-col">
+                        <span class="font-stat-value text-stat-value">10K+</span>
+                        <span class="font-label-caps text-label-caps text-secondary/60">TRANSFORMATIONS</span>
+                    </div>
+                    <div class="w-px h-12 bg-white/10 mx-4"></div>
+                    <div class="flex flex-col">
+                        <span class="font-stat-value text-stat-value">50+</span>
+                        <span class="font-label-caps text-label-caps text-secondary/60">ELITE TRAINERS</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Login Form Card -->
+            <div class="w-full max-w-md">
+                <div class="glass-card p-stack-lg rounded-[24px] relative overflow-hidden">
+                    <!-- Subtle top glow -->
+                    <div
+                        class="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-primary-container/50 to-transparent">
+                    </div>
+                    <div class="flex flex-col gap-stack-md">
+                        <div class="flex flex-col gap-1">
+                            <span
+                                class="font-label-caps text-label-caps text-primary-container uppercase tracking-[0.2em]">Member
+                                Login</span>
+                            <h2 class="font-headline-md text-headline-md font-bold">WELCOME BACK</h2>
+                        </div>
+                        <!-- Login Form -->
+                        <form class="flex flex-col gap-stack-md">
+                            <div class="flex flex-col gap-2">
+                                <label class="font-label-caps text-label-caps text-secondary/80" for="email">EMAIL
+                                    ADDRESS</label>
+                                <input
+                                    class="bg-[#1A1A1A] border-white/10 border-0 focus:ring-1 focus:ring-primary-container focus:border-primary-container rounded-lg px-4 py-3 text-white placeholder-secondary/30 transition-all input-glow"
+                                    id="email" placeholder="Enter your registered email" required="" type="email" />
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex justify-between items-center">
+                                    <label class="font-label-caps text-label-caps text-secondary/80"
+                                        for="password">PASSWORD</label>
+                                    <a class="font-label-caps text-[10px] text-primary-container hover:underline uppercase"
+                                        href="#">Forgot Password?</a>
+                                </div>
+                                <input
+                                    class="bg-[#1A1A1A] border-white/10 border-0 focus:ring-1 focus:ring-primary-container focus:border-primary-container rounded-lg px-4 py-3 text-white placeholder-secondary/30 transition-all input-glow"
+                                    id="password" placeholder="••••••••" required="" type="password" />
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input
+                                    class="w-4 h-4 rounded border-white/10 bg-surface text-primary-container focus:ring-primary-container"
+                                    id="remember" type="checkbox" />
+                                <label class="text-[14px] text-secondary/70" for="remember">Remember this device</label>
+                            </div>
+                            <button
+                                class="w-full bg-primary-container hover:bg-primary-container/90 text-on-primary font-bold py-4 rounded-lg transition-all transform active:scale-95 flex items-center justify-center gap-2 orange-underglow"
+                                type="submit">
+                                <span class="font-label-caps text-label-caps">AUTHORIZE SESSION</span>
+                                <span class="material-symbols-outlined text-[18px]">bolt</span>
+                            </button>
+                        </form>
+                        <!-- Social Login Separator -->
+                        <div class="flex items-center gap-4 my-2">
+                            <div class="flex-1 h-px bg-white/10"></div>
+                            <span class="font-label-caps text-[10px] text-secondary/40">SECURE ACCESS</span>
+                            <div class="flex-1 h-px bg-white/10"></div>
+                        </div>
+                        <!-- Social Options -->
+                        <div class="grid grid-cols-2 gap-stack-sm">
+                            <button
+                                class="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-white/10 hover:bg-white/5 transition-all">
+                                <img alt="Google" class="w-5 h-5"
+                                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuBiT9EbhwuzTKcAxUkVIvRzsDQBCboM7eGLwITLt89O4pyHSp-Qy8at00Fu0oThE_nSS0eVcT3E71B63AmYiVLL5YIv2SplrV4IzHuvfCWN6zdMx_B4UEFAriOH__IuAMCy-04wzCA6FVx8-7U7eJiAOEk4pNu-NZS2_ZEPkCr8W3GksCkiKDiqwHS_Vxcdo8Jv42l-vBGWOqNDQZptnepjRsJyrOkntpVS7rNK5nQ4cL3U8bJUY_YHxDlMyK2X2kHLEKDMxTRbgroo" />
+                                <span class="font-label-caps text-[10px] text-secondary">GOOGLE</span>
+                            </button>
+                            <button
+                                class="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-white/10 hover:bg-white/5 transition-all">
+                                <img alt="GitHub" class="w-5 h-5 invert"
+                                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuDU5O5awCnqi9WNMXS9qxYZH-R2oOFhi_NdXrLGEeEQj6JAoz25OJumaUDGC8ELKjS_fq53z5YONy93hdl0aZCj4qD8yJM1WzS2jt6R_1vh_GHk9d0ycn_0eWwUOsGmcCCGXpfLzsAomNJJ20mgBT5JAq1iIBOmWVQnUeZQ3ScPuK5pH3NAA6PnUjEy1Z4CMi1UhMMg_4eO5SX3ECNNWTPmsAdBKD9G_sDQg1Ghzjw-cY6zZgqj_DuaPfs2fqosZ80F_XrFOV0LbkeO" />
+                                <span class="font-label-caps text-[10px] text-secondary">GITHUB</span>
+                            </button>
+                        </div>
+                        <p class="text-center text-[14px] text-secondary/60 mt-stack-sm">
+                            Not a member? <a class="text-primary-container font-bold hover:underline" href="#">Apply for
+                                Membership</a>
+                        </p>
+                    </div>
+                </div>
+                <!-- Footer Links -->
+                <div class="flex justify-center gap-6 mt-stack-md opacity-40">
+                    <a class="font-label-caps text-[10px] hover:text-white transition-colors" href="#">PRIVACY
+                        POLICY</a>
+                    <a class="font-label-caps text-[10px] hover:text-white transition-colors" href="#">TERMS OF USE</a>
+                    <a class="font-label-caps text-[10px] hover:text-white transition-colors" href="#">SUPPORT</a>
+                </div>
+            </div>
+        </div>
+        <!-- Absolute Header Overlay -->
+        <header
+            class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-edge-margin h-20 max-w-container-max mx-auto">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-primary-container flex items-center justify-center">
+                    <span class="material-symbols-outlined text-on-primary text-[20px]"
+                        style="font-variation-settings: 'FILL' 1;">fitness_center</span>
+                </div>
+                <span
+                    class="font-display-xl text-headline-md tracking-tighter text-primary-container uppercase font-extrabold">IRONFORGE</span>
+            </div>
+            <a class="hidden md:flex items-center gap-2 font-label-caps text-label-caps text-secondary/80 hover:text-primary-container transition-colors"
+                href="/">
+                <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+                RETURN TO HOME
+            </a>
+        </header>
+        <!-- Dynamic Atmosphere Particles -->
+        <div class="absolute inset-0 pointer-events-none z-[1]" id="particles"></div>
+    </main>
+    <script>
+        // Simple micro-interaction for the atmosphere
+        const container = document.getElementById('particles');
+        const particleCount = 15;
+
+        for (let i = 0; i < particleCount; i++) {
+            const dot = document.createElement('div');
+            dot.className = 'absolute bg-primary-container/20 rounded-full blur-xl';
+            const size = Math.random() * 200 + 50;
+            dot.style.width = `${size}px`;
+            dot.style.height = `${size}px`;
+            dot.style.left = `${Math.random() * 100}%`;
+            dot.style.top = `${Math.random() * 100}%`;
+
+            // Animation
+            const duration = Math.random() * 20 + 10;
+            dot.animate([
+                { transform: 'translate(0, 0) scale(1)', opacity: 0.1 },
+                { transform: `translate(${Math.random() * 200 - 100}px, ${Math.random() * 200 - 100}px) scale(1.2)`, opacity: 0.3 },
+                { transform: 'translate(0, 0) scale(1)', opacity: 0.1 }
+            ], {
+                duration: duration * 1000,
+                iterations: Infinity,
+                easing: 'ease-in-out'
+            });
+
+            container.appendChild(dot);
+        }
+
+        // Focus ring enhancement
+        const inputs = document.querySelectorAll('input');
+        inputs.forEach(input => {
+            input.addEventListener('focus', () => {
+                input.parentElement.querySelector('label').classList.replace('text-secondary/80', 'text-primary-container');
+            });
+            input.addEventListener('blur', () => {
+                input.parentElement.querySelector('label').classList.replace('text-primary-container', 'text-secondary/80');
+            });
+        });
+    </script>
+</body>
+
+</html>

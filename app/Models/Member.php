@@ -205,6 +205,8 @@ class Member extends Model
             'join_date'                   => $this->join_date?->format('d M Y'),
             'last_checkin'                => $this->last_checkin?->toIso8601String(),
             'last_checkin_formatted'      => $this->last_checkin?->format('d M Y H:i'),
+            'has_checked_in_today'        => $this->hasCheckedInToday(),
+            'last_checkin_today_time'     => $this->lastCheckinToday()?->check_in_time?->format('H:i'),
         ];
     }
 

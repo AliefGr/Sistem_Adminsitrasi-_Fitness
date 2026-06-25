@@ -63,7 +63,7 @@ export default function MemberCreate({ membershipPlans, trainers }: Props) {
         address: '',
         membership_plan_id: '',
         // trainer_id: '',
-        member_type: 'member',
+        member_type: 'umum',
         photo: null as File | null,
     });
 
@@ -359,11 +359,11 @@ export default function MemberCreate({ membershipPlans, trainers }: Props) {
                                                 <SelectValue />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="member">
-                                                    Regular Member
+                                                <SelectItem value="umum">
+                                                    Umum
                                                 </SelectItem>
-                                                <SelectItem value="non_member">
-                                                    Daily Visitor
+                                                <SelectItem value="pelajar">
+                                                    Pelajar / Mahasiswa
                                                 </SelectItem>
                                             </SelectContent>
                                         </Select>

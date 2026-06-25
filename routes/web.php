@@ -89,6 +89,7 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Scan Member
     // Route::get('/scan', [MemberScanController::class, 'index']);
     Route::post('/scan/validate', [MemberScanController::class, 'validateCard'])->name('scan.validate');
+    Route::get('/scan/search-members', [MemberScanController::class, 'searchMembers'])->name('scan.search-members');
     Route::post('/scan/checkin', [MemberScanController::class, 'checkIn'])->name('scan.checkin');
     Route::post('/scan/clear', [MemberScanController::class, 'clearScan'])->name('scan.clear');
 
