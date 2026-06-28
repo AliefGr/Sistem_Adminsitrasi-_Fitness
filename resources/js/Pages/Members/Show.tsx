@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { dashboard } from '@/routes';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     Activity,
     ArrowLeft,
@@ -26,7 +26,6 @@ import {
     Mail,
     MapPin,
     Phone,
-    Printer,
     QrCode,
     ShieldCheck,
     User,
@@ -125,7 +124,6 @@ const fmtTime = (d: string) =>
 
 // ── Component ───────────────────────────────────────────────────────
 export default function MemberShow({ member }: { member: Member }) {
-    const { post, processing } = useForm();
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: dashboard() },
@@ -141,26 +139,13 @@ export default function MemberShow({ member }: { member: Member }) {
     );
 
     const memberStatus = () => {
-        if (member.status === 'suspended')
-            return { label: 'DIBLOKIR', cls: 'bg-red-100 text-red-800' };
-        if (member.status === 'inactive')
-            return { label: 'TIDAK AKTIF', cls: 'bg-gray-100 text-gray-700' };
-        if (member.status === 'pending')
-            return {
-                label: 'PENDING BAYAR',
-                cls: 'bg-yellow-100 text-yellow-800',
-            };
-        if (isExpired)
+        // Cek status field DB dulu (manual override)
+        if (member.status === 'expired' || isExpired)
             return { label: 'EXPIRED', cls: 'bg-orange-100 text-orange-800' };
-        return { label: 'AKTIF', cls: 'bg-green-100 text-green-800' };
+        return { label: 'ACTIVE', cls: 'bg-green-100 text-green-800' };
     };
     const ms = memberStatus();
 
-    const handlePrint = () =>
-        post(`/members/${member.id}/print-card`, {
-            onSuccess: () => toast.success('Kartu berhasil dicetak!'),
-            onError: () => toast.error('Gagal mencetak kartu.'),
-        });
     const handleDownload = () =>
         window.open(`/members/${member.id}/print-card?download=1`, '_blank');
 
@@ -434,22 +419,13 @@ export default function MemberShow({ member }: { member: Member }) {
                                 {/* Print actions */}
                                 <div className="flex w-full gap-2">
                                     <Button
-                                        onClick={handlePrint}
-                                        disabled={processing}
-                                        className="flex-1 gap-2"
-                                        size="sm"
-                                    >
-                                        <Printer className="h-4 w-4" />
-                                        {processing
-                                            ? 'Mencetak...'
-                                            : 'Cetak Kartu'}
-                                    </Button>
-                                    <Button
                                         onClick={handleDownload}
                                         variant="outline"
                                         size="sm"
+                                        className="w-full gap-2"
                                     >
                                         <Download className="h-4 w-4" />
+                                        Download Kartu
                                     </Button>
                                 </div>
 

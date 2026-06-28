@@ -86,11 +86,7 @@ export default function EditUser({ user, roles }: any) {
                                         <SelectValue placeholder="Pilih role..." />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {roles.map((r: any) => (
-                                            <SelectItem key={r.name} value={r.name}>
-                                                {r.label}
-                                            </SelectItem>
-                                        ))}
+                                        <SelectItem value="admin">Admin</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FieldError field="role" />
@@ -234,7 +230,11 @@ export default function EditUser({ user, roles }: any) {
                         <Button variant="outline" asChild>
                             <Link href={route('users.index')}>Batal</Link>
                         </Button>
-                        <Button type="submit" disabled={processing}>
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="bg-orange-500 hover:bg-orange-600 text-white"
+                        >
                             {processing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Simpan Perubahan
                         </Button>

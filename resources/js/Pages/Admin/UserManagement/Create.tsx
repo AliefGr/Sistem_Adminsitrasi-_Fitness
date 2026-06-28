@@ -85,11 +85,7 @@ export default function CreateUser({ roles }: any) {
                                         <SelectValue placeholder="Pilih role..." />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {roles.map((r: any) => (
-                                            <SelectItem key={r.name} value={r.name}>
-                                                {r.label}
-                                            </SelectItem>
-                                        ))}
+                                        <SelectItem value="admin">Admin</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FieldError field="role" />
@@ -221,7 +217,10 @@ export default function CreateUser({ roles }: any) {
                                 />
                                 <div>
                                     <Label htmlFor="send_welcome_email" className="cursor-pointer">Kirim Email Selamat Datang</Label>
-                                    <p className="text-xs text-muted-foreground">Kirim email berisi info login ke alamat email user</p>
+                                    <p className="text-xs text-muted-foreground">
+                                        Kirim email berisi info login ke alamat email user
+                                        <span className="ml-1 text-amber-500 font-medium">(Fitur ini belum aktif)</span>
+                                    </p>
                                 </div>
                             </div>
                         </CardContent>
@@ -232,7 +231,11 @@ export default function CreateUser({ roles }: any) {
                         <Button variant="outline" asChild>
                             <Link href={route('users.index')}>Batal</Link>
                         </Button>
-                        <Button type="submit" disabled={processing}>
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="bg-orange-500 hover:bg-orange-600 text-white"
+                        >
                             {processing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Buat Akun
                         </Button>

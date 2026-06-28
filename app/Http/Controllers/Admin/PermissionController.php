@@ -28,7 +28,7 @@ class PermissionController extends Controller
         // Pastikan semua permission terdefinisi ada di DB
         $this->ensurePermissionsExist();
 
-        $roles = Role::whereIn('name', ['admin', 'kasir'])
+        $roles = Role::whereIn('name', ['admin'])
             ->with('permissions')
             ->get()
             ->map(fn($role) => [

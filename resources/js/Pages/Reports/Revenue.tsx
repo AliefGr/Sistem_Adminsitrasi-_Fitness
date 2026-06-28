@@ -40,15 +40,15 @@ const ORANGE_PALETTE = ['#f97316', '#fb923c', '#fdba74', '#fde68a', '#fed7aa'];
 
 const STATUS_CONFIG: Record<string, { label: string; icon: any; pill: string }> = {
     completed: { label: 'Completed', icon: CheckCircle, pill: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
-    pending:   { label: 'Pending',   icon: Clock,        pill: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
-    failed:    { label: 'Failed',    icon: XCircle,      pill: 'bg-red-50 text-red-700 ring-1 ring-red-200' },
-    cancelled: { label: 'Cancelled', icon: Ban,          pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' },
+    pending: { label: 'Pending', icon: Clock, pill: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
+    failed: { label: 'Failed', icon: XCircle, pill: 'bg-red-50 text-red-700 ring-1 ring-red-200' },
+    cancelled: { label: 'Cancelled', icon: Ban, pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' },
 };
 
 const TYPE_LABELS: Record<string, string> = {
     member_registration: 'Registrasi',
-    member_renewal:      'Perpanjangan',
-    daily_visitor:       'Kunjungan Harian',
+    member_renewal: 'Perpanjangan',
+    daily_visitor: 'Kunjungan Harian',
 };
 
 // ── Sub-komponen ──────────────────────────────────────────────────
@@ -85,9 +85,8 @@ function StatCard({ label, value, sub, icon: Icon, iconBg = 'bg-orange-50', icon
                 {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
             </div>
             {trend !== undefined && (
-                <div className={`flex items-center gap-1 text-xs font-medium ${
-                    trend.value >= 0 ? 'text-emerald-600' : 'text-red-500'
-                }`}>
+                <div className={`flex items-center gap-1 text-xs font-medium ${trend.value >= 0 ? 'text-emerald-600' : 'text-red-500'
+                    }`}>
                     {trend.value >= 0
                         ? <TrendingUp className="h-3 w-3" />
                         : <TrendingDown className="h-3 w-3" />
@@ -119,20 +118,20 @@ function CustomTooltip({ active, payload, label }: any) {
 // ── Halaman Utama ─────────────────────────────────────────────────
 export default function RevenueReport({ stats, chartData, transactions, filters, presets }: any) {
     const [dateRange, setDateRange] = useState({ start: filters.start_date, end: filters.end_date });
-    const [type, setType]           = useState(filters.type || 'all');
+    const [type, setType] = useState(filters.type || 'all');
     const [payMethod, setPayMethod] = useState(filters.payment_method || 'all');
-    const [status, setStatus]       = useState(filters.status || 'all');
+    const [status, setStatus] = useState(filters.status || 'all');
     const [showFilter, setShowFilter] = useState(false);
 
     const formatCurrency = (v: number) =>
         new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(v);
 
     const buildParams = () => ({
-        start_date:     dateRange.start,
-        end_date:       dateRange.end,
-        type:           type !== 'all' ? type : '',
+        start_date: dateRange.start,
+        end_date: dateRange.end,
+        type: type !== 'all' ? type : '',
         payment_method: payMethod !== 'all' ? payMethod : '',
-        status:         status !== 'all' ? status : '',
+        status: status !== 'all' ? status : '',
     });
 
     const applyFilter = (overrides?: Record<string, any>) => {
@@ -142,7 +141,7 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
 
     // Preset: langsung fetch tanpa klik Apply lagi
     const setPreset = (days: number) => {
-        const end   = new Date();
+        const end = new Date();
         const start = new Date();
         start.setDate(start.getDate() - days + 1);
         const s = start.toISOString().split('T')[0];
@@ -153,7 +152,7 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
     };
 
     const resetFilter = () => {
-        const end   = new Date();
+        const end = new Date();
         const start = new Date();
         start.setDate(start.getDate() - 29);
         setDateRange({ start: start.toISOString().split('T')[0], end: end.toISOString().split('T')[0] });
@@ -162,13 +161,27 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
     };
 
     const exportExcel = () => window.open(route('reports.export.excel', buildParams()), '_blank');
-    const exportPDF   = () => window.open(route('reports.export.pdf', buildParams()),   '_blank');
+    const exportPDF = () => window.open(route('reports.export.pdf', buildParams()), '_blank');
 
     // % kalkulasi yang benar
     const pctOf = (part: number) =>
         stats.total_revenue > 0 ? ((part / stats.total_revenue) * 100).toFixed(1) : '0.0';
 
     const hasFilter = type !== 'all' || payMethod !== 'all' || status !== 'all';
+
+    // Hitung label periode untuk info di stat cards
+    const periodLabel = (() => {
+        const s = new Date(dateRange.start);
+        const e = new Date(dateRange.end);
+        const days = Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
+        const fmt = (d: Date) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        if (days === 1) return `Hari ini · ${fmt(s)}`;
+        if (days === 7) return `7 hari · ${fmt(s)} – ${fmt(e)}`;
+        if (days === 30) return `30 hari · ${fmt(s)} – ${fmt(e)}`;
+        if (days === 90) return `3 bulan · ${fmt(s)} – ${fmt(e)}`;
+        if (days === 365) return `1 tahun · ${fmt(s)} – ${fmt(e)}`;
+        return `${days} hari · ${fmt(s)} – ${fmt(e)}`;
+    })();
 
     return (
         <AppLayout>
@@ -194,9 +207,9 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
                         <Button variant="outline" size="sm" onClick={exportPDF} className="gap-1.5">
                             <FileText className="h-3.5 w-3.5" />PDF
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => window.print()} className="gap-1.5">
+                        {/* <Button variant="outline" size="sm" onClick={() => window.print()} className="gap-1.5">
                             <Printer className="h-3.5 w-3.5" />Print
-                        </Button>
+                        </Button> */}
                         <Button variant="outline" size="sm" onClick={() => router.reload()} className="gap-1.5">
                             <RefreshCw className="h-3.5 w-3.5" />Refresh
                         </Button>
@@ -277,10 +290,8 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
                                         className="h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                                     >
                                         <option value="all">Semua Metode</option>
-                                        <option value="cash">Tunai</option>
+                                        <option value="cash">Tunai (Cash)</option>
                                         <option value="midtrans">Online (Midtrans)</option>
-                                        <option value="transfer">Transfer</option>
-                                        <option value="qris">QRIS</option>
                                     </select>
                                 </div>
                                 {/* Status */}
@@ -314,13 +325,14 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
                     <StatCard
                         label="Total Pendapatan"
                         value={stats.formatted.total_revenue}
-                        sub={`${stats.total_transactions} transaksi`}
+                        sub={`${stats.total_transactions} transaksi · ${periodLabel}`}
                         icon={CreditCard}
                         trend={{ value: stats.growth }}
                     />
                     <StatCard
                         label="Rata-rata Transaksi"
                         value={stats.formatted.average_transaction}
+                        sub={periodLabel}
                         icon={BarChart2}
                         iconBg="bg-blue-100"
                         iconColor="text-blue-600"
@@ -328,7 +340,7 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
                     <StatCard
                         label="Registrasi"
                         value={stats.formatted.registration}
-                        sub={`${pctOf(stats.by_type.registration)}% dari total`}
+                        sub={`${pctOf(stats.by_type.registration)}% dari total · ${periodLabel}`}
                         icon={Users}
                         iconBg="bg-purple-100"
                         iconColor="text-purple-600"
@@ -336,7 +348,7 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
                     <StatCard
                         label="Perpanjangan"
                         value={stats.formatted.renewal}
-                        sub={`${pctOf(stats.by_type.renewal)}% dari total`}
+                        sub={`${pctOf(stats.by_type.renewal)}% dari total · ${periodLabel}`}
                         icon={TrendingUp}
                         iconBg="bg-emerald-100"
                         iconColor="text-emerald-600"
@@ -344,7 +356,7 @@ export default function RevenueReport({ stats, chartData, transactions, filters,
                     <StatCard
                         label="Kunjungan Harian"
                         value={stats.formatted.visitor}
-                        sub={`${pctOf(stats.by_type.visitor)}% dari total`}
+                        sub={`${pctOf(stats.by_type.visitor)}% dari total · ${periodLabel}`}
                         icon={Users}
                         iconBg="bg-sky-100"
                         iconColor="text-sky-600"

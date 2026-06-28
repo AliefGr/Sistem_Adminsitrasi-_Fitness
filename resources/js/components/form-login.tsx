@@ -58,7 +58,7 @@ export function LoginForm({
                                 Or continue with
                             </FieldSeparator>
                             <Field className="grid grid-cols-3 gap-4">
-                                <Button variant="outline" type="button">
+                                {/* <Button variant="outline" type="button">
                                     <svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         viewBox="0 0 24 24"
@@ -71,7 +71,7 @@ export function LoginForm({
                                     <span className="sr-only">
                                         Login with Apple
                                     </span>
-                                </Button>
+                                </Button> */}
                                 <Button variant="outline" type="button">
                                     <svg
                                         xmlns="http://www.w3.org/2000/svg"
@@ -86,7 +86,7 @@ export function LoginForm({
                                         Login with Google
                                     </span>
                                 </Button>
-                                <Button variant="outline" type="button">
+                                {/* <Button variant="outline" type="button">
                                     <svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         viewBox="0 0 24 24"
@@ -99,7 +99,7 @@ export function LoginForm({
                                     <span className="sr-only">
                                         Login with Meta
                                     </span>
-                                </Button>
+                                </Button> */}
                             </Field>
                             <FieldDescription className="text-center">
                                 Don&apos;t have an account?{' '}

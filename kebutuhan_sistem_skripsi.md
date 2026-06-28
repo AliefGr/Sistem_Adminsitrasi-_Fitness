@@ -6,7 +6,7 @@ Analisis kebutuhan sistem merupakan tahap identifikasi dan pendefinisian seluruh
 
 ### 3.2.1 Kebutuhan Fungsional
 
-Kebutuhan fungsional merupakan deskripsi layanan atau fungsi yang harus disediakan oleh sistem, menggambarkan interaksi antara sistem dengan lingkungannya (Sommerville, 2011). Kebutuhan fungsional Sistem Informasi Manajemen Fitness (SI-BG) diidentifikasi berdasarkan analisis proses bisnis fitness center dan wawancara dengan pengelola. Sistem ini melayani tiga peran pengguna utama, yaitu Admin, Kasir (Staff), dan Member, dengan masing-masing hak akses yang berbeda.
+Kebutuhan fungsional merupakan deskripsi layanan atau fungsi yang harus disediakan oleh sistem, menggambarkan interaksi antara sistem dengan lingkungannya (Sommerville, 2011). Kebutuhan fungsional Sistem Informasi Manajemen Fitness (SI-BG) diidentifikasi berdasarkan analisis proses bisnis fitness center dan wawancar/a dengan pengelola. Sistem ini melayani tiga peran pengguna utama, yaitu Admin, Kasir (Staff), dan Member, dengan masing-masing hak akses yang berbeda.
 
 Kebutuhan fungsional sistem secara lengkap disajikan pada Tabel 3.1 berikut.
 

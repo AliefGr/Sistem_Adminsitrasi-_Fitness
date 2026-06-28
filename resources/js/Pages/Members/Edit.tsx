@@ -1,3 +1,13 @@
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -22,7 +32,7 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Camera, CreditCard, User } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Camera, CreditCard, User } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -42,6 +52,7 @@ interface Member {
     gender: string;
     address: string;
     membership_plan_id: string;
+    membership_expiry: string;
     status: string;
     photo_url?: string;
 }
@@ -60,9 +71,8 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 const STATUS_OPTIONS = [
-    { value: 'active', label: 'Aktif', pill: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
-    { value: 'inactive', label: 'Tidak Aktif', pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200' },
-    { value: 'suspended', label: 'Diblokir', pill: 'bg-red-50 text-red-700 ring-1 ring-red-200' },
+    { value: 'active', label: 'Active', pill: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+    { value: 'expired', label: 'Expired', pill: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' },
 ];
 
 const formatPrice = (price: number) =>
@@ -74,6 +84,14 @@ const formatPrice = (price: number) =>
 
 export default function MemberEdit({ member, membershipPlans }: Props) {
     const [photoPreview, setPhotoPreview] = useState<string | null>(member.photo_url || null);
+    const [showExpiredWarning, setShowExpiredWarning] = useState(false);
+    const [pendingStatus, setPendingStatus] = useState<string | null>(null);
+
+    // Hitung sisa hari aktif
+    const daysLeft = Math.ceil(
+        (new Date(member.membership_expiry).getTime() - Date.now()) / 86_400_000,
+    );
+    const isMembershipStillActive = daysLeft > 0 && member.status !== 'expired';
 
     const { data, setData, post, processing, errors } = useForm({
         name: member.name,
@@ -116,6 +134,32 @@ export default function MemberEdit({ member, membershipPlans }: Props) {
             };
             reader.readAsDataURL(file);
         }
+    };
+
+    // Handler saat status berubah — tampilkan warning jika force-expired
+    const handleStatusChange = (value: string) => {
+        if (value === 'expired' && isMembershipStillActive) {
+            // Simpan pending status, tampilkan warning dulu
+            setPendingStatus(value);
+            setShowExpiredWarning(true);
+        } else {
+            setData('status', value);
+        }
+    };
+
+    // Konfirmasi force-expire
+    const confirmForceExpire = () => {
+        if (pendingStatus) {
+            setData('status', pendingStatus);
+            setPendingStatus(null);
+        }
+        setShowExpiredWarning(false);
+    };
+
+    // Batal force-expire
+    const cancelForceExpire = () => {
+        setPendingStatus(null);
+        setShowExpiredWarning(false);
     };
 
     // Only show monthly+ plans (exclude daily/visitor plans)
@@ -299,12 +343,12 @@ export default function MemberEdit({ member, membershipPlans }: Props) {
                                             )}
                                         </div>
 
-                                        {/* Status Dropdown - 3 options only */}
+                                        {/* Status Dropdown */}
                                         <div className="space-y-2">
                                             <Label htmlFor="status">Status *</Label>
                                             <Select
                                                 value={data.status}
-                                                onValueChange={(v) => setData('status', v)}
+                                                onValueChange={handleStatusChange}
                                             >
                                                 <SelectTrigger className={errors.status ? 'border-red-500' : ''}>
                                                     <SelectValue placeholder="Pilih status" />
@@ -317,9 +361,7 @@ export default function MemberEdit({ member, membershipPlans }: Props) {
                                                                     className={`inline-block h-2 w-2 rounded-full ${
                                                                         opt.value === 'active'
                                                                             ? 'bg-emerald-500'
-                                                                            : opt.value === 'inactive'
-                                                                              ? 'bg-gray-400'
-                                                                              : 'bg-red-500'
+                                                                            : 'bg-orange-400'
                                                                     }`}
                                                                 />
                                                                 <span>{opt.label}</span>
@@ -330,6 +372,16 @@ export default function MemberEdit({ member, membershipPlans }: Props) {
                                             </Select>
                                             {errors.status && (
                                                 <p className="text-xs text-red-600">{errors.status}</p>
+                                            )}
+                                            {/* Warning: sudah di force-expired */}
+                                            {data.status === 'expired' && isMembershipStillActive && (
+                                                <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 dark:border-amber-700 dark:bg-amber-950/30">
+                                                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                                                    <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed">
+                                                        <span className="font-semibold">Status diubah paksa ke Expired.</span>{' '}
+                                                        Membership member ini masih berlaku <span className="font-semibold">{daysLeft} hari lagi</span>. Perubahan ini akan menonaktifkan akses member lebih awal.
+                                                    </p>
+                                                </div>
                                             )}
                                         </div>
                                     </div>
@@ -364,7 +416,7 @@ export default function MemberEdit({ member, membershipPlans }: Props) {
                                     {/* Status info note */}
                                     <div className="rounded-lg border border-dashed bg-muted/30 px-3 py-2.5">
                                         <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                            <span className="font-semibold">Catatan:</span> Status <span className="font-medium">Expired</span>, <span className="font-medium">Pending</span>, dan <span className="font-medium">Gagal Bayar</span> ditentukan otomatis oleh sistem berdasarkan tanggal kadaluarsa dan transaksi — tidak dapat diatur manual di sini.
+                                            <span className="font-semibold">Note:</span> Status <span className="font-medium">Active</span> means the membership is valid and not expired. Status <span className="font-medium">Expired</span> means the membership period has ended.
                                         </p>
                                     </div>
                                 </CardContent>
@@ -442,6 +494,45 @@ export default function MemberEdit({ member, membershipPlans }: Props) {
                     </div>
                 </form>
             </div>
+
+            {/* ── Warning Dialog: Force Expire ─────────────────── */}
+            <AlertDialog open={showExpiredWarning} onOpenChange={setShowExpiredWarning}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2 text-amber-600">
+                            <AlertTriangle className="h-5 w-5" />
+                            Peringatan: Paksa Expired?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription asChild>
+                            <div className="space-y-3">
+                                <p>
+                                    Membership <span className="font-semibold">{member.name}</span> masih aktif dan baru akan habis dalam{' '}
+                                    <span className="font-semibold text-amber-600">{daysLeft} hari lagi</span>.
+                                </p>
+                                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
+                                    <p className="text-sm text-amber-800 dark:text-amber-300">
+                                        ⚠️ Jika Anda tetap mengubah status ke <strong>Expired</strong>, member ini akan kehilangan akses gym lebih awal dari seharusnya dan tidak dapat check-in.
+                                    </p>
+                                </div>
+                                <p className="text-sm">
+                                    Apakah Anda yakin ingin memaksa status member menjadi <strong>Expired</strong>?
+                                </p>
+                            </div>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={cancelForceExpire}>
+                            Batal — Pertahankan Active
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmForceExpire}
+                            className="bg-amber-600 hover:bg-amber-700 text-white"
+                        >
+                            Ya, Paksa Expired
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </AppLayout>
     );
 }

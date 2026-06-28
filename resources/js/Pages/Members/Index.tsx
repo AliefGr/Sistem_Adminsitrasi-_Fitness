@@ -32,7 +32,6 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import {
-    Ban,
     Calendar,
     CheckCircle,
     ChevronLeft,
@@ -44,7 +43,6 @@ import {
     Search,
     Trash2,
     X,
-    XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -117,6 +115,16 @@ interface Props {
     membershipPlans: Array<{ id: string; name: string }>;
 }
 
+// Deduplicate plans by name for filter dropdown
+const getUniquePlanNames = (plans: Array<{ id: string; name: string }>) => {
+    const seen = new Set<string>();
+    return plans.filter((p) => {
+        if (seen.has(p.name)) return false;
+        seen.add(p.name);
+        return true;
+    });
+};
+
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Members', href: '/members' }];
 
 export default function MembersIndex({
@@ -138,83 +146,23 @@ export default function MembersIndex({
         }
     }, [debouncedSearch]);
 
-    const getStatusColor = (status: string) => {
-        const colors = {
-            active: 'bg-green-100 text-green-800',
-            inactive: 'bg-gray-100 text-gray-800',
-            suspended: 'bg-red-100 text-red-800',
-        };
-        return (
-            colors[status as keyof typeof colors] || 'bg-gray-100 text-gray-800'
-        );
-    };
-
-    const getTypeColor = (type: string) => {
-        return type === 'member'
-            ? 'bg-blue-100 text-blue-800'
-            : 'bg-orange-100 text-orange-800';
-    };
-
     const isExpired = (expiryDate: string) => {
         return new Date(expiryDate) < new Date();
     };
 
     const getMemberStatus = (member: Member) => {
-        const latestTransaction = member.transactions?.[0];
-
-        if (latestTransaction && latestTransaction.status === 'pending') {
-            return {
-                label: 'Pending',
-                icon: Clock,
-                pill: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
-            };
-        }
-        if (latestTransaction && latestTransaction.status === 'failed') {
-            return {
-                label: 'Failed',
-                icon: XCircle,
-                pill: 'bg-red-50 text-red-700 ring-1 ring-red-200',
-            };
-        }
-        if (latestTransaction && latestTransaction.status === 'cancelled') {
-            return {
-                label: 'Cancelled',
-                icon: Ban,
-                pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200',
-            };
-        }
-        if (member.status === 'suspended') {
-            return {
-                label: 'Suspended',
-                icon: Ban,
-                pill: 'bg-red-50 text-red-700 ring-1 ring-red-200',
-            };
-        }
-        if (member.status === 'inactive') {
-            return {
-                label: 'Inactive',
-                icon: XCircle,
-                pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200',
-            };
-        }
-        if (isExpired(member.membership_expiry)) {
+        // Cek status field DB dulu (manual override)
+        if (member.status === 'expired' || isExpired(member.membership_expiry)) {
             return {
                 label: 'Expired',
                 icon: Clock,
                 pill: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200',
             };
         }
-        if (member.status === 'active') {
-            return {
-                label: 'Active',
-                icon: CheckCircle,
-                pill: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
-            };
-        }
         return {
-            label: member.status,
-            icon: null,
-            pill: 'bg-gray-100 text-gray-600 ring-1 ring-gray-200',
+            label: 'Active',
+            icon: CheckCircle,
+            pill: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
         };
     };
 
@@ -319,7 +267,7 @@ export default function MembersIndex({
                         </p>
                     </div>
                     <Authorized permissions="create members">
-                        <Link href="/members/create">
+                        <Link href="/kasir?tab=register">
                             <button className="flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600">
                                 <Plus className="h-3.5 w-3.5" /> Tambah Member
                             </button>
@@ -327,8 +275,8 @@ export default function MembersIndex({
                     </Authorized>
                 </div>
 
-                {/* Stats — 5 yang paling informatif */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {/* Stats — 3 kartu utama */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {[
                         {
                             label: 'Total Member',
@@ -343,22 +291,10 @@ export default function MembersIndex({
                             cls: 'text-emerald-600',
                         },
                         {
-                            label: 'Pending Bayar',
-                            value: stats.pending,
-                            accent: '#f59e0b',
-                            cls: 'text-amber-600',
-                        },
-                        {
                             label: 'Expired',
                             value: stats.expired,
                             accent: '#f97316',
                             cls: 'text-orange-600',
-                        },
-                        {
-                            label: 'Diblokir',
-                            value: stats.suspended,
-                            accent: '#ef4444',
-                            cls: 'text-red-600',
                         },
                     ].map((s) => (
                         <div
@@ -406,17 +342,6 @@ export default function MembersIndex({
                             <SelectItem value="all">Semua Status</SelectItem>
                             <SelectItem value="active">Aktif</SelectItem>
                             <SelectItem value="expired">Expired</SelectItem>
-                            <SelectItem value="pending">
-                                Pending Bayar
-                            </SelectItem>
-                            <SelectItem value="failed">Gagal Bayar</SelectItem>
-                            <SelectItem value="cancelled">
-                                Dibatalkan
-                            </SelectItem>
-                            <SelectItem value="inactive">
-                                Tidak Aktif
-                            </SelectItem>
-                            <SelectItem value="suspended">Diblokir</SelectItem>
                         </SelectContent>
                     </Select>
 
@@ -431,10 +356,10 @@ export default function MembersIndex({
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Plans</SelectItem>
-                            {membershipPlans.map((plan) => (
+                            {getUniquePlanNames(membershipPlans).map((plan) => (
                                 <SelectItem
-                                    key={plan.id}
-                                    value={plan.id.toString()}
+                                    key={plan.name}
+                                    value={plan.name}
                                 >
                                     {plan.name}
                                 </SelectItem>
@@ -651,27 +576,13 @@ export default function MembersIndex({
 
                     {members.data.length === 0 && (
                         <div className="flex flex-col items-center justify-center bg-muted/20 py-20">
-                            <div className="mb-4 text-4xl">
-                                {['pending', 'failed', 'cancelled'].includes(
-                                    filters.status || '',
-                                )
-                                    ? '⏳'
-                                    : '👥'}
-                            </div>
+                            <div className="mb-4 text-4xl">👥</div>
                             <h3 className="text-lg font-semibold">
-                                {filters.status === 'pending'
-                                    ? 'Tidak Ada Pembayaran Tertunda'
-                                    : filters.status === 'failed'
-                                      ? 'Tidak Ada Pembayaran Gagal'
-                                      : filters.status === 'cancelled'
-                                        ? 'Tidak Ada Pembayaran Dibatalkan'
-                                        : filters.status === 'inactive'
-                                          ? 'Tidak Ada Member Tidak Aktif'
-                                          : filters.status === 'suspended'
-                                            ? 'Tidak Ada Member Diblokir'
-                                            : filters.status === 'expired'
-                                              ? 'Tidak Ada Member Expired'
-                                              : 'Tidak ada member ditemukan'}
+                                {filters.status === 'expired'
+                                    ? 'Tidak Ada Member Expired'
+                                    : filters.status === 'active'
+                                      ? 'Tidak Ada Member Aktif'
+                                      : 'Tidak ada member ditemukan'}
                             </h3>
                             <p className="mb-4 max-w-[300px] text-center text-sm text-muted-foreground">
                                 Coba ubah kata kunci pencarian atau filter untuk

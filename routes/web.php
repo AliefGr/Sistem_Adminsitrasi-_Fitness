@@ -245,6 +245,7 @@ Route::middleware(['auth', 'role_or_permission:super-admin|view users'])->group(
     Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
     Route::get('/users/create', [UserManagementController::class, 'create'])->middleware('can:create users')->name('users.create');
     Route::post('/users', [UserManagementController::class, 'store'])->middleware('can:create users')->name('users.store');
+    Route::get('/users/{user}', [UserManagementController::class, 'show'])->name('users.show');
     Route::get('/users/{user}/edit', [UserManagementController::class, 'edit'])->middleware('can:edit users')->name('users.edit');
     Route::put('/users/{user}', [UserManagementController::class, 'update'])->middleware('can:edit users')->name('users.update');
     Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->middleware('can:edit users')->name('users.reset-password');

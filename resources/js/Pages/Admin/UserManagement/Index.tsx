@@ -43,6 +43,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import {
     Edit,
+    Eye,
     Filter,
     Key,
     MoreHorizontal,
@@ -61,18 +62,11 @@ import { toast } from 'sonner';
 const ROLE_CONFIG: Record<string, { label: string; className: string }> = {
     'super-admin': {
         label: 'Super Admin',
-        className:
-            'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
+        className: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
     },
     admin: {
         label: 'Admin',
-        className:
-            'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-    },
-    kasir: {
-        label: 'Kasir',
-        className:
-            'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
+        className: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
     },
 };
 
@@ -199,10 +193,13 @@ export default function UserManagement({ users, roles, filters }: any) {
                         </p>
                     </div>
                     <Authorized permissions="create users">
-                        <Button asChild>
+                        <Button
+                            asChild
+                            className="bg-orange-500 hover:bg-orange-600 text-white"
+                        >
                             <Link href="/users/create">
                                 <Plus className="mr-2 h-4 w-4" />
-                                Tambah User
+                                Tambah Admin
                             </Link>
                         </Button>
                     </Authorized>
@@ -225,14 +222,8 @@ export default function UserManagement({ users, roles, filters }: any) {
                                     <SelectValue placeholder="Semua Role" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">
-                                        Semua Role
-                                    </SelectItem>
-                                    {roles.map((r: any) => (
-                                        <SelectItem key={r.name} value={r.name}>
-                                            {r.label}
-                                        </SelectItem>
-                                    ))}
+                                    <SelectItem value="all">Semua Role</SelectItem>
+                                    <SelectItem value="admin">Admin</SelectItem>
                                 </SelectContent>
                             </Select>
                             <Select value={status} onValueChange={setStatus}>
@@ -254,7 +245,7 @@ export default function UserManagement({ users, roles, filters }: any) {
                             <div className="flex gap-2">
                                 <Button
                                     onClick={applyFilter}
-                                    className="flex-1"
+                                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white"
                                 >
                                     <Filter className="mr-2 h-4 w-4" />
                                     Filter
@@ -466,22 +457,20 @@ export default function UserManagement({ users, roles, filters }: any) {
                                                                     Aksi
                                                                 </DropdownMenuLabel>
                                                                 <Authorized permissions="edit users">
-                                                                    <DropdownMenuItem
-                                                                        asChild
-                                                                    >
-                                                                        <Link
-                                                                            href={`/users/${user.id}/edit`}
-                                                                        >
+                                                                    <DropdownMenuItem asChild>
+                                                                        <Link href={`/users/${user.id}`}>
+                                                                            <Eye className="mr-2 h-4 w-4" />
+                                                                            Detail
+                                                                        </Link>
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem asChild>
+                                                                        <Link href={`/users/${user.id}/edit`}>
                                                                             <Edit className="mr-2 h-4 w-4" />
                                                                             Edit Data
                                                                         </Link>
                                                                     </DropdownMenuItem>
                                                                     <DropdownMenuItem
-                                                                        onClick={() =>
-                                                                            handleResetPassword(
-                                                                                user,
-                                                                            )
-                                                                        }
+                                                                        onClick={() => handleResetPassword(user)}
                                                                     >
                                                                         <Key className="mr-2 h-4 w-4" />
                                                                         Reset Password

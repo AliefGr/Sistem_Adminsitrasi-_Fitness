@@ -38,56 +38,42 @@ class MemberController extends Controller
         // Filter by Status
         if ($request->filled('status')) {
             if ($request->status === 'expired') {
-                $query->where('membership_expiry', '<', now());
-            } elseif ($request->status === 'pending') {
-                // Filter members with pending payment transactions
-                $query->whereHas('transactions', function ($q) {
-                    $q->where('status', 'pending');
+                // Expired = status DB 'expired' ATAU tanggal sudah lewat
+                $query->where(function ($q) {
+                    $q->where('status', 'expired')
+                      ->orWhere('membership_expiry', '<', now());
                 });
-            } elseif ($request->status === 'failed') {
-                // Filter members with failed payment transactions
-                $query->whereHas('transactions', function ($q) {
-                    $q->where('status', 'failed');
-                });
-            } elseif ($request->status === 'cancelled') {
-                // Filter members with cancelled payment transactions
-                $query->whereHas('transactions', function ($q) {
-                    $q->where('status', 'cancelled');
-                });
-            } elseif ($request->status === 'active' || $request->status === 'completed') {
+            } elseif ($request->status === 'active') {
+                // Active = status DB 'active' DAN tanggal belum lewat DAN bukan expired
                 $query->where('status', 'active')
-                      ->where('membership_expiry', '>=', now());
-            } elseif ($request->status === 'inactive') {
-                $query->where('status', 'inactive');
-            } elseif ($request->status === 'suspended') {
-                $query->where('status', 'suspended');
+                      ->where('membership_expiry', '>=', now())
+                      ->where('status', '!=', 'expired');
             }
         }
 
-        // Filter by Plan
+        // Filter by Plan (by plan name to avoid duplicates)
         if ($request->filled('plan')) {
-            $query->where('membership_plan_id', $request->plan);
+            $query->whereHas('membershipPlan', function ($q) use ($request) {
+                $q->where('name', $request->plan);
+            });
         }
 
         // Stats (Calculated on ALL records, not just paginated)
         $stats = [
-            'total' => Member::count(),
-            'active' => Member::where('status', 'active')
+            'total'           => Member::count(),
+            'active'          => Member::where('status', 'active')
                 ->where('membership_expiry', '>=', now())
                 ->count(),
-            'expired' => Member::where('membership_expiry', '<', now())->count(),
-            'pending' => Member::whereHas('transactions', function ($q) {
-                $q->where('status', 'pending');
+            'expired'         => Member::where(function ($q) {
+                $q->where('status', 'expired')
+                  ->orWhere('membership_expiry', '<', now());
             })->count(),
-            'failed' => Member::whereHas('transactions', function ($q) {
-                $q->where('status', 'failed');
-            })->count(),
-            'cancelled' => Member::whereHas('transactions', function ($q) {
-                $q->where('status', 'cancelled');
-            })->count(),
-            'inactive' => Member::where('status', 'inactive')->count(),
-            'suspended' => Member::where('status', 'suspended')->count(),
-            'trainer_assigned' => Member::whereNotNull('user_id')->count(),
+            'pending'         => 0,
+            'failed'          => 0,
+            'cancelled'       => 0,
+            'inactive'        => 0,
+            'suspended'       => 0,
+            'trainer_assigned'=> Member::whereNotNull('user_id')->count(),
         ];
 
         $members = $query->latest()->paginate(10)->withQueryString();
@@ -245,7 +231,9 @@ class MemberController extends Controller
         $this->authorize('edit members');
 
         return Inertia::render('Members/Edit', [
-            'member' => $member,
+            'member' => array_merge($member->toArray(), [
+                'membership_expiry' => $member->membership_expiry?->toIso8601String(),
+            ]),
             'membershipPlans' => MembershipPlan::active()->get(),
             // 'trainers' => User::role('trainer')->get(),
         ]);
@@ -265,7 +253,7 @@ class MemberController extends Controller
             'gender' => 'required|in:laki-laki,perempuan',
             'address' => 'required|string',
             'membership_plan_id' => 'required|exists:membership_plans,id',
-            'status' => 'required|in:active,inactive,suspended',
+            'status' => 'required|in:active,expired',
             'photo' => 'nullable|image|max:2048',
         ]);
 

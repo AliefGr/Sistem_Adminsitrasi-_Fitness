@@ -116,7 +116,7 @@ export default function PermissionsIndex({ roles, permissionMap }: any) {
                 </div>
 
                 {/* Role Cards */}
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-6">
                     {roles.map((role: any) => {
                         const style = ROLE_STYLE[role.name] ?? { accent: '#94a3b8', pill: 'bg-gray-100 text-gray-700 ring-1 ring-gray-200', badge: 'bg-gray-500' };
                         const currentPerms = rolePerms[role.name] ?? new Set();
@@ -196,7 +196,7 @@ export default function PermissionsIndex({ roles, permissionMap }: any) {
                     })}
 
                     {/* Super Admin Info Card */}
-                    <div className="relative overflow-hidden rounded-2xl border bg-card shadow-sm lg:col-span-2">
+                    <div className="relative overflow-hidden rounded-2xl border bg-card shadow-sm">
                         <div className="absolute inset-x-0 top-0 h-0.5 bg-violet-500" />
                         <div className="flex items-center gap-4 p-5">
                             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500">

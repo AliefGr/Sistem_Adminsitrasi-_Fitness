@@ -28,6 +28,9 @@ const ACTIVE_CLASS = [
     'relative',
     'px-3 py-3',          // lebih tinggi
     'rounded-lg',
+    // Border style — like dashboard.html
+    'border-l-4 border-transparent',
+    'data-[active=true]:border-orange-500',
     // Active state — orange
     'data-[active=true]:bg-orange-500/10',
     'data-[active=true]:text-orange-600',
@@ -40,8 +43,6 @@ const ACTIVE_CLASS = [
     'transition-all duration-150',
 ].join(' ');
 
-const INDICATOR_CLASS =
-    'absolute top-1/2 left-0 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-orange-500';
 
 export function NavMain({ items = [] }: { items: MainNavItem[] }) {
     const page = usePage();
@@ -91,9 +92,6 @@ export function NavMain({ items = [] }: { items: MainNavItem[] }) {
                                             isActive={groupActive}
                                             className={ACTIVE_CLASS}
                                         >
-                                            {/* Indikator strip kiri */}
-                                            {groupActive && <div className={INDICATOR_CLASS} />}
-
                                             {item.icon && (
                                                 <item.icon
                                                     className={`h-4 w-4 shrink-0 ${groupActive ? 'text-orange-500' : 'text-muted-foreground'}`}
@@ -127,7 +125,6 @@ export function NavMain({ items = [] }: { items: MainNavItem[] }) {
                                                     }
                                                 }}
                                             >
-                                                {itemActive && <div className={INDICATOR_CLASS} />}
                                                 {item.icon && (
                                                     <item.icon
                                                         className={`h-4 w-4 shrink-0 ${itemActive ? 'text-primary' : 'text-muted-foreground'}`}
@@ -137,7 +134,6 @@ export function NavMain({ items = [] }: { items: MainNavItem[] }) {
                                             </Link>
                                         ) : (
                                             <Link href={item.href} prefetch>
-                                                {itemActive && <div className={INDICATOR_CLASS} />}
                                                 {item.icon && (
                                                     <item.icon
                                                         className={`h-4 w-4 shrink-0 ${itemActive ? 'text-orange-500' : 'text-muted-foreground'}`}
@@ -189,6 +185,8 @@ export function NavMain({ items = [] }: { items: MainNavItem[] }) {
                                                                         isActive={subActive}
                                                                         className={[
                                                                             'relative px-2.5 py-2.5 rounded-lg text-sm',
+                                                                            'border-l-4 border-transparent',
+                                                                            'data-[active=true]:border-orange-500',
                                                                             'data-[active=true]:bg-orange-500/10',
                                                                             'data-[active=true]:text-orange-600',
                                                                             'data-[active=true]:font-semibold',
@@ -199,9 +197,6 @@ export function NavMain({ items = [] }: { items: MainNavItem[] }) {
                                                                         ].join(' ')}
                                                                     >
                                                                         <Link href={sub.href ?? '#'} prefetch>
-                                                                            {subActive && (
-                                                                                <div className="absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-orange-500" />
-                                                                            )}
                                                                             {sub.icon && (
                                                                                 <sub.icon
                                                                                     className={`h-3.5 w-3.5 shrink-0 ${subActive ? 'text-orange-500' : 'text-muted-foreground'}`}

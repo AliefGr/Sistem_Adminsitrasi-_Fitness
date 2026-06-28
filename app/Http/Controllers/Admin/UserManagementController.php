@@ -21,16 +21,15 @@ class UserManagementController extends Controller
     private array $roleLabels = [
         'super-admin' => 'Super Admin',
         'admin'       => 'Admin',
-        'kasir'       => 'Kasir',
     ];
 
     public function index(Request $request)
     {
         $query = User::with('roles');
 
-        // Jika tidak sedang mencari atau filter role tertentu, default sembunyikan role member & super-admin
+        // Default: hanya tampilkan admin (sembunyikan super-admin, kasir, member)
         if (!$request->filled('search') && (!$request->filled('role') || $request->role === 'all')) {
-            $query->whereHas('roles', fn($q) => $q->whereIn('name', ['admin', 'kasir']));
+            $query->whereHas('roles', fn($q) => $q->whereIn('name', ['admin']));
         }
 
         if ($request->filled('role') && $request->role !== 'all') {
@@ -86,7 +85,7 @@ class UserManagementController extends Controller
             'phone'                 => 'nullable|string|max:20',
             'address'               => 'nullable|string|max:500',
             'password'              => 'required|string|min:8|confirmed',
-            'role'                  => 'required|in:admin,kasir',
+            'role'                  => 'required|in:admin',
             'is_active'             => 'boolean',
             'send_welcome_email'    => 'boolean',
         ]);
@@ -114,6 +113,18 @@ class UserManagementController extends Controller
 
         return redirect()->route('users.index')
             ->with('success', "Akun {$user->name} berhasil dibuat.");
+    }
+
+    public function show(User $user)
+    {
+        if ($user->hasRole('super-admin')) {
+            return redirect()->route('users.index')
+                ->with('error', 'Tidak dapat melihat detail Super Admin.');
+        }
+
+        return Inertia::render('Admin/UserManagement/Show', [
+            'user' => $this->formatUser($user, detail: true),
+        ]);
     }
 
     public function edit(User $user)
@@ -146,7 +157,7 @@ class UserManagementController extends Controller
             'email'     => 'required|email|unique:users,email,' . $user->id,
             'phone'     => 'nullable|string|max:20',
             'address'   => 'nullable|string|max:500',
-            'role'      => 'required|in:admin,kasir',
+            'role'      => 'required|in:admin',
             'is_active' => 'boolean',
             'password'  => 'nullable|string|min:8|confirmed',
         ]);
