@@ -218,8 +218,7 @@ export default function CreateUser({ roles }: any) {
                                 <div>
                                     <Label htmlFor="send_welcome_email" className="cursor-pointer">Kirim Email Selamat Datang</Label>
                                     <p className="text-xs text-muted-foreground">
-                                        Kirim email berisi info login ke alamat email user
-                                        <span className="ml-1 text-amber-500 font-medium">(Fitur ini belum aktif)</span>
+                                        Kirim email berisi info login (email &amp; password) ke alamat email user
                                     </p>
                                 </div>
                             </div>

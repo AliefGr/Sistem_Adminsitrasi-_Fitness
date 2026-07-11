@@ -46,7 +46,7 @@ const Navbar: React.FC = () => {
                         <div className="flex items-center flex-1 lg:flex-none">
                             <a href="#" className="flex items-center gap-1.5 text-2xl font-black text-white group transition-all" style={{ fontFamily: "'Bebas Neue', cursive", letterSpacing: '0.05em' }}>
                                 <Dumbbell className="size-5 text-[#F97316]" />
-                                <span>FIT<span className="text-[#F97316]">ADMIN</span></span>
+                                <span>BANDY<span className="text-[#F97316]">GYM</span></span>
                             </a>
                         </div>
 

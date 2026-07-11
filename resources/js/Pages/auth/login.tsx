@@ -13,7 +13,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 import { Form, Head, Link } from '@inertiajs/react';
@@ -232,7 +231,7 @@ export default function Login({
                                             <FieldDescription className="text-center text-[13px] text-gray-500 dark:text-[#c8c6c5]/60 mt-1">
                                                 Not a member?{' '}
                                                 <TextLink
-                                                    href={register()}
+                                                    href="/register"
                                                     tabIndex={5}
                                                     className="text-[#ff6b00] font-bold hover:underline"
                                                 >

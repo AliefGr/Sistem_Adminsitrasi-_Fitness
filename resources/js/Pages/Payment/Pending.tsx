@@ -38,7 +38,7 @@ export default function Pending({ transaction, member, order_id, message }: Pend
 
     const getRedirectLink = () => {
         if (isStaff) return '/kasir';
-        if (isMember) return '/member/dashboard';
+        if (isMember) return '/member/transactions';
         return '/dashboard';
     };
 
@@ -124,7 +124,7 @@ export default function Pending({ transaction, member, order_id, message }: Pend
                                 >
                                     <Link href={getRedirectLink()}>
                                         <Home className="h-4 w-4" />
-                                        Kembali ke Beranda
+                                        {isMember ? 'Kembali ke Riwayat Transaksi' : (isStaff ? 'Kembali ke Kasir' : 'Kembali ke Beranda')}
                                     </Link>
                                 </Button>
                             </div>

@@ -9,6 +9,7 @@ import Pricing from '@/components/landing/Pricing';
 import Testimonials from '@/components/landing/Testimonials';
 import CTA from '@/components/landing/CTA';
 import Footer from '@/components/landing/Footer';
+import ChatBot from '@/components/landing/ChatBot';
 
 export default function Welcome({
     canRegister = true,
@@ -18,7 +19,7 @@ export default function Welcome({
     return (
         <>
             <Head title="Sistem Administrasi Fitness">
-                <meta name="description" content="FitAdmin — Platform administrasi fitness modern untuk mengelola member, pembayaran, dan jadwal latihan gym Anda dalam satu sistem terpadu." />
+                <meta name="description" content="BandyGym — Platform administrasi fitness modern untuk mengelola member, pembayaran, dan jadwal latihan gym Anda dalam satu sistem terpadu." />
                 <link rel="preconnect" href="https://fonts.googleapis.com" />
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
                 <link
@@ -52,6 +53,9 @@ export default function Welcome({
                 </main>
 
                 <Footer />
+
+                {/* Chatbot AI - floating kanan bawah */}
+                <ChatBot />
             </div>
         </>
     );

@@ -374,7 +374,12 @@ class PaymentController extends Controller
     }
     
     /**
-     * Complete member registration
+     * Complete member registration (dipanggil dari Midtrans callback)
+     *
+     * FIX #1 — Double email & password reset:
+     * - Password TIDAK di-reset ulang di sini (sudah di-set saat registrasi di kasir)
+     * - Email hanya dikirim sekali dari sini (untuk pembayaran Midtrans/online)
+     * - Untuk pembayaran offline (cash), email sudah dikirim di MemberRegistrationController
      */
     private function completeMemberRegistration($transaction, $member)
     {
@@ -385,36 +390,42 @@ class PaymentController extends Controller
 
         $emailSent = false;
 
-        // Kirim welcome email dengan temporary password baru
         try {
             $user = $member->user;
             if ($user) {
-                $newPassword = Str::random(12);
-                $user->update(['password' => Hash::make($newPassword)]);
+                // ✅ FIX: TIDAK reset password lagi. Password sudah di-set saat
+                // registrasi dan disimpan di temp_password pada gateway_response.
+                // Ambil temp_password yang disimpan saat registrasi kasir.
+                $gatewayMeta = is_array($transaction->gateway_response)
+                    ? $transaction->gateway_response
+                    : [];
+                $tempPassword = $gatewayMeta['temp_password'] ?? null;
 
                 $plan = $member->membershipPlan;
                 $emailData = [
-                    'user' => ['name' => $user->name, 'email' => $user->email],
-                    'password' => $newPassword,
-                    'member' => [
-                        'member_code' => $member->member_code,
-                        'card_number' => $member->card_number,
-                        'membership_expiry' => $member->membership_expiry 
-                            ? $member->membership_expiry->format('d F Y') 
+                    'user'    => ['name' => $user->name, 'email' => $user->email],
+                    // Jika temp_password tersedia, tampilkan. Jika tidak (edge case),
+                    // arahkan member untuk reset password via forgot password.
+                    'password'        => $tempPassword ?? '[Gunakan fitur Lupa Password untuk set password baru]',
+                    'member'  => [
+                        'member_code'       => $member->member_code,
+                        'card_number'       => $member->card_number,
+                        'membership_expiry' => $member->membership_expiry
+                            ? $member->membership_expiry->format('d F Y')
                             : '-',
-                        'join_date' => $member->join_date 
-                            ? $member->join_date->format('d F Y') 
+                        'join_date' => $member->join_date
+                            ? $member->join_date->format('d F Y')
                             : now()->format('d F Y'),
                     ],
                     'membership_plan' => [
-                        'name' => $plan ? $plan->name : 'Member',
-                        'price' => $plan ? 'Rp ' . number_format($plan->price, 0, ',', '.') : '-',
+                        'name'     => $plan ? $plan->name : 'Member',
+                        'price'    => $plan ? 'Rp ' . number_format($plan->price, 0, ',', '.') : '-',
                         'duration' => $plan ? $plan->duration_days . ' hari' : '-',
                     ],
                     'gym_info' => [
-                        'name' => 'Bandy Gym',
+                        'name'    => 'Bandy Gym',
                         'address' => 'Jl. Contoh No. 123, Kota Anda',
-                        'phone' => '(021) 1234-5678',
+                        'phone'   => '(021) 1234-5678',
                     ],
                 ];
 
@@ -431,10 +442,10 @@ class PaymentController extends Controller
         $response['email_sent'] = $emailSent;
         $transaction->update(['gateway_response' => $response]);
 
-        Log::info('Member registration completed:', [
-            'member_id' => $member->id,
+        Log::info('Member registration completed (Midtrans):', [
+            'member_id'      => $member->id,
             'transaction_id' => $transaction->id,
-            'email_sent' => $emailSent,
+            'email_sent'     => $emailSent,
         ]);
     }
     
@@ -489,14 +500,14 @@ class PaymentController extends Controller
             ]);
             
             // 2. Update Member
-            $newPlan = $renewal->plan;
-            $newMemberType = $newPlan && str_contains(strtolower($newPlan->name), 'pelajar') ? 'pelajar' : 'umum';
-            
+            // ✅ FIX #3: member_type TIDAK diubah otomatis berdasarkan nama paket.
+            // Perubahan member_type hanya boleh dilakukan oleh admin setelah
+            // verifikasi kartu pelajar — bukan otomatis saat bayar.
             $member->update([
-                'membership_expiry' => $renewal->end_date,
+                'membership_expiry'  => $renewal->end_date,
                 'membership_plan_id' => $renewal->membership_plan_id ?? $member->membership_plan_id,
-                'status' => 'active',
-                'member_type' => $newMemberType,
+                'status'             => 'active',
+                // member_type dipertahankan sesuai data yang sudah ada
             ]);
             
             // 3. Update Invoice
@@ -533,14 +544,12 @@ class PaymentController extends Controller
                 $newExpiry = $currentExpiry->addMonths($durationMonths);
             }
             
-            $newPlan = $transaction->membershipPlan;
-            $newMemberType = $newPlan && str_contains(strtolower($newPlan->name), 'pelajar') ? 'pelajar' : 'umum';
-
+            // ✅ FIX #3: member_type tidak berubah otomatis — dipertahankan.
             $member->update([
-                'membership_expiry' => $newExpiry,
-                'status' => 'active',
+                'membership_expiry'  => $newExpiry,
+                'status'             => 'active',
                 'membership_plan_id' => $transaction->membership_plan_id ?? $member->membership_plan_id,
-                'member_type' => $newMemberType,
+                // member_type dipertahankan
             ]);
             
             Log::info('✅ Member renewal completed (pure fallback - no renewal record):', [

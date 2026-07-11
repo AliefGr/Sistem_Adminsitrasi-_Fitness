@@ -66,6 +66,7 @@ class MemberTransactionController extends Controller
                     'time' => $transaction->created_at->isoFormat('HH:mm'),
                     'datetime' => $transaction->created_at->isoFormat('DD MMM YYYY HH:mm'),
                     'payment_method_raw' => $transaction->payment_method,
+                    'snap_token' => $transaction->snap_token,
                 ];
             });
 
@@ -203,5 +204,43 @@ class MemberTransactionController extends Controller
             'expired' => ['label' => 'Expired', 'class' => 'bg-gray-100 text-gray-800'],
             default => ['label' => $status, 'class' => 'bg-gray-100 text-gray-800'],
         };
+    }
+
+    /**
+     * Batalkan transaksi pending milik member sendiri
+     */
+    public function cancel(Transaction $transaction)
+    {
+        $user = auth()->user();
+        $member = $user->member;
+
+        if (!$member || $transaction->member_id !== $member->id) {
+            return back()->with('error', 'Akses ditolak.');
+        }
+
+        if ($transaction->status !== 'pending') {
+            return back()->with('error', 'Hanya transaksi pending yang dapat dibatalkan.');
+        }
+
+        \DB::beginTransaction();
+        try {
+            // Update status transaksi
+            $transaction->update(['status' => 'cancelled']);
+
+            // Jika tipe perpanjangan, batalkan RenewalTransaction terkait
+            if ($transaction->type === 'member_renewal') {
+                $renewal = $transaction->renewalTransaction;
+                if ($renewal) {
+                    $renewal->update(['status' => 'cancelled']);
+                }
+            }
+
+            \DB::commit();
+            return back()->with('success', 'Transaksi berhasil dibatalkan.');
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            \Illuminate\Support\Facades\Log::error('Cancel transaction by member error: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membatalkan transaksi: ' . $e->getMessage());
+        }
     }
 }

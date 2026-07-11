@@ -15,9 +15,9 @@ const footerLinks = {
         { label: 'Online Programs', href: '#' },
     ],
     contact: [
-        { icon: '📍', text: '1750 Industrial Ave, Brooklyn NY' },
-        { icon: '📞', text: '+1 (555) 010-2025' },
-        { icon: '✉️', text: 'train@fitadmin.com' },
+        { icon: '📍', text: 'Jalan Revolusi No 3, Dukuh Jingklak, Kebumen, Jawa Tengah 57711' },
+        { icon: '📞', text: '+62 831-7489-5525' },
+        { icon: '✉️', text: 'nizamhappy30@gmail.com' },
     ],
 };
 
@@ -101,6 +101,20 @@ const Footer: React.FC = () => {
                             ))}
                         </ul>
                     </div>
+                </div>
+
+                {/* Google Maps Section */}
+                <div className="w-full mb-16 rounded-2xl overflow-hidden border border-white/10 shadow-2xl relative h-[320px]">
+                    <iframe
+                        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3954.4404168794317!2d109.57100507482934!3d-7.635694575519307!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e7ab50070356b1b%3A0x7190c060acbb2aa!2sBANDY%20GYM%2FFITNESS%20KARANGANYAR!5e0!3m2!1sid!2sid!4v1783221689195!5m2!1sid!2sid"
+                        width="100%"
+                        height="100%"
+                        style={{ border: 0 }}
+                        allowFullScreen={true}
+                        loading="lazy"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        title="Bandy Gym Google Maps Location"
+                    />
                 </div>
 
                 {/* Bottom bar */}

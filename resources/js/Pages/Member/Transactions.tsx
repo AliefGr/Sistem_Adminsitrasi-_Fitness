@@ -47,6 +47,7 @@ import {
     XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 export default function MemberTransactions({
     member,
@@ -102,6 +103,20 @@ export default function MemberTransactions({
     const viewDetail = (transaction) => {
         setSelectedTransaction(transaction);
         setShowDetail(true);
+    };
+
+    const handleCancelTransaction = (id) => {
+        if (confirm('Apakah Anda yakin ingin membatalkan transaksi ini?')) {
+            router.post(`/member/transactions/${id}/cancel`, {}, {
+                onSuccess: () => {
+                    toast.success('Transaksi berhasil dibatalkan');
+                    setShowDetail(false);
+                },
+                onError: () => {
+                    toast.error('Gagal membatalkan transaksi');
+                }
+            });
+        }
     };
 
     const downloadInvoice = (id) => {
@@ -437,13 +452,38 @@ export default function MemberTransactions({
                                 <Separator className="bg-border/50" />
 
                                 <div className="flex flex-col gap-2">
-                                    <Button
-                                        onClick={() => downloadInvoice(selectedTransaction.id)}
-                                        className="w-full bg-orange-600 hover:bg-orange-700 h-10 rounded-xl font-bold"
-                                    >
-                                        <Download className="mr-2 h-4 w-4" />
-                                        Unduh Invoice
-                                    </Button>
+                                    {selectedTransaction.status === 'pending' && selectedTransaction.payment_method_raw === 'midtrans' ? (
+                                        <>
+                                            <Button
+                                                onClick={() => {
+                                                    setShowDetail(false);
+                                                    router.visit(`/payment/checkout/${selectedTransaction.id}`);
+                                                }}
+                                                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-10 rounded-xl font-bold flex items-center justify-center gap-2"
+                                            >
+                                                <CreditCard className="h-4 w-4" />
+                                                Bayar Sekarang (Midtrans)
+                                            </Button>
+
+                                            <Button
+                                                variant="destructive"
+                                                onClick={() => handleCancelTransaction(selectedTransaction.id)}
+                                                className="w-full h-10 rounded-xl font-bold flex items-center justify-center gap-2"
+                                            >
+                                                <XCircle className="h-4 w-4" />
+                                                Batalkan Transaksi
+                                            </Button>
+                                        </>
+                                    ) : (
+                                        <Button
+                                            onClick={() => downloadInvoice(selectedTransaction.id)}
+                                            className="w-full bg-orange-600 hover:bg-orange-700 h-10 rounded-xl font-bold"
+                                        >
+                                            <Download className="mr-2 h-4 w-4" />
+                                            Unduh Invoice
+                                        </Button>
+                                    )}
+
                                     <div className="grid grid-cols-2 gap-2">
                                         <Button
                                             variant="outline"

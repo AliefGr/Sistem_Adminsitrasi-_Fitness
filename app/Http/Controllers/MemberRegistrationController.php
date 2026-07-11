@@ -68,24 +68,30 @@ class MemberRegistrationController extends Controller
             $paymentStatus = $isOnlinePayment ? 'pending' : 'paid';
 
             // 6. CREATE MEMBER RECORD
+            // member_type ditentukan dari nama paket (pelajar atau umum)
+            $memberType = str_contains(strtolower($membershipPlan->name), 'pelajar') ? 'pelajar' : 'umum';
+
             $member = Member::create([
-                'user_id' => $user->id,
-                'member_code' => $memberCode,
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
-                'gender' => $validated['gender'],
-                'address' => $validated['address'],
-                'photo' => $photoPath,
-                'join_date' => $joinDate,
-                'membership_expiry' => $expiryDate,
-                'status' => $memberStatus,
-                'payment_status' => $paymentStatus,
-                'card_number' => $this->generateCardNumber(),
+                'user_id'            => $user->id,
+                'member_code'        => $memberCode,
+                'name'               => $validated['name'],
+                'email'              => $validated['email'],
+                'phone'              => $validated['phone'],
+                'gender'             => $validated['gender'],
+                'address'            => $validated['address'],
+                'photo'              => $photoPath,
+                'join_date'          => $joinDate,
+                'membership_expiry'  => $expiryDate,
+                'status'             => $memberStatus,
+                'payment_status'     => $paymentStatus,
+                'card_number'        => $this->generateCardNumber(),
                 'membership_plan_id' => $validated['membership_plan_id'],
+                'member_type'        => $memberType, // ✅ FIX: set dari nama paket
             ]);
 
             // 7. CREATE TRANSACTION
+            // Sertakan temp_password agar disimpan ke gateway_response untuk Midtrans callback
+            $validated['temp_password'] = $randomPassword;
             $transaction = $this->createTransaction($member, $membershipPlan, $validated);
 
             // Link transaction to member
@@ -141,7 +147,15 @@ class MemberRegistrationController extends Controller
         if ($data['payment_method'] === 'midtrans') {
             $snapToken = $this->generateMidtransToken($transaction);
             if ($snapToken) {
-                $transaction->update(['snap_token' => $snapToken]);
+                // ✅ FIX #1: Simpan temp_password di gateway_response agar
+                // PaymentController::completeMemberRegistration bisa kirim email
+                // dengan password yang SAMA tanpa perlu reset ulang.
+                $transaction->update([
+                    'snap_token' => $snapToken,
+                    'gateway_response' => [
+                        'temp_password' => $data['temp_password'] ?? null,
+                    ],
+                ]);
             }
         }
 

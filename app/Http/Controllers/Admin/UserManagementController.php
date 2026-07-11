@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\UserCreatedMail;
 use App\Mail\UserPasswordResetMail;
 use App\Models\User;
 use App\Services\ActivityLogger;
@@ -103,16 +104,28 @@ class UserManagementController extends Controller
 
         ActivityLogger::log('create', 'user', "Buat akun baru: {$user->name} (role: {$request->role})", $user);
 
+        $emailSent = false;
         if ($request->boolean('send_welcome_email')) {
             try {
-                // Mail::to($user->email)->send(new UserCreatedMail($user, $request->password));
+                Mail::to($user->email)->send(new UserCreatedMail($user, $request->password));
+                Log::info('✅ Welcome email terkirim ke: ' . $user->email);
+                $emailSent = true;
             } catch (\Exception $e) {
                 Log::warning('Gagal kirim welcome email: ' . $e->getMessage());
+                $emailSent = false;
             }
         }
 
-        return redirect()->route('users.index')
+        $redirect = redirect()->route('users.index')
             ->with('success', "Akun {$user->name} berhasil dibuat.");
+
+        if ($request->boolean('send_welcome_email')) {
+            $redirect = $emailSent
+                ? $redirect->with('info', "Email info login berhasil dikirim ke {$user->email}.")
+                : $redirect->with('warning', "Akun dibuat, tapi email gagal terkirim ke {$user->email}.");
+        }
+
+        return $redirect;
     }
 
     public function show(User $user)

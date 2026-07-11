@@ -32,6 +32,10 @@ Route::get('/', function () {
     ]);
 })->name('home');
 
+Route::post('/chatbot/chat', [App\Http\Controllers\ChatbotController::class, 'chat'])
+    ->name('chatbot.chat')
+    ->middleware('throttle:15,1');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     // Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])
@@ -42,7 +46,42 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/payment/{transaction}/error', [PaymentController::class, 'error'])->name('payment.error');
 
     Route::get('/payment/{transaction}/pending', [PaymentController::class, 'pending'])->name('payment.pending');
+
+    // Checkout page (aksesibel oleh admin/super-admin, atau member pemilik transaksi)
+    Route::get('/payment/checkout/{transaction}', function (Transaction $transaction) {
+        $transaction->load('member');
+        if (auth()->user()->hasRole('member') && $transaction->member_id !== auth()->user()->member?->id) {
+            abort(403, 'Akses ditolak.');
+        }
+        return Inertia::render('Payment/Checkout', [
+            'snap_token' => $transaction->snap_token,
+            'client_key' => config('services.midtrans.client_key'),
+            'order_id' => $transaction->gateway_order_id ?? $transaction->transaction_code,
+            'transaction_code' => $transaction->transaction_code,
+            'transaction_id' => $transaction->id,
+            'type' => $transaction->type,
+            'is_production' => config('services.midtrans.is_production', false),
+            'customer_name' => $transaction->customer_name ?? $transaction->member?->name ?? 'Pelanggan',
+            'total_amount' => $transaction->total_amount,
+            'plan_name' => $transaction->plan_name ?? $transaction->type,
+        ]);
+    })->name('payment.checkout');
+
+    // Status pages
+    Route::get('/payment/{transaction}/status', [PaymentController::class, 'checkStatus'])->name('payment.status');
+
+    Route::get('/payment/finish', [PaymentController::class, 'finish'])->name('payment.finish');
+
+    // Retry payment
+    Route::post('/payments/{transaction}/retry', [PaymentController::class, 'retryPayment'])->name('payments.retry');
+
+    // Verify payment status (AJAX polling)
+    Route::get('/payment/{transaction}/verify', [PaymentController::class, 'verifyStatus'])->name('payment.verify');
 });
+
+// Midtrans callback (tidak butuh auth atau middleware apa pun)
+Route::post('/payment/callback', [PaymentController::class, 'handleCallback'])
+    ->name('payment.callback');
 
 // Route::middleware('auth')->get('/member/card-data', [App\Http\Controllers\Member\MemberProfileController::class, 'showCard'])
 //     ->name('member.card-data');
@@ -99,41 +138,6 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
     // Create payment
     Route::post('/payment/create', [PaymentController::class, 'createPayment'])
         ->name('payment.create');
-
-    // Checkout page
-    Route::get('/payment/checkout/{transaction}', function (Transaction $transaction) {
-        $transaction->load('member');
-        return Inertia::render('Payment/Checkout', [
-            'snap_token' => $transaction->snap_token,
-            'client_key' => config('services.midtrans.client_key'),
-            'order_id' => $transaction->gateway_order_id ?? $transaction->transaction_code,
-            'transaction_code' => $transaction->transaction_code,
-            'transaction_id' => $transaction->id,
-            'type' => $transaction->type,
-            'is_production' => config('services.midtrans.is_production', false),
-            'customer_name' => $transaction->customer_name ?? $transaction->member?->name ?? 'Pelanggan',
-            'total_amount' => $transaction->total_amount,
-            'plan_name' => $transaction->plan_name ?? $transaction->type,
-        ]);
-    })->name('payment.checkout');
-    // Status pages
-
-    Route::get('/payment/{transaction}/status', [PaymentController::class, 'checkStatus'])->name('payment.status');
-
-    Route::get('/payment/finish', [PaymentController::class, 'finish'])
-        ->name('payment.finish');
-    // Midtrans callback 
-    Route::post('/payment/callback', [PaymentController::class, 'handleCallback'])
-        ->name('payment.callback')->withoutMiddleware(['auth', 'verified']);
-
-    // Retry payment
-    Route::post('/payments/{transaction}/retry', [PaymentController::class, 'retryPayment'])
-        ->name('payments.retry');
-
-    // Verify payment status (AJAX polling)
-    Route::get('/payment/{transaction}/verify', [PaymentController::class, 'verifyStatus'])
-        ->name('payment.verify');
-
 
     // ========== PAYMENT HISTORY ==========
     Route::prefix('admin')->name('admin.')->group(function () {
@@ -384,6 +388,8 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
         ->name('transactions');
     Route::get('/transactions/{id}', [App\Http\Controllers\Member\MemberTransactionController::class, 'show'])
         ->name('transactions.show');
+    Route::post('/transactions/{transaction}/cancel', [App\Http\Controllers\Member\MemberTransactionController::class, 'cancel'])
+        ->name('transactions.cancel');
     Route::get('/transactions/{id}/download', [App\Http\Controllers\Member\MemberTransactionController::class, 'download'])
         ->name('transactions.download');
 

@@ -97,9 +97,11 @@ export default function UserManagement({ users, roles, filters }: any) {
 
     // Tampilkan flash message hanya sekali saat mount / saat flash berubah
     useEffect(() => {
-        if (flash?.success) toast.success(flash.success);
-        if (flash?.error) toast.error(flash.error);
-    }, [flash?.success, flash?.error]);
+        if (flash?.success) toast.success(flash.success, { id: 'flash-success' });
+        if (flash?.error)   toast.error(flash.error,     { id: 'flash-error' });
+        if (flash?.info)    toast.info(flash.info,        { id: 'flash-info' });
+        if (flash?.warning) toast.warning(flash.warning,  { id: 'flash-warning' });
+    }, [flash?.success, flash?.error, flash?.info, flash?.warning]);
 
     const applyFilter = () =>
         router.get(

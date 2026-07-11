@@ -24,23 +24,29 @@ class Transaction extends Model
         'daily_visitor_id',
         'user_id',
         'membership_plan_id',
+        'renewal_transaction_id',
         'payment_method',
         'payment_gateway',
+        'customer_name',
+        'customer_email',
+        'customer_phone',
         'gateway_transaction_id',
         'gateway_order_id',
         'gateway_response',
+        'metadata',
         'snap_token',
         'paid_at',
         'expired_at',
     ];
 
     protected $casts = [
-        'amount' => 'decimal:2',
-        'tax' => 'decimal:2',
-        'total_amount' => 'decimal:2',
-        'paid_at' => 'datetime',
-        'expired_at' => 'datetime',
+        'amount'           => 'decimal:2',
+        'tax'              => 'decimal:2',
+        'total_amount'     => 'decimal:2',
+        'paid_at'          => 'datetime',
+        'expired_at'       => 'datetime',
         'gateway_response' => 'array',
+        'metadata'         => 'array',
     ];
 
     // Relationships

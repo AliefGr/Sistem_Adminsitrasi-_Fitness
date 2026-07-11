@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import axios from 'axios';
 import {
     AlertCircle,
@@ -71,8 +71,12 @@ export default function MemberRenew({ member, plans }: Props) {
         return { pelajar: pelajarPlans, umum: umumPlans };
     }, [plans]);
 
-    // Cek apakah member memilih paket yang tidak sesuai tipenya
-    const isMismatchedCategory = selectedPlan
+    // Untuk member Umum: hanya paket umum yang boleh dipilih
+    // Untuk member Pelajar: bisa pilih keduanya (pelajar direkomendasikan)
+    const isPelajar = memberCategory === 'pelajar';
+
+    // Cek apakah member pelajar memilih paket yang tidak sesuai tipenya
+    const isMismatchedCategory = isPelajar && selectedPlan
         ? selectedPlan.category !== memberCategory
         : false;
 
@@ -124,6 +128,10 @@ export default function MemberRenew({ member, plans }: Props) {
                         },
                         onPending: (result: any) => {
                             toast.info('Pembayaran sedang diproses');
+                        },
+                        onClose: () => {
+                            toast.warning('Pembayaran ditutup. Transaksi Anda disimpan sebagai pending. Anda dapat melanjutkannya atau membatalkannya di Riwayat Transaksi.');
+                            router.visit('/member/transactions');
                         },
                         onError: (result: any) => {
                             toast.error('Pembayaran gagal');
@@ -357,70 +365,66 @@ export default function MemberRenew({ member, plans }: Props) {
                         </h2>
                     </div>
 
-                    <Tabs
-                        defaultValue={memberCategory}
-                        value={activeTab}
-                        onValueChange={(v) => setActiveTab(v)}
-                        className="w-full"
-                    >
-                        <TabsList className="grid w-full max-w-md grid-cols-2">
-                            <TabsTrigger value="pelajar" className="gap-2">
-                                <GraduationCap className="h-4 w-4" />
-                                Paket Pelajar
-                                {memberCategory === 'pelajar' && (
+                    {isPelajar ? (
+                        // ── PELAJAR: Tampilkan 2 tab (Pelajar + Umum)
+                        <Tabs
+                            defaultValue={memberCategory}
+                            value={activeTab}
+                            onValueChange={(v) => setActiveTab(v)}
+                            className="w-full"
+                        >
+                            <TabsList className="grid w-full max-w-md grid-cols-2">
+                                <TabsTrigger value="pelajar" className="gap-2">
+                                    <GraduationCap className="h-4 w-4" />
+                                    Paket Pelajar
                                     <Badge
                                         variant="secondary"
                                         className="ml-1 h-5 bg-blue-100 text-blue-700 text-[10px] px-1.5"
                                     >
                                         Anda
                                     </Badge>
-                                )}
-                            </TabsTrigger>
-                            <TabsTrigger value="umum" className="gap-2">
-                                <Users className="h-4 w-4" />
-                                Paket Umum
-                                {memberCategory === 'umum' && (
-                                    <Badge
-                                        variant="secondary"
-                                        className="ml-1 h-5 bg-emerald-100 text-emerald-700 text-[10px] px-1.5"
-                                    >
-                                        Anda
-                                    </Badge>
-                                )}
-                            </TabsTrigger>
-                        </TabsList>
+                                </TabsTrigger>
+                                <TabsTrigger value="umum" className="gap-2">
+                                    <Users className="h-4 w-4" />
+                                    Paket Umum
+                                </TabsTrigger>
+                            </TabsList>
 
-                        {/* Warning jika member memilih tab yang tidak sesuai */}
-                        {activeTab !== memberCategory && (
-                            <div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                                <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
-                                <p className="text-xs text-amber-700 leading-relaxed">
-                                    {memberCategory === 'pelajar' ? (
-                                        <>
-                                            Anda terdaftar sebagai <strong>Pelajar</strong>.
-                                            Jika memilih paket Umum, diskon pelajar 10% <strong>tidak berlaku</strong>.
-                                        </>
-                                    ) : (
-                                        <>
-                                            Anda terdaftar sebagai <strong>Umum</strong>.
-                                            Paket Pelajar ditujukan untuk member pelajar. Jika Anda membeli paket ini, status tipe member Anda akan otomatis berubah menjadi <strong>Pelajar</strong> setelah pembayaran sukses.
-                                        </>
-                                    )}
-                                </p>
-                            </div>
-                        )}
+                            {/* Warning jika pelajar memilih tab Umum */}
+                            {activeTab === 'umum' && (
+                                <div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                                    <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
+                                    <p className="text-xs text-amber-700 leading-relaxed">
+                                        Anda terdaftar sebagai <strong>Pelajar</strong>.
+                                        Jika memilih paket Umum, diskon pelajar 10%{' '}
+                                        <strong>tidak berlaku</strong>.
+                                    </p>
+                                </div>
+                            )}
 
-                        <TabsContent value="pelajar" className="mt-4">
-                            <div className="mb-4 flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/30 px-4 py-2.5">
-                                <Info className="h-4 w-4 text-blue-500" />
-                                <p className="text-xs text-blue-700">
-                                    {CATEGORY_CONFIG.pelajar.description}
-                                </p>
-                            </div>
-                            {renderPlanCards(groupedPlans.pelajar)}
-                        </TabsContent>
+                            <TabsContent value="pelajar" className="mt-4">
+                                <div className="mb-4 flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/30 px-4 py-2.5">
+                                    <Info className="h-4 w-4 text-blue-500" />
+                                    <p className="text-xs text-blue-700">
+                                        {CATEGORY_CONFIG.pelajar.description}
+                                    </p>
+                                </div>
+                                {renderPlanCards(groupedPlans.pelajar)}
+                            </TabsContent>
 
-                        <TabsContent value="umum" className="mt-4">
+                            <TabsContent value="umum" className="mt-4">
+                                <div className="mb-4 flex items-center gap-2 rounded-xl border border-orange-100 bg-orange-50/30 px-4 py-2.5">
+                                    <Info className="h-4 w-4 text-orange-500" />
+                                    <p className="text-xs text-orange-700">
+                                        {CATEGORY_CONFIG.umum.description}
+                                    </p>
+                                </div>
+                                {renderPlanCards(groupedPlans.umum)}
+                            </TabsContent>
+                        </Tabs>
+                    ) : (
+                        // ── UMUM: Tampilkan langsung paket umum tanpa tab
+                        <div>
                             <div className="mb-4 flex items-center gap-2 rounded-xl border border-orange-100 bg-orange-50/30 px-4 py-2.5">
                                 <Info className="h-4 w-4 text-orange-500" />
                                 <p className="text-xs text-orange-700">
@@ -428,8 +432,8 @@ export default function MemberRenew({ member, plans }: Props) {
                                 </p>
                             </div>
                             {renderPlanCards(groupedPlans.umum)}
-                        </TabsContent>
-                    </Tabs>
+                        </div>
+                    )}
                 </div>
 
                 {/* ── Mismatch warning ── */}
@@ -448,7 +452,7 @@ export default function MemberRenew({ member, plans }: Props) {
                                 {memberCategory === 'pelajar' ? (
                                     ' Diskon pelajar tidak akan berlaku.'
                                 ) : (
-                                    ' Status tipe member Anda akan otomatis berubah menjadi Pelajar setelah pembayaran sukses.'
+                                    ' Diskon pelajar tidak berlaku untuk member Umum. Hubungi admin untuk mengubah status ke Pelajar.'
                                 )}
                             </p>
                         </div>

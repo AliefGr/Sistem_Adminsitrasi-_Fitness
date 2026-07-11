@@ -88,12 +88,17 @@ class MemberRenewalController extends Controller
         $startDate = $currentExpiry->isPast() ? now() : $currentExpiry;
         $newExpiry = $startDate->copy()->addDays($plan->duration_days);
 
-        // Hitung diskon — Paket Pelajar mendapat 10% diskon pelajar
+        // ✅ FIX #3: Diskon pelajar HANYA berlaku jika:
+        // 1. Member terdaftar sebagai pelajar (member_type = 'pelajar')
+        // 2. DAN paket yang dipilih adalah paket pelajar (nama mengandung 'pelajar')
         $discount = 0;
         $discountReason = '';
 
-        if ($this->getPlanCategory($plan->name) === 'pelajar') {
-            $discount = $plan->price * 0.1; // 10% diskon pelajar
+        $isPelajarPlan   = $this->getPlanCategory($plan->name) === 'pelajar';
+        $isMemberPelajar = $member->member_type === 'pelajar';
+
+        if ($isPelajarPlan && $isMemberPelajar) {
+            $discount      = $plan->price * 0.1; // 10% diskon pelajar
             $discountReason = 'Diskon Pelajar 10%';
         }
 
@@ -103,20 +108,20 @@ class MemberRenewalController extends Controller
             'success' => true,
             'calculation' => [
                 'plan' => [
-                    'id' => $plan->id,
-                    'name' => $plan->name,
-                    'price' => $plan->price,
+                    'id'              => $plan->id,
+                    'name'            => $plan->name,
+                    'price'           => $plan->price,
                     'price_formatted' => 'Rp ' . number_format($plan->price, 0, ',', '.'),
                 ],
-                'current_expiry' => $member->membership_expiry?->isoFormat('DD MMMM YYYY'),
-                'new_expiry' => $newExpiry->isoFormat('DD MMMM YYYY'),
-                'new_expiry_raw' => $newExpiry->format('Y-m-d'),
-                'discount' => $discount,
+                'current_expiry'     => $member->membership_expiry?->isoFormat('DD MMMM YYYY'),
+                'new_expiry'         => $newExpiry->isoFormat('DD MMMM YYYY'),
+                'new_expiry_raw'     => $newExpiry->format('Y-m-d'),
+                'discount'           => $discount,
                 'discount_formatted' => 'Rp ' . number_format($discount, 0, ',', '.'),
-                'discount_reason' => $discountReason,
-                'total' => $total,
-                'total_formatted' => 'Rp ' . number_format($total, 0, ',', '.'),
-                'duration_days' => $plan->duration_days,
+                'discount_reason'    => $discountReason,
+                'total'              => $total,
+                'total_formatted'    => 'Rp ' . number_format($total, 0, ',', '.'),
+                'duration_days'      => $plan->duration_days,
                 'duration_formatted' => $this->formatDuration($plan->duration_days),
             ],
         ]);
@@ -128,14 +133,23 @@ class MemberRenewalController extends Controller
     public function process(Request $request)
     {
         $request->validate([
-            'plan_id' => 'required|exists:membership_plans,id',
-            'amount' => 'required|numeric',
+            'plan_id'        => 'required|exists:membership_plans,id',
+            'amount'         => 'required|numeric',
             'payment_method' => 'required|in:midtrans',
         ]);
 
-        $user = auth()->user();
+        $user   = auth()->user();
         $member = $user->member;
-        $plan = MembershipPlan::findOrFail($request->plan_id);
+        $plan   = MembershipPlan::findOrFail($request->plan_id);
+
+        // ✅ VALIDASI: Member Umum tidak boleh membeli paket Pelajar
+        $isPelajarPlan = $this->getPlanCategory($plan->name) === 'pelajar';
+        if ($isPelajarPlan && $member->member_type !== 'pelajar') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Paket Pelajar hanya tersedia untuk member yang terdaftar sebagai Pelajar. Hubungi admin untuk mengubah status keanggotaan Anda.',
+            ], 403);
+        }
 
         DB::beginTransaction();
 

@@ -105,12 +105,12 @@ const getNavItems = (
             icon: ShieldCheck,
             roles: ['super-admin'],
         },
-        {
-            title: 'Log Aktivitas',
-            href: '/activity-logs',
-            icon: Activity,
-            permissions: ['view logs'],
-        },
+        // {
+        //     title: 'Log Aktivitas',
+        //     href: '/activity-logs',
+        //     icon: Activity,
+        //     permissions: ['view logs'],
+        // },
         {
             title: 'Pengaturan',
             href: '/settings',
@@ -162,12 +162,12 @@ const getNavItems = (
             icon: Scan,
             roles: ['member'],
         },
-        {
-            title: 'Jadwal Latihan',
-            href: '/member/workout',
-            icon: CalendarDays,
-            roles: ['member'],
-        },
+        // {
+        //     title: 'Jadwal Latihan',
+        //     href: '/member/workout',
+        //     icon: CalendarDays,
+        //     roles: ['member'],
+        // },
     ];
 
     const allItems = [
