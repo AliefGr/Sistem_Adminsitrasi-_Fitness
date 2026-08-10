@@ -13,9 +13,11 @@ class DailyVisitor extends Model
         'visitor_name',
         'visitor_type',
         'price',
+        'payment_method',
         'receipt_number',
         'check_in_time',
-        'staff_id'
+        'staff_id',
+        'status',
     ];
 
     protected $casts = [

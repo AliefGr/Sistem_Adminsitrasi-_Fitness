@@ -120,7 +120,7 @@ function SectionHeader({ icon: Icon, title, action }: { icon: any; title: string
 
 // ── Main Component ───────────────────────────────────────────────────
 export default function Dashboard({ stats, revenueChart, memberChart, paymentMethods, recentTransactions, recentMembers }: any) {
-    const fmt = (n: number) => 'Rp ' + (n ?? 0).toLocaleString('id-ID');
+    const fmt = (n: number | string) => 'Rp ' + Number(n ?? 0).toLocaleString('id-ID');
 
     const today = new Date().toLocaleDateString('id-ID', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',

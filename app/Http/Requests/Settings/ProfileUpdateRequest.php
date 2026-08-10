@@ -18,7 +18,6 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-
             'email' => [
                 'required',
                 'string',
@@ -27,6 +26,10 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            // Member-specific fields (optional, only for members)
+            'phone' => ['nullable', 'string', 'max:20'],
+            'gender' => ['nullable', 'in:laki-laki,perempuan'],
+            'address' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

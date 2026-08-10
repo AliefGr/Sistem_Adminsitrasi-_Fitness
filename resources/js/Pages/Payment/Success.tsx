@@ -1,11 +1,11 @@
-// resources/js/Pages/Payment/Success.tsx
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, usePage } from '@inertiajs/react';
+import axios from 'axios';
 import { motion } from 'framer-motion';
-import { ArrowRight, CheckCircle, Copy, Printer, Share2 } from 'lucide-react';
+import { ArrowRight, CheckCircle, Clock, Copy, Loader2, Printer, RefreshCw, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -19,6 +19,30 @@ export default function Success({
     const [transaction, setTransaction] = useState(initialTransaction);
     const [member, setMember] = useState(initialMember);
     const [copied, setCopied] = useState(false);
+    const [syncing, setSyncing] = useState(false);
+
+    // Fungsi sinkronkan status ke Midtrans API
+    const syncStatus = async () => {
+        if (!transaction?.id) return;
+        setSyncing(true);
+        const toastId = toast.loading('Mengecek status pembayaran ke Midtrans...');
+        try {
+            const res = await axios.get(`/payment/${transaction.id}/verify`);
+            if (res.data?.transaction?.status === 'completed') {
+                toast.success('✅ Pembayaran dikonfirmasi! Status diperbarui.', { id: toastId, duration: 5000 });
+                setTransaction((prev: any) => ({ ...prev, status: 'completed' }));
+                if (res.data?.member) {
+                    setMember((prev: any) => ({ ...prev, ...res.data.member }));
+                }
+            } else {
+                toast.warning('Pembayaran belum terkonfirmasi di Midtrans. Coba beberapa saat lagi.', { id: toastId, duration: 6000 });
+            }
+        } catch {
+            toast.error('Gagal menghubungi server. Coba lagi.', { id: toastId });
+        } finally {
+            setSyncing(false);
+        }
+    };
 
     // Toast notifikasi email saat halaman dimuat
     useEffect(() => {
@@ -285,6 +309,37 @@ ${expiry !== '-' ? `<div class="row"><span class="label">Berlaku s/d</span><span
                                     </span>
                                 </div>
                             </div>
+
+                            {/* Banner Pending — muncul jika status masih pending */}
+                            {!isCompleted && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -8 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20"
+                                >
+                                    <div className="flex items-start gap-3">
+                                        <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                        <div className="flex-1">
+                                            <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                                                Pembayaran sedang diverifikasi
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
+                                                Jika kamu sudah membayar, klik tombol di bawah untuk sinkronkan status.
+                                            </p>
+                                            <button
+                                                onClick={syncStatus}
+                                                disabled={syncing}
+                                                className="mt-2 flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                                            >
+                                                {syncing
+                                                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    : <RefreshCw className="h-3.5 w-3.5" />}
+                                                {syncing ? 'Mengecek...' : 'Sinkron Status Pembayaran'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
 
                             {/* Actions */}
                             <div className="grid grid-cols-2 gap-3">

@@ -23,6 +23,10 @@ class User extends Authenticatable
         'avatar',
         'is_active',
         'last_login_at',
+        'google_id',
+        'google_token',
+        'google_refresh_token',
+        'email_verified_at',
     ];
 
     /**

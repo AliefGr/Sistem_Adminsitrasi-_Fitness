@@ -496,7 +496,7 @@ export default function RenewalsReport({
                                     </p>
                                     <p className="text-sm text-gray-600">
                                         Revenue: Rp{' '}
-                                        {stats.popular_plan.revenue?.toLocaleString()}
+                                        {Number(stats.popular_plan.revenue ?? 0).toLocaleString('id-ID')}
                                     </p>
                                 </div>
                             </CardContent>
@@ -537,7 +537,7 @@ export default function RenewalsReport({
                                             </p>
                                             <p className="text-xs text-gray-500">
                                                 Rp{' '}
-                                                {member.total_spent?.toLocaleString()}
+                                                {Number(member.total_spent ?? 0).toLocaleString('id-ID')}
                                             </p>
                                         </div>
                                     </div>

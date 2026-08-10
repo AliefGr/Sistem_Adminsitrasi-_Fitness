@@ -1,5 +1,5 @@
 // resources/js/Pages/Member/Renew.tsx
-import { Alert, AlertDescription } from '@/components/ui/alert';
+
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,7 +11,6 @@ import AppLayout from '@/layouts/app-layout';
 import { Head, router } from '@inertiajs/react';
 import axios from 'axios';
 import {
-    AlertCircle,
     Calendar,
     CheckCircle,
     Clock,
@@ -75,10 +74,6 @@ export default function MemberRenew({ member, plans }: Props) {
     // Untuk member Pelajar: bisa pilih keduanya (pelajar direkomendasikan)
     const isPelajar = memberCategory === 'pelajar';
 
-    // Cek apakah member pelajar memilih paket yang tidak sesuai tipenya
-    const isMismatchedCategory = isPelajar && selectedPlan
-        ? selectedPlan.category !== memberCategory
-        : false;
 
     const handleSelectPlan = (planId: number) => {
         const plan = plans.find((p) => p.id === planId);
@@ -120,25 +115,39 @@ export default function MemberRenew({ member, plans }: Props) {
             });
 
             if (response.data.success) {
-                // Trigger Midtrans payment
+                const transactionId = response.data.transaction_id;
+
+                // Jika ada snap_token: buka popup Midtrans langsung
                 if (window.snap && response.data.snap_token) {
                     window.snap.pay(response.data.snap_token, {
                         onSuccess: (result: any) => {
                             window.location.href = `/member/renew/finish?order_id=${response.data.order_id}`;
                         },
                         onPending: (result: any) => {
-                            toast.info('Pembayaran sedang diproses');
+                            // ✅ FIX: Redirect ke pending page agar user bisa lihat countdown
+                            toast.info('Pembayaran sedang diproses...');
+                            if (transactionId) {
+                                window.location.href = `/payment/${transactionId}/pending`;
+                            } else {
+                                router.visit('/member/transactions');
+                            }
                         },
                         onClose: () => {
-                            toast.warning('Pembayaran ditutup. Transaksi Anda disimpan sebagai pending. Anda dapat melanjutkannya atau membatalkannya di Riwayat Transaksi.');
-                            router.visit('/member/transactions');
+                            // ✅ FIX: Redirect ke halaman pending bukan langsung ke riwayat
+                            // Agar member bisa lihat countdown expired dan punya opsi retry
+                            if (transactionId) {
+                                window.location.href = `/payment/${transactionId}/pending`;
+                            } else {
+                                router.visit('/member/transactions');
+                            }
                         },
                         onError: (result: any) => {
-                            toast.error('Pembayaran gagal');
+                            toast.error('Pembayaran gagal: ' + (result?.status_message || 'Coba lagi'));
                         },
                     });
-                } else {
-                    window.location.href = `/payment/checkout/${response.data.transaction_id}`;
+                } else if (transactionId) {
+                    // Fallback: tidak ada snap → redirect ke checkout page
+                    window.location.href = `/payment/checkout/${transactionId}`;
                 }
             }
         } catch (error: any) {
@@ -349,8 +358,7 @@ export default function MemberRenew({ member, plans }: Props) {
                                 Anda terdaftar sebagai Pelajar
                             </p>
                             <p className="text-xs text-blue-600">
-                                Paket pelajar otomatis mendapat diskon 10%. Anda juga bisa
-                                memilih paket Umum jika diinginkan.
+                                Pilih paket pelajar yang sesuai untuk melanjutkan membership Anda.
                             </p>
                         </div>
                     </div>
@@ -390,17 +398,7 @@ export default function MemberRenew({ member, plans }: Props) {
                                 </TabsTrigger>
                             </TabsList>
 
-                            {/* Warning jika pelajar memilih tab Umum */}
-                            {activeTab === 'umum' && (
-                                <div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                                    <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
-                                    <p className="text-xs text-amber-700 leading-relaxed">
-                                        Anda terdaftar sebagai <strong>Pelajar</strong>.
-                                        Jika memilih paket Umum, diskon pelajar 10%{' '}
-                                        <strong>tidak berlaku</strong>.
-                                    </p>
-                                </div>
-                            )}
+
 
                             <TabsContent value="pelajar" className="mt-4">
                                 <div className="mb-4 flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/30 px-4 py-2.5">
@@ -436,28 +434,7 @@ export default function MemberRenew({ member, plans }: Props) {
                     )}
                 </div>
 
-                {/* ── Mismatch warning ── */}
-                {isMismatchedCategory && selectedPlan && (
-                    <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3">
-                        <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
-                        <div>
-                            <p className="text-sm font-semibold text-amber-800">
-                                Paket berbeda dari tipe member Anda
-                            </p>
-                            <p className="text-xs text-amber-700">
-                                Anda terdaftar sebagai{' '}
-                                <strong>{memberCategory === 'pelajar' ? 'Pelajar' : 'Umum'}</strong>{' '}
-                                tetapi memilih paket{' '}
-                                <strong>{selectedPlan.category === 'pelajar' ? 'Pelajar' : 'Umum'}</strong>.
-                                {memberCategory === 'pelajar' ? (
-                                    ' Diskon pelajar tidak akan berlaku.'
-                                ) : (
-                                    ' Diskon pelajar tidak berlaku untuk member Umum. Hubungi admin untuk mengubah status ke Pelajar.'
-                                )}
-                            </p>
-                        </div>
-                    </div>
-                )}
+
 
                 {/* ── Hasil Kalkulasi & Pembayaran ── */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -505,17 +482,7 @@ export default function MemberRenew({ member, plans }: Props) {
                                                 {calculation.plan.price_formatted}
                                             </span>
                                         </div>
-                                        {calculation.discount > 0 && (
-                                            <div className="flex justify-between text-sm text-emerald-600">
-                                                <span className="flex items-center gap-1.5">
-                                                    <GraduationCap className="h-3.5 w-3.5" />
-                                                    {calculation.discount_reason}
-                                                </span>
-                                                <span className="font-medium">
-                                                    -{calculation.discount_formatted}
-                                                </span>
-                                            </div>
-                                        )}
+
                                         <Separator className="my-2" />
                                         <div className="flex justify-between items-center">
                                             <span className="text-base font-bold">
@@ -528,7 +495,7 @@ export default function MemberRenew({ member, plans }: Props) {
                                     </div>
 
                                     <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-4 flex gap-3">
-                                        <AlertCircle className="h-5 w-5 text-blue-500 shrink-0" />
+                                        <Info className="h-5 w-5 text-blue-500 shrink-0" />
                                         <p className="text-xs text-blue-700 leading-relaxed">
                                             Setelah pembayaran berhasil, membership Anda akan
                                             otomatis diperpanjang sesuai dengan paket yang

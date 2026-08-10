@@ -79,7 +79,7 @@ export default function KasirIndex() {
     useEffect(() => { if (props.activeTab) setActiveTab(props.activeTab); }, []);
 
     const [stats, setStats] = useState<Stats>(initialStats);
-    const fmt = (n: number) => 'Rp ' + (n ?? 0).toLocaleString('id-ID');
+    const fmt = (n: number | string) => 'Rp ' + Number(n ?? 0).toLocaleString('id-ID');
 
     const fetchStats = async (spinner = false) => {
         if (spinner) setIsRefreshing(true);

@@ -88,19 +88,8 @@ class MemberRenewalController extends Controller
         $startDate = $currentExpiry->isPast() ? now() : $currentExpiry;
         $newExpiry = $startDate->copy()->addDays($plan->duration_days);
 
-        // ✅ FIX #3: Diskon pelajar HANYA berlaku jika:
-        // 1. Member terdaftar sebagai pelajar (member_type = 'pelajar')
-        // 2. DAN paket yang dipilih adalah paket pelajar (nama mengandung 'pelajar')
         $discount = 0;
         $discountReason = '';
-
-        $isPelajarPlan   = $this->getPlanCategory($plan->name) === 'pelajar';
-        $isMemberPelajar = $member->member_type === 'pelajar';
-
-        if ($isPelajarPlan && $isMemberPelajar) {
-            $discount      = $plan->price * 0.1; // 10% diskon pelajar
-            $discountReason = 'Diskon Pelajar 10%';
-        }
 
         $total = $plan->price - $discount;
 
@@ -192,7 +181,7 @@ class MemberRenewalController extends Controller
                 'customer_email' => $member->email,
                 'customer_phone' => $member->phone,
                 'renewal_transaction_id' => $renewal->id,
-                'expired_at' => now()->addHours(24),
+                'expired_at' => now()->addMinutes(16), // Akan diperbarui setelah token dibuat
                 'metadata' => [
                     'renewal_months' => floor($plan->duration_days / 30),
                     'old_expiry_date' => $currentExpiry->format('Y-m-d'),
@@ -243,38 +232,94 @@ class MemberRenewalController extends Controller
     private function generateMidtransToken($transaction, $plan, $member)
     {
         try {
-            \Midtrans\Config::$serverKey = config('services.midtrans.server_key');
+            \Midtrans\Config::$serverKey    = config('services.midtrans.server_key');
             \Midtrans\Config::$isProduction = config('services.midtrans.is_production', false);
-            \Midtrans\Config::$isSanitized = true;
-            \Midtrans\Config::$is3ds = true;
+            \Midtrans\Config::$isSanitized  = true;
+            \Midtrans\Config::$is3ds        = true;
+
+            // ✅ FIX: Matikan SSL verification di development (sama seperti PaymentController)
+            // Tanpa ini, Midtrans API call gagal di localhost/Herd dengan SSL error
+            if (!config('services.midtrans.is_production', false)) {
+                \Midtrans\Config::$curlOptions = [
+                    CURLOPT_SSL_VERIFYPEER => false,
+                    CURLOPT_SSL_VERIFYHOST => false,
+                    CURLOPT_HTTPHEADER     => [],
+                ];
+            }
+
+            // ✅ FIX: Expiry 15 menit — sync dengan custom_expiry Midtrans
+            $expiredAt = now()->addMinutes(15);
+            $orderTime = now()->format('Y-m-d H:i:s O');
 
             $params = [
                 'transaction_details' => [
-                    'order_id' => $transaction->transaction_code,
+                    'order_id'     => $transaction->transaction_code,
                     'gross_amount' => (int) $transaction->total_amount,
                 ],
                 'customer_details' => [
                     'first_name' => $member->name,
-                    'email' => $member->email,
-                    'phone' => $member->phone,
+                    'email'      => $member->email ?? 'member@bandygym.com',
+                    'phone'      => $member->phone ?? '081234567890',
                 ],
                 'item_details' => [
                     [
-                        'id' => 'renewal-' . $transaction->id,
-                        'price' => (int) $transaction->total_amount,
+                        'id'       => 'renewal-' . $transaction->id,
+                        'price'    => (int) $transaction->total_amount,
                         'quantity' => 1,
-                        'name' => 'Perpanjangan ' . $plan->name . ' - ' . $this->formatDuration($plan->duration_days),
+                        'name'     => 'Perpanjangan ' . $plan->name . ' - ' . $this->formatDuration($plan->duration_days),
                     ]
                 ],
                 'callbacks' => [
                     'finish' => route('member.renew.finish'),
-                ]
+                ],
+                // Batasi waktu bayar 15 menit via Midtrans custom_expiry
+                'custom_expiry' => [
+                    'order_time'      => $orderTime,
+                    'expiry_duration' => 15,
+                    'unit'            => 'minute',
+                ],
             ];
 
-            return \Midtrans\Snap::getSnapToken($params);
+            // Retry loop: coba 3x saat network error (CURL timeout, dll)
+            $snapToken  = null;
+            $lastError  = null;
+            $maxRetries = 3;
+
+            for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+                try {
+                    $snapToken = \Midtrans\Snap::getSnapToken($params);
+                    break; // berhasil, keluar dari loop
+                } catch (\Exception $e) {
+                    $lastError = $e;
+                    Log::warning("Midtrans token attempt {$attempt}/{$maxRetries} failed: " . $e->getMessage());
+
+                    if ($attempt < $maxRetries) {
+                        sleep(1); // tunggu 1 detik sebelum retry
+                    }
+                }
+            }
+
+            if (!$snapToken) {
+                throw $lastError ?? new \Exception('Failed after ' . $maxRetries . ' attempts');
+            }
+
+            // Update expired_at di DB setelah token berhasil dibuat
+            $transaction->update([
+                'snap_token'       => $snapToken,
+                'gateway_order_id' => $transaction->transaction_code,
+                'expired_at'       => $expiredAt,
+            ]);
+
+            Log::info('Renewal Midtrans token created', [
+                'transaction_id' => $transaction->id,
+                'expired_at'     => $expiredAt->toDateTimeString(),
+            ]);
+
+
+            return $snapToken;
 
         } catch (\Exception $e) {
-            Log::error('Midtrans token error: ' . $e->getMessage());
+            Log::error('Midtrans token error (MemberRenewalController): ' . $e->getMessage());
             return null;
         }
     }

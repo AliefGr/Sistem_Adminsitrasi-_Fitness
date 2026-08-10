@@ -283,6 +283,10 @@ class PaymentController extends Controller
 {
     try {
         $orderId = $transaction->transaction_code;
+
+        // Expiry 15 menit dari sekarang
+        $expiredAt = now()->addMinutes(15);
+        $orderTime = now()->format('Y-m-d H:i:s O');
         
         $params = [
             'transaction_details' => [
@@ -291,34 +295,43 @@ class PaymentController extends Controller
             ],
             'customer_details' => [
                 'first_name' => $transaction->customer_name,
-                'email' => $transaction->customer_email ?? 'customer@example.com',
-                'phone' => $transaction->customer_phone ?? '081234567890',
+                'email'      => $transaction->customer_email ?? 'customer@example.com',
+                'phone'      => $transaction->customer_phone ?? '081234567890',
             ],
             'item_details' => [
                 [
-                    'id' => $transaction->id,
-                    'price' => (int) $transaction->total_amount,
+                    'id'       => $transaction->id,
+                    'price'    => (int) $transaction->total_amount,
                     'quantity' => 1,
-                    'name' => $this->getItemName($transaction->type),
+                    'name'     => $this->getItemName($transaction->type),
                 ]
             ],
-            // ✅ UPDATE: Pakai route finish
+            // ✅ FIX: Gunakan finish_redirect_url agar "Return to merchant" mengarah ke site kita
             'callbacks' => [
-                'finish' => route('payment.finish'), // ← Ganti ke route finish
+                'finish' => route('payment.finish'),
+            ],
+            // ✅ FIX: Batasi waktu bayar 15 menit via custom_expiry Midtrans
+            'custom_expiry' => [
+                'order_time'      => $orderTime,
+                'expiry_duration' => 15,
+                'unit'            => 'minute',
             ],
         ];
         
         $snapToken = Snap::getSnapToken($params);
         
+        // ✅ FIX: Simpan expired_at 15 menit di database
         $transaction->update([
             'snap_token'       => $snapToken,
             'gateway_order_id' => $orderId,
+            'expired_at'       => $expiredAt,
         ]);
         
         Log::info('Midtrans token created:', [
             'transaction_id' => $transaction->id,
-            'order_id' => $orderId,
-            'finish_url' => route('payment.finish'),
+            'order_id'       => $orderId,
+            'expired_at'     => $expiredAt->toDateTimeString(),
+            'finish_url'     => route('payment.finish'),
         ]);
         
         return $snapToken;
@@ -707,42 +720,58 @@ public function handleCallback(Request $request)
     }
     
     /**
-     * Handle failed payment
+     * Handle failed/expired/cancelled payment
+     *
+     * ✅ FIX: Status 'expire' dari Midtrans sekarang disimpan sebagai 'expired'
+     * agar bisa dibedakan dari 'failed' (yang berarti genuinely gagal/ditolak).
      */
     private function handlePaymentFailed($transaction, $payable, $request)
     {
         DB::beginTransaction();
         try {
+            // ✅ FIX: Bedakan status expired vs failed
+            $midtransStatus = $request->transaction_status ?? 'failure';
+            $newStatus = match($midtransStatus) {
+                'expire' => 'expired',
+                'cancel' => 'cancelled',
+                default  => 'failed',
+            };
+
             $transaction->update([
-                'status' => 'failed',
+                'status'           => $newStatus,
                 'gateway_response' => json_encode($request->all()),
             ]);
 
-            // Jika pendaftaran member baru dibatalkan/gagal, hapus data "draft" member & usernya
-            if ($transaction->type == 'member_registration' && $payable) {
-                $user = $payable->user;
-                $payable->delete(); // Ini akan men-set null member_id di transaksi (karena FK set null)
-                if ($user) {
-                    $user->delete();
+            // Hanya cleanup data jika benar-benar gagal/dibatalkan (bukan sekedar expired)
+            // Untuk expired: data member/visitor dipertahankan agar bisa retry
+            if ($newStatus !== 'expired') {
+                // Jika pendaftaran member baru dibatalkan, hapus data draft member & user
+                if ($transaction->type == 'member_registration' && $payable) {
+                    $user = $payable->user;
+                    $payable->delete();
+                    if ($user) {
+                        $user->delete();
+                    }
+                    Log::info('Member registration data cleaned up due to payment failure', ['transaction_id' => $transaction->id]);
                 }
-                Log::info('Member registration data cleaned up due to payment failure', ['transaction_id' => $transaction->id]);
-            }
 
-            // Jika kunjungan harian dibatalkan/gagal, hapus datanya
-            if ($transaction->type == 'daily_visitor' && $payable) {
-                $payable->delete();
-                Log::info('Daily visitor data cleaned up due to payment failure', ['transaction_id' => $transaction->id]);
+                // Jika kunjungan harian dibatalkan/gagal, hapus datanya
+                if ($transaction->type == 'daily_visitor' && $payable) {
+                    $payable->delete();
+                    Log::info('Daily visitor data cleaned up due to payment failure', ['transaction_id' => $transaction->id]);
+                }
             }
 
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error cleaning up failed payment data: ' . $e->getMessage());
+            Log::error('Error handling failed payment: ' . $e->getMessage());
         }
 
-        Log::info('Payment failed:', [
-            'transaction_id' => $transaction->id,
-            'status' => $request->transaction_status ?? 'unknown',
+        Log::info('Payment failed/expired:', [
+            'transaction_id'   => $transaction->id,
+            'midtrans_status'  => $request->transaction_status ?? 'unknown',
+            'new_local_status' => $newStatus ?? 'failed',
         ]);
     }
     
@@ -855,53 +884,76 @@ public function success(Transaction $transaction)
      * Verify payment status via Midtrans API sebelum auto-complete.
      * Ini AMAN karena hanya complete jika Midtrans konfirmasi settlement/capture.
      */
-    private function verifyMidtransStatus(Transaction $transaction)
+    private function verifyMidtransStatus(Transaction $transaction, int $maxRetries = 3)
     {
-        try {
-            $orderId = $transaction->gateway_order_id ?? $transaction->transaction_code;
-            
-            // Cek status ke Midtrans API
-            $status = \Midtrans\Transaction::status($orderId);
-            
-            Log::info('Midtrans status check result:', [
-                'order_id' => $orderId,
-                'transaction_status' => $status->transaction_status ?? 'unknown',
-            ]);
-            
-            $txStatus = $status->transaction_status ?? null;
-            
-            if (in_array($txStatus, ['settlement', 'capture'])) {
-                // Pembayaran benar-benar sukses di Midtrans → safe to complete
-                DB::beginTransaction();
-                try {
-                    $payable = $this->getPayableFromTransaction($transaction);
-                    if ($payable) {
-                        $transaction->update([
-                            'status' => 'completed',
-                            'paid_at' => now(),
-                            'payment_method' => 'midtrans',
-                            'gateway_transaction_id' => $status->transaction_id ?? $orderId,
-                            'gateway_payment_type' => $status->payment_type ?? null,
-                        ]);
-                        $this->completePayment($transaction, $payable);
-                        DB::commit();
-                        Log::info('✅ Transaction verified and completed via Midtrans API');
-                    } else {
+        $orderId = $transaction->gateway_order_id ?? $transaction->transaction_code;
+
+        for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+            try {
+                // Cek status ke Midtrans API
+                $status = \Midtrans\Transaction::status($orderId);
+
+                Log::info('Midtrans status check result:', [
+                    'order_id'           => $orderId,
+                    'transaction_status' => $status->transaction_status ?? 'unknown',
+                    'attempt'            => $attempt,
+                ]);
+
+                $txStatus = $status->transaction_status ?? null;
+
+                if (in_array($txStatus, ['settlement', 'capture'])) {
+                    // Pembayaran benar-benar sukses di Midtrans → safe to complete
+                    DB::beginTransaction();
+                    try {
+                        $payable = $this->getPayableFromTransaction($transaction);
+                        if ($payable) {
+                            $transaction->update([
+                                'status'                 => 'completed',
+                                'paid_at'                => now(),
+                                'payment_method'         => 'midtrans',
+                                'gateway_transaction_id' => $status->transaction_id ?? $orderId,
+                                'gateway_payment_type'   => $status->payment_type ?? null,
+                            ]);
+                            $this->completePayment($transaction, $payable);
+                            DB::commit();
+                            Log::info('✅ Transaction verified and completed via Midtrans API', [
+                                'transaction_id' => $transaction->id,
+                                'attempt'        => $attempt,
+                            ]);
+                        } else {
+                            DB::rollBack();
+                            Log::warning('verifyMidtransStatus: payable not found', ['transaction_id' => $transaction->id]);
+                        }
+                    } catch (\Exception $e) {
                         DB::rollBack();
+                        Log::error('Verify-complete failed: ' . $e->getMessage());
                     }
-                } catch (\Exception $e) {
-                    DB::rollBack();
-                    Log::error('Verify-complete failed: ' . $e->getMessage());
+                    return; // Selesai
+                } elseif (in_array($txStatus, ['deny', 'expire', 'cancel', 'failure'])) {
+                    $newStatus = match($txStatus) {
+                        'expire'  => 'expired',
+                        'cancel'  => 'cancelled',
+                        default   => 'failed',
+                    };
+                    $transaction->update(['status' => $newStatus]);
+                    Log::info('Transaction status updated from Midtrans API: ' . $newStatus);
+                    return; // Selesai
                 }
-            } elseif (in_array($txStatus, ['deny', 'expire', 'cancel'])) {
-                $transaction->update(['status' => 'failed']);
-                Log::info('Transaction marked as failed based on Midtrans API');
+
+                // Masih 'pending' di Midtrans — tidak perlu retry
+                Log::info('Midtrans status still pending, leaving as is', ['order_id' => $orderId]);
+                return;
+
+            } catch (\Exception $e) {
+                Log::warning("Midtrans status check failed (attempt {$attempt}/{$maxRetries}): " . $e->getMessage());
+
+                if ($attempt < $maxRetries) {
+                    // Tunggu 2 detik sebelum retry
+                    sleep(2);
+                } else {
+                    Log::error("Midtrans status check failed after {$maxRetries} attempts for order: {$orderId}");
+                }
             }
-            // Jika masih 'pending', biarkan tetap pending
-            
-        } catch (\Exception $e) {
-            // Midtrans API gagal (network issue, dll) → biarkan pending, jangan force complete
-            Log::warning('Midtrans status check failed: ' . $e->getMessage());
         }
     }
 
@@ -934,29 +986,30 @@ public function finish(Request $request)
  */
 public function retryPayment(Transaction $transaction)
 {
-    // Only allow retry for pending transactions
-    if ($transaction->status !== 'pending') {
-        return back()->with('error', 'Hanya transaksi pending yang bisa diulang.');
+    // ✅ FIX: Izinkan retry untuk pending DAN expired
+    if (!in_array($transaction->status, ['pending', 'expired'])) {
+        return back()->with('error', 'Hanya transaksi pending atau expired yang bisa diulang.');
     }
 
-    // Check if expired
-    if ($transaction->expired_at && $transaction->expired_at->isPast()) {
-        $transaction->update([
-            'expired_at' => now()->addHours(24),
-        ]);
-    }
+    // Reset status ke pending dan perpanjang expired_at
+    // generateMidtransToken() akan set expired_at baru 15 menit
+    $transaction->update([
+        'status'     => 'pending',
+        'expired_at' => now()->addMinutes(16), // sementara, akan di-override oleh generateMidtransToken
+    ]);
 
-    // Regenerate Midtrans token
+    // Regenerate Midtrans token (juga update expired_at ke 15 menit dari sekarang)
     $snapToken = $this->generateMidtransToken($transaction);
 
     if (!$snapToken) {
+        // Rollback status
+        $transaction->update(['status' => 'expired']);
         return back()->with('error', 'Gagal membuat token pembayaran. Silakan coba lagi.');
     }
 
-    // Update transaction
-    $transaction->update([
-        'snap_token' => $snapToken,
-        'gateway_order_id' => $transaction->transaction_code,
+    Log::info('Payment retry initiated:', [
+        'transaction_id' => $transaction->id,
+        'new_expired_at' => $transaction->fresh()->expired_at,
     ]);
 
     // Redirect to checkout

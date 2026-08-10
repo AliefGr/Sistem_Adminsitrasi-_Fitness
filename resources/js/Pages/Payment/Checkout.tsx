@@ -251,8 +251,14 @@ export default function Checkout() {
         return defaultMsg || 'Pembayaran gagal. Silakan coba lagi.';
     };
 
-    // Function to get redirect path based on type
+    // Function to get redirect path based on type and user role
+    const { auth } = usePage<any>().props;
+    const isMember = auth?.user?.roles?.includes('member');
+
     const getRedirectPath = (type?: PageProps['type']): string => {
+        // Member diarahkan ke riwayat transaksi, bukan kasir
+        if (isMember) return '/member/transactions';
+
         const paths: Record<NonNullable<PageProps['type']>, string> = {
             member_registration: '/kasir?tab=register',
             member_renewal: '/kasir?tab=renew',

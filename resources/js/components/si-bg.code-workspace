@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "../../.."
+		},
+		{
+			"path": "D:/Scrimba/contoh/evento-saas"
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "si-bg"
+	}
+}

@@ -21,6 +21,7 @@ use App\Http\Controllers\MembershipPlanController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RenewalController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\Auth\SocialAuthController;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -31,6 +32,12 @@ Route::get('/', function () {
         'canRegister' => Features::enabled(Features::registration()),
     ]);
 })->name('home');
+
+// ===== GOOGLE OAUTH =====
+Route::get('/auth/google', [SocialAuthController::class, 'redirectToGoogle'])->name('auth.google');
+// Dua route callback: sesuaikan dengan yang didaftarkan di Google Cloud Console
+Route::get('/auth/google/callback', [SocialAuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
+Route::get('/auth/callback', [SocialAuthController::class, 'handleGoogleCallback'])->name('auth.callback');
 
 Route::post('/chatbot/chat', [App\Http\Controllers\ChatbotController::class, 'chat'])
     ->name('chatbot.chat')
@@ -49,21 +56,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Checkout page (aksesibel oleh admin/super-admin, atau member pemilik transaksi)
     Route::get('/payment/checkout/{transaction}', function (Transaction $transaction) {
+        $user = auth()->user();
         $transaction->load('member');
-        if (auth()->user()->hasRole('member') && $transaction->member_id !== auth()->user()->member?->id) {
-            abort(403, 'Akses ditolak.');
+
+        // Jika member, pastikan dia pemilik transaksi ini
+        if ($user->hasRole('member')) {
+            $memberId = $user->member?->id;
+            if ($transaction->member_id !== $memberId) {
+                abort(403, 'Akses ditolak: bukan transaksi Anda.');
+            }
         }
+
         return Inertia::render('Payment/Checkout', [
-            'snap_token' => $transaction->snap_token,
-            'client_key' => config('services.midtrans.client_key'),
-            'order_id' => $transaction->gateway_order_id ?? $transaction->transaction_code,
+            'snap_token'       => $transaction->snap_token,
+            'client_key'       => config('services.midtrans.client_key'),
+            'order_id'         => $transaction->gateway_order_id ?? $transaction->transaction_code,
             'transaction_code' => $transaction->transaction_code,
-            'transaction_id' => $transaction->id,
-            'type' => $transaction->type,
-            'is_production' => config('services.midtrans.is_production', false),
-            'customer_name' => $transaction->customer_name ?? $transaction->member?->name ?? 'Pelanggan',
-            'total_amount' => $transaction->total_amount,
-            'plan_name' => $transaction->plan_name ?? $transaction->type,
+            'transaction_id'   => $transaction->id,
+            'type'             => $transaction->type,
+            'is_production'    => config('services.midtrans.is_production', false),
+            'customer_name'    => $transaction->customer_name ?? $transaction->member?->name ?? 'Pelanggan',
+            'total_amount'     => $transaction->total_amount,
+            'plan_name'        => $transaction->plan_name ?? $transaction->type,
         ]);
     })->name('payment.checkout');
 
@@ -151,6 +165,8 @@ Route::middleware(['auth', 'role_or_permission:admin|super-admin'])->group(funct
             ->name('payments.show');
         Route::put('/payments/{id}/status', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'updateStatus'])
             ->name('payments.update-status');
+        Route::post('/payments/{id}/sync-midtrans', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'syncMidtrans'])
+            ->name('payments.sync-midtrans');
         Route::delete('/payments/{id}', [App\Http\Controllers\Admin\PaymentHistoryController::class, 'destroy'])
             ->name('payments.destroy');
     });
@@ -280,8 +296,8 @@ Route::middleware(['auth', 'role_or_permission:super-admin|view logs'])->group(f
     Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
 });
 
-Route::get('/profile/download-card', [MemberProfileController::class, 'downloadCard'])
-    ->name('profile.download-card');
+Route::get('/settings/download-card', [MemberProfileController::class, 'downloadCard'])
+    ->name('settings.download-card');
 
 Route::get('/debug/midtrans/{transaction}', function ($transactionId) {
     $transaction = \App\Models\Transaction::find($transactionId);
@@ -369,19 +385,7 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
     Route::get('/renew/finish', [App\Http\Controllers\Member\MemberRenewalController::class, 'finish'])
         ->name('renew.finish');
 
-    // Profile
-    Route::get('/profile', [App\Http\Controllers\Member\MemberProfileController::class, 'edit'])
-        ->name('profile');
-    Route::post('/profile', [App\Http\Controllers\Member\MemberProfileController::class, 'update'])
-        ->name('profile.update');
-    Route::post('/profile/upload-photo', [App\Http\Controllers\Member\MemberProfileController::class, 'uploadPhoto'])
-        ->name('profile.upload-photo');
-    Route::delete('/profile/delete-photo', [App\Http\Controllers\Member\MemberProfileController::class, 'deletePhoto'])
-        ->name('profile.delete-photo');
-    Route::post('/profile/update-password', [App\Http\Controllers\Member\MemberProfileController::class, 'updatePassword'])
-        ->name('profile.update-password');
-    Route::get('/profile/download-card', [App\Http\Controllers\Member\MemberProfileController::class, 'downloadCard'])
-        ->name('profile.download-card');
+
 
     // Transactions
     Route::get('/transactions', [App\Http\Controllers\Member\MemberTransactionController::class, 'index'])
@@ -392,6 +396,8 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
         ->name('transactions.cancel');
     Route::get('/transactions/{id}/download', [App\Http\Controllers\Member\MemberTransactionController::class, 'download'])
         ->name('transactions.download');
+    Route::delete('/transactions/bulk-delete', [App\Http\Controllers\Member\MemberTransactionController::class, 'bulkDelete'])
+        ->name('transactions.bulk-delete');
 
     // Check-ins
     Route::get('/checkins', [App\Http\Controllers\Member\MemberCheckinController::class, 'index'])

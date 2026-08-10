@@ -397,7 +397,7 @@ export default function MemberCreate({ membershipPlans, trainers }: Props) {
                                                         value={plan.id}
                                                     >
                                                         {plan.name} - Rp{' '}
-                                                        {plan.price.toLocaleString()}{' '}
+                                                         {Number(plan.price).toLocaleString('id-ID')}{' '}
                                                         ({plan.duration_days}{' '}
                                                         days)
                                                     </SelectItem>
@@ -442,7 +442,7 @@ export default function MemberCreate({ membershipPlans, trainers }: Props) {
                                                     </span>
                                                     <p className="font-medium">
                                                         Rp{' '}
-                                                        {selectedPlan.price.toLocaleString()}
+                                                        {Number(selectedPlan.price).toLocaleString('id-ID')}
                                                     </p>
                                                 </div>
                                                 <div>

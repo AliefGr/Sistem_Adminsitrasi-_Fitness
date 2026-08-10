@@ -32,6 +32,7 @@ class Transaction extends Model
         'customer_phone',
         'gateway_transaction_id',
         'gateway_order_id',
+        'gateway_payment_type',   // ← FIX: Diperlukan saat settlement Midtrans
         'gateway_response',
         'metadata',
         'snap_token',

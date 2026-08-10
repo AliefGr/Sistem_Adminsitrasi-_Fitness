@@ -12,6 +12,14 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    
+    // Photo upload/delete
+    Route::post('settings/profile/photo', [ProfileController::class, 'uploadPhoto'])->name('profile.photo.upload');
+    Route::delete('settings/profile/photo', [ProfileController::class, 'deletePhoto'])->name('profile.photo.delete');
+
+    // Member-specific settings
+    Route::get('settings/member-card', [ProfileController::class, 'memberCard'])->name('member-card.edit');
+    Route::get('settings/member-card/download', [ProfileController::class, 'downloadCard'])->name('member-card.download');
 
     Route::get('settings/password', [PasswordController::class, 'edit'])->name('user-password.edit');
 

@@ -35,6 +35,8 @@ import {
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+const fmt = (n: number | string) => 'Rp ' + Number(n ?? 0).toLocaleString('id-ID');
+
 interface MembershipPlan {
     id: string;
     name: string;
@@ -431,7 +433,7 @@ export default function RegisterMemberTab() {
                                                         }}
                                                     >
                                                         Rp{' '}
-                                                        {plan.price.toLocaleString(
+                                                        {Number(plan.price).toLocaleString(
                                                             'id-ID',
                                                         )}
                                                     </p>
@@ -560,7 +562,7 @@ export default function RegisterMemberTab() {
                                             style={{ color: BRAND.primary }}
                                         >
                                             {selectedPlan
-                                                ? `Rp ${selectedPlan.price.toLocaleString('id-ID')}`
+                                                ? fmt(selectedPlan.price)
                                                 : '—'}
                                         </span>
                                     </div>
@@ -640,7 +642,7 @@ export default function RegisterMemberTab() {
                                             style={{ color: BRAND.primary }}
                                         >
                                             {selectedPlan
-                                                ? `Rp ${selectedPlan.price.toLocaleString('id-ID')}`
+                                                ? fmt(selectedPlan.price)
                                                 : '-'}
                                         </span>
                                         <span className="text-muted-foreground">

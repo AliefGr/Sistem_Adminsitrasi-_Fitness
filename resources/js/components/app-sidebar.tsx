@@ -15,10 +15,7 @@ import { dashboard } from '@/routes';
 import { type MainNavItem, type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
 import {
-    Activity,
     BarChart3,
-    Brain,
-    CalendarDays,
     CreditCard,
     Dumbbell,
     LayoutGrid,
@@ -139,12 +136,6 @@ const getNavItems = (
 
     const memberItems: NavItem[] = [
         {
-            title: 'Profil Saya',
-            href: '/member/profile',
-            icon: Users,
-            roles: ['member'],
-        },
-        {
             title: 'Perpanjang Membership',
             href: '/member/renew',
             icon: CreditCard,
@@ -160,6 +151,12 @@ const getNavItems = (
             title: 'Riwayat Check-in',
             href: '/member/checkins',
             icon: Scan,
+            roles: ['member'],
+        },
+        {
+            title: 'Pengaturan',
+            href: '/settings',
+            icon: Settings,
             roles: ['member'],
         },
         // {

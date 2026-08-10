@@ -10,10 +10,10 @@ const AI_LOGO = '/logo_AI-asisten.png';
 
 /* ─── Suggestion Chips ───────────────────────────────────── */
 const SUGGESTIONS = [
-    'Bagaimana cara daftar member? 📝',
-    'Apa saja fitur untuk member? 💪',
-    'Metode pembayaran apa yang tersedia?',
-    'Cara check-in di gym bagaimana?',
+    'Di mana lokasi Bandy Gym? 📍',
+    'Berapa harga member per bulan? 💳',
+    'Berapa harga kunjungan harian (visitor)? 🎟️',
+    'Jam buka gym jam berapa? ⏰',
 ];
 
 /* ─── Types ──────────────────────────────────────────────── */
@@ -29,7 +29,7 @@ interface Message {
 const INIT_MSG: Message = {
     id: 'init',
     role: 'assistant',
-    text: 'Halo! Saya Asisten Bandy Gym 🏋️\nAda yang bisa saya bantu seputar keanggotaan, pembayaran, atau fitur gym kami?',
+    text: 'Halo! Saya Asisten Bandy Gym 🏋️\nTanya apa saja — lokasi, harga, jam buka, atau cara daftar member. Saya siap bantu! 💪',
     ts: nowTime(),
 };
 

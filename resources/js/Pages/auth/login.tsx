@@ -181,10 +181,9 @@ export default function Login({
 
                                         {/* Google Login Button */}
                                         <Field>
-                                            <Button
-                                                variant="outline"
-                                                type="button"
-                                                className="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-gray-300 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-[#c8c6c5] transition-all w-full h-11 cursor-pointer bg-white dark:bg-transparent"
+                                            <a
+                                                href="/auth/google"
+                                                className="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-gray-300 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-[#c8c6c5] transition-all w-full h-11 cursor-pointer bg-white dark:bg-transparent no-underline"
                                             >
                                                 <svg version="1.1" viewBox="0 0 268.1522 273.8827" className="w-5 h-5" overflow="hidden" xmlns="http://www.w3.org/2000/svg">
                                                     <defs>
@@ -222,8 +221,8 @@ export default function Login({
                                                         </g>
                                                     </g>
                                                 </svg>
-                                                <span className="font-['JetBrains_Mono'] text-[10px] tracking-[0.1em] font-bold">GOOGLE</span>
-                                            </Button>
+                                                <span className="font-['JetBrains_Mono'] text-[10px] tracking-[0.1em] font-bold">MASUK DENGAN GOOGLE</span>
+                                            </a>
                                         </Field>
 
                                         {/* Register Link */}

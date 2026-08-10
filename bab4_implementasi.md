@@ -317,10 +317,7 @@ Empat kartu statistik menampilkan informasi personal member:
 - **Total Check-in** — jumlah total kehadiran beserta kehadiran bulan ini.
 - **Status Akun** — status keanggotaan (Aktif/Nonaktif).
 
-**e. Banner Program Latihan**
-Terdapat banner promosi berwarna ungu yang mengarahkan member ke fitur Jadwal Latihan Fitness berbasis kecerdasan buatan *Forward Chaining*.
-
-**f. Konten Utama (Dua Kolom)**
+**e. Konten Utama (Dua Kolom)**
 Bagian utama dibagi menjadi dua kolom:
 - **Kolom Kiri** — menampilkan *progress bar* masa aktif keanggotaan dan pratinjau kartu member digital beserta tautan unduh PDF.
 - **Kolom Kanan** — menampilkan riwayat check-in terakhir dan daftar transaksi terbaru.
@@ -349,17 +346,61 @@ Bagian ini menampilkan informasi keanggotaan yang hanya bisa dibaca, seperti kod
 
 ---
 
-## 4.1.17 Halaman Riwayat Check-In Member
+## 4.1.17 Halaman Perpanjangan Membership (Member)
+
+Halaman Perpanjangan Membership memungkinkan member untuk memperbarui atau memperpanjang masa aktif keanggotaan mereka secara mandiri. Halaman ini dapat diakses melalui tombol perpanjang di *dashboard* atau melalui menu navigasi samping.
+
+**a. Informasi Keanggotaan Saat Ini**
+Bagian atas menampilkan informasi terkait status keanggotaan member saat ini, meliputi tipe member (Pelajar atau Umum), paket yang sedang aktif, tanggal kedaluwarsa, dan sisa hari masa aktif.
+
+**b. Pemilihan Paket Perpanjangan**
+Member disajikan dengan daftar paket perpanjangan yang tersedia sesuai dengan kategori member. Jika member terdaftar sebagai pelajar, sistem akan menampilkan tab khusus yang merekomendasikan paket pelajar dengan harga khusus, selain tab paket umum. Member memilih paket dengan mengklik salah satu kartu paket yang tersedia.
+
+**c. Ringkasan Transaksi dan Kalkulasi**
+Setelah paket dipilih, sistem akan menghitung detail perpanjangan dan menampilkan ringkasan transaksi, termasuk estimasi masa berlaku baru dan total harga paket yang harus dibayar.
+
+**d. Metode Pembayaran**
+Member memilih metode pembayaran secara online (Midtrans) yang mencakup Virtual Account, QRIS, dan Kartu. Dengan mengklik tombol "Bayar Sekarang", sistem akan memproses transaksi dan meneruskannya ke halaman *payment gateway*.
+
+> **Gambar IV-17** Tampilan Halaman Perpanjangan Membership
+
+---
+
+## 4.1.18 Halaman Riwayat Transaksi Member
+
+Halaman Riwayat Transaksi Member menampilkan catatan seluruh aktivitas pembayaran dan transaksi yang pernah dilakukan oleh member. Halaman ini dapat diakses melalui menu navigasi member.
+
+**a. Kartu Statistik Transaksi**
+Tiga kartu statistik menampilkan ringkasan transaksi: Total Transaksi, Total Pengeluaran (dalam format Rupiah), dan Transaksi Terakhir.
+
+**b. Filter Transaksi**
+Member dapat memfilter riwayat transaksi berdasarkan:
+- **Status** — menyaring transaksi yang Berhasil, Menunggu, Gagal, Kedaluwarsa, atau Dibatalkan.
+- **Periode** — menyaring berdasarkan rentang waktu tertentu seperti Hari Ini, Minggu Ini, atau Bulan Ini.
+
+**c. Tab Transaksi**
+Halaman ini menggunakan sistem tab untuk memisahkan:
+- **Semua Transaksi** — daftar lengkap seluruh transaksi.
+- **Menunggu Pembayaran** — transaksi khusus yang berstatus *pending* dan perlu segera dilunasi.
+
+**d. Tabel Riwayat Transaksi**
+Tabel menampilkan detail transaksi meliputi tanggal, kode transaksi, tipe, metode pembayaran, status, dan jumlah total. Member dapat melihat detail transaksi, mengunduh invoice (PDF), atau membatalkan transaksi yang masih *pending*. Untuk pembayaran online (*Midtrans*) yang berstatus *pending*, terdapat tombol "Bayar Sekarang" yang langsung mengarahkan member ke halaman *checkout*. Transaksi yang berstatus gagal, kedaluwarsa, atau dibatalkan juga dapat dihapus secara massal oleh member.
+
+> **Gambar IV-18** Tampilan Halaman Riwayat Transaksi Member
+
+---
+
+## 4.1.19 Halaman Riwayat Check-In Member
 
 Halaman Riwayat Check-In Member menampilkan catatan seluruh kehadiran member di gym secara kronologis. Halaman ini dapat diakses melalui menu navigasi atau dengan mengklik kartu statistik Total Check-in di *dashboard* member.
 
 Halaman ini menampilkan tabel riwayat check-in yang mencakup: tanggal dan waktu check-in, serta metode check-in (melalui scan kartu atau manual oleh petugas). Informasi statistik di bagian atas menampilkan total check-in sepanjang waktu dan jumlah check-in bulan ini.
 
-> **Gambar IV-17** Tampilan Halaman Riwayat Check-In Member
+> **Gambar IV-19** Tampilan Halaman Riwayat Check-In Member
 
 ---
 
-## 4.1.18 Halaman Jadwal Latihan (Workout Scheduling)
+## 4.1.20 Halaman Jadwal Latihan (Workout Scheduling)
 
 Halaman Jadwal Latihan merupakan fitur unggulan sistem yang menggunakan metode *Forward Chaining* untuk menghasilkan rekomendasi program latihan personal secara otomatis berdasarkan kondisi dan tujuan latihan member.
 
@@ -372,11 +413,11 @@ Berdasarkan input member, *engine forward chaining* memproses aturan-aturan yang
 **c. Daftar Latihan dan Pelacakan Progress**
 Setiap sesi latihan ditampilkan dengan detail gerakan, set, repetisi, dan durasi. Member dapat menandai sesi latihan sebagai selesai (*mark done*) atau melewatinya (*skip*), sehingga sistem dapat melacak konsistensi latihan.
 
-> **Gambar IV-18** Tampilan Halaman Jadwal Latihan Member
+> **Gambar IV-20** Tampilan Halaman Jadwal Latihan Member
 
 ---
 
-## 4.1.19 Halaman Manajemen Pengguna (User Management)
+## 4.1.21 Halaman Manajemen Pengguna (User Management)
 
 Halaman Manajemen Pengguna tersedia khusus untuk *super-admin* dan admin dengan izin khusus untuk mengelola akun pengguna sistem (bukan member). Pengguna yang dimaksud mencakup kasir, admin, dan staf lainnya.
 
@@ -389,21 +430,38 @@ Formulir mencakup nama, email, kata sandi (untuk pengguna baru), dan pemilihan p
 **c. Fitur Aksi Massal**
 Tersedia fitur *bulk action* untuk melakukan tindakan sekaligus terhadap beberapa pengguna yang dipilih, seperti menonaktifkan atau menghapus akun.
 
-> **Gambar IV-19** Tampilan Halaman Manajemen Pengguna
+> **Gambar IV-21** Tampilan Halaman Manajemen Pengguna
 
 ---
 
-## 4.1.20 Halaman Log Aktivitas
+## 4.1.22 Halaman Manajemen Akses (Admin)
+
+Halaman Manajemen Akses digunakan oleh *super-admin* untuk mengatur *permissions* (hak akses) dari setiap *role* atau peran pengguna yang ada dalam sistem (seperti admin dan kasir).
+
+**a. Daftar Peran (Roles)**
+Sistem menampilkan kartu untuk setiap peran pengguna. Pada tiap kartu terdapat informasi jumlah *permission* yang aktif dari total keseluruhan *permission*.
+
+**b. Pengaturan Permission**
+Hak akses dikelompokkan berdasarkan modul, seperti Member, Kasir, Pembayaran, Paket, Laporan, dan Pengaturan. Terdapat fitur "Aktifkan Semua" atau "Nonaktifkan Semua" untuk tiap modul. Admin dapat menghidupkan (*toggle on*) atau mematikan (*toggle off*) setiap *permission* secara spesifik sesuai kebutuhan.
+
+**c. Hak Akses Super Admin**
+Sistem menampilkan informasi khusus untuk *super-admin* yang menyatakan bahwa peran ini memiliki akses penuh terhadap seluruh fitur dan *permission*-nya tidak dapat dibatasi.
+
+> **Gambar IV-22** Tampilan Halaman Manajemen Akses
+
+---
+
+## 4.1.23 Halaman Log Aktivitas
 
 Halaman Log Aktivitas menampilkan catatan lengkap seluruh aktivitas yang dilakukan oleh semua pengguna di dalam sistem. Fitur ini penting untuk keperluan audit dan pemantauan keamanan sistem.
 
 Setiap entri log mencakup: nama pengguna yang melakukan aksi, jenis aksi yang dilakukan (misalnya: *login*, tambah member, ubah paket, hapus transaksi), waktu kejadian, dan detail perubahan yang dilakukan. Tersedia filter berdasarkan nama pengguna, jenis aksi, dan rentang tanggal untuk memudahkan pencarian log tertentu.
 
-> **Gambar IV-20** Tampilan Halaman Log Aktivitas
+> **Gambar IV-23** Tampilan Halaman Log Aktivitas
 
 ---
 
-## 4.1.21 Halaman Riwayat Pembayaran
+## 4.1.24 Halaman Riwayat Pembayaran (Admin)
 
 Halaman Riwayat Pembayaran merupakan modul khusus yang menyajikan rekap seluruh transaksi keuangan yang pernah terjadi di dalam sistem, baik yang berstatus selesai, tertunda, gagal, maupun dibatalkan. Halaman ini hanya dapat diakses oleh pengguna dengan izin admin dan berfungsi sebagai pusat audit transaksi pembayaran.
 
@@ -439,13 +497,13 @@ Admin dapat memilih beberapa transaksi sekaligus menggunakan *checkbox* di kolom
 **h. Navigasi Halaman**
 Tabel mendukung paginasi untuk menangani data transaksi dalam jumlah besar. Bilah bawah menampilkan informasi halaman saat ini dari total halaman, beserta tombol navigasi ke halaman sebelumnya dan berikutnya.
 
-> **Gambar IV-21** Tampilan Halaman Riwayat Pembayaran
+> **Gambar IV-24** Tampilan Halaman Riwayat Pembayaran (Admin)
 
 ---
 
-## 4.1.21a Halaman Detail Transaksi
+## 4.1.24a Halaman Detail Transaksi
 
-Halaman Detail Transaksi dapat diakses dari menu aksi pada tabel Riwayat Pembayaran. Halaman ini menampilkan informasi lengkap satu transaksi secara rinci dalam tata letak tiga kolom.
+Halaman Detail Transaksi dapat diakses dari menu aksi pada tabel Riwayat Pembayaran maupun tabel Transaksi Member. Halaman ini menampilkan informasi lengkap satu transaksi secara rinci dalam tata letak tiga kolom.
 
 **Kolom Kiri (utama)** memuat tiga kartu informasi:
 - **Informasi Transaksi** — nomor invoice, status, tipe transaksi, metode pembayaran, tanggal dibuat, tanggal lunas (*paid at*, jika tersedia), dan total jumlah pembayaran yang ditampilkan menonjol dalam warna hijau.
@@ -454,17 +512,18 @@ Halaman Detail Transaksi dapat diakses dari menu aksi pada tabel Riwayat Pembaya
 
 **Kolom Kanan** memuat kartu aksi yang tersedia sesuai status transaksi:
 - Tombol *Print Invoice* dan *Download PDF* selalu tersedia.
-- Khusus untuk transaksi berstatus *pending*, terdapat tiga tombol tambahan: **Mark as Success** (hijau), **Mark as Failed** (merah), dan **Mark as Cancelled** (putih).
+- Khusus untuk transaksi berstatus *pending* (di sisi Admin), terdapat tiga tombol tambahan: **Mark as Success** (hijau), **Mark as Failed** (merah), dan **Mark as Cancelled** (putih).
+- Khusus untuk transaksi berstatus *pending* (di sisi Member, metode pembayaran online), terdapat tombol **Bayar Sekarang** untuk meneruskan ke *payment gateway*.
 
 Terdapat pula kartu **Audit** di bagian bawah kolom kanan yang menampilkan nama pengguna yang membuat transaksi tersebut.
 
-> **Gambar IV-21a** Tampilan Halaman Detail Transaksi
+> **Gambar IV-24a** Tampilan Halaman Detail Transaksi
 
 ---
 
-## 4.1.22 Halaman Pengaturan (Settings)
+## 4.1.25 Halaman Pengaturan (Settings)
 
-Halaman Pengaturan menyediakan pusat konfigurasi akun pengguna yang dapat diakses oleh semua peran, termasuk admin dan member. Halaman ini menggunakan layout dua kolom: kolom kiri menampilkan menu navigasi pengaturan, sedangkan kolom kanan menampilkan konten pengaturan yang dipilih. Terdapat empat sub-halaman pengaturan yang dapat diakses melalui navigasi sidebar.
+Halaman Pengaturan menyediakan pusat konfigurasi akun pengguna yang dapat diakses oleh semua peran, termasuk admin dan member. Halaman ini menggunakan layout dua kolom: kolom kiri menampilkan menu navigasi pengaturan, sedangkan kolom kanan menampilkan konten pengaturan yang dipilih. Terdapat lima sub-halaman pengaturan yang dapat diakses melalui navigasi sidebar.
 
 **a. Profile Settings (Pengaturan Profil)**
 Sub-halaman ini memungkinkan pengguna memperbarui informasi identitas akun, yaitu nama lengkap dan alamat email. Terdapat validasi email dengan fitur *resend verification link* bagi pengguna yang belum memverifikasi alamat email. Tombol **Save** menyimpan perubahan dan menampilkan pesan konfirmasi "Saved" yang muncul sesaat setelah penyimpanan berhasil. Terdapat juga bagian **Delete Account** di bagian bawah yang memungkinkan pengguna menghapus akun secara permanen disertai konfirmasi kata sandi.
@@ -478,7 +537,10 @@ Sub-halaman ini memungkinkan pengguna memilih tema tampilan antarmuka aplikasi. 
 **d. Two-Factor Authentication (Autentikasi Dua Faktor)**
 Sub-halaman ini menyediakan pengaturan keamanan tambahan melalui mekanisme autentikasi dua faktor (*2FA*). Pengguna dapat mengaktifkan atau menonaktifkan fitur 2FA pada akun mereka. Ketika diaktifkan, sistem akan meminta kode verifikasi tambahan setiap kali pengguna melakukan *login* dari perangkat yang belum dikenal. Fitur ini meningkatkan keamanan akun secara signifikan, terutama untuk akun dengan peran admin atau *super-admin*.
 
-> **Gambar IV-22** Tampilan Halaman Pengaturan
+**e. Kartu Member (Khusus Member)**
+Sub-halaman ini secara eksklusif ditampilkan hanya untuk pengguna yang masuk sebagai member. Bagian ini memungkinkan member untuk melihat pratinjau kartu keanggotaan digital mereka, yang berisi nama, foto, ID member, dan kode QR yang digunakan untuk melakukan check-in di gym.
+
+> **Gambar IV-25** Tampilan Halaman Pengaturan
 
 ---
 
@@ -517,4 +579,4 @@ Berdasarkan hasil pengujian *black-box*, seluruh fungsi utama sistem telah berja
 
 ---
 
-*Catatan: Setiap referensi gambar (Gambar IV-1 hingga Gambar IV-22) perlu dilengkapi dengan tangkapan layar (*screenshot*) aktual dari sistem yang berjalan.*
+*Catatan: Setiap referensi gambar (Gambar IV-1 hingga Gambar IV-25) perlu dilengkapi dengan tangkapan layar (*screenshot*) aktual dari sistem yang berjalan.*

@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\Member;
 use App\Models\MembershipPlan;
+use App\Models\RenewalTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use Midtrans\Config;
+use Midtrans\Transaction as MidtransTransaction;
 
 class PaymentHistoryController extends Controller
 {
@@ -20,7 +23,7 @@ class PaymentHistoryController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Transaction::with(['member', 'membershipPlan', 'user'])
+        $query = Transaction::with(['member', 'membershipPlan', 'user', 'dailyVisitor'])
             ->orderBy('created_at', 'desc');
 
         // Search by member name, member code, or invoice
@@ -28,9 +31,13 @@ class PaymentHistoryController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('transaction_code', 'like', "%{$search}%")
+                  ->orWhere('customer_name', 'like', "%{$search}%")
                   ->orWhereHas('member', function ($q2) use ($search) {
                       $q2->where('name', 'like', "%{$search}%")
                          ->orWhere('member_code', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('dailyVisitor', function ($q3) use ($search) {
+                      $q3->where('visitor_name', 'like', "%{$search}%");
                   });
             });
         }
@@ -60,13 +67,30 @@ class PaymentHistoryController extends Controller
 
         $transactions = $query->paginate(15)
             ->through(function ($transaction) {
+                // Tentukan nama yang ditampilkan berdasarkan tipe transaksi
+                $displayName = match($transaction->type) {
+                    'daily_visitor' => $transaction->dailyVisitor?->visitor_name
+                        ?? $transaction->customer_name
+                        ?? 'Tamu',
+                    default => $transaction->member?->name
+                        ?? $transaction->customer_name
+                        ?? 'Tidak diketahui',
+                };
+
+                // Sub-info di bawah nama
+                $subInfo = match($transaction->type) {
+                    'daily_visitor' => $transaction->dailyVisitor?->visitor_type ?? '-',
+                    default => $transaction->member?->member_code ?? '-',
+                };
+
                 return [
                     'id'               => $transaction->id,
                     'invoice'          => $transaction->transaction_code,
-                    'member_name'      => $transaction->member->name ?? 'Guest',
-                    'member_code'      => $transaction->member->member_code ?? '-',
+                    'member_name'      => $displayName,
+                    'member_code'      => $subInfo,
                     'date'             => $transaction->created_at->isoFormat('DD MMM YYYY HH:mm'),
-                    'plan'             => $transaction->membershipPlan->name ?? '-',
+                    'plan'             => $transaction->membershipPlan?->name
+                        ?? ($transaction->type === 'daily_visitor' ? ($transaction->dailyVisitor?->visitor_type ?? '-') : '-'),
                     'type'             => $transaction->type,
                     'amount'           => $transaction->total_amount,
                     'amount_formatted' => 'Rp ' . number_format((float) $transaction->total_amount, 0, ',', '.'),
@@ -111,7 +135,7 @@ class PaymentHistoryController extends Controller
      */
     public function show($id)
     {
-        $transaction = Transaction::with(['member', 'membershipPlan', 'user'])
+        $transaction = Transaction::with(['member', 'membershipPlan', 'user', 'dailyVisitor'])
             ->findOrFail($id);
 
         return Inertia::render('Admin/PaymentHistory/Show', [
@@ -155,7 +179,7 @@ class PaymentHistoryController extends Controller
             'status' => 'required|in:pending,completed,failed,cancelled',
         ]);
 
-        $transaction = Transaction::with(['member', 'membershipPlan'])
+        $transaction = Transaction::with(['member', 'membershipPlan', 'dailyVisitor', 'renewalTransaction'])
             ->findOrFail($id);
 
         $newStatus   = $request->status;
@@ -166,30 +190,57 @@ class PaymentHistoryController extends Controller
 
         try {
             if ($newStatus === 'completed') {
-                // Aktifkan member saat transaksi dikonfirmasi berhasil
-                if ($transaction->member) {
-                    $duration    = $transaction->membershipPlan->duration_days ?? 30;
-                    $expiryDate  = now()->addDays($duration);
-
-                    $transaction->member->update([
-                        'status'             => 'active',
-                        'payment_status'     => 'paid',
-                        'join_date'          => $transaction->type === 'member_registration'
-                                                    ? now()
-                                                    : $transaction->member->join_date,
-                        'membership_expiry'  => $expiryDate,
-                        'membership_plan_id' => $transaction->membership_plan_id,
-                    ]);
-                }
-
                 $transaction->update([
-                    'status'           => $newStatus,
-                    'paid_at'          => now(),
+                    'status'  => $newStatus,
+                    'paid_at' => now(),
                     'gateway_response' => array_merge(
                         $transaction->gateway_response ?? [],
                         ['status_updated_by' => $updatedBy, 'previous_status' => $oldStatus]
                     ),
                 ]);
+
+                // Aktifkan sesuai tipe transaksi
+                switch ($transaction->type) {
+                    case 'member_registration':
+                        if ($transaction->member) {
+                            $duration   = $transaction->membershipPlan?->duration_days ?? 30;
+                            $expiryDate = now()->addDays($duration);
+                            $transaction->member->update([
+                                'status'             => 'active',
+                                'payment_status'     => 'paid',
+                                'join_date'          => now(),
+                                'membership_expiry'  => $expiryDate,
+                                'membership_plan_id' => $transaction->membership_plan_id,
+                            ]);
+                        }
+                        break;
+
+                    case 'member_renewal':
+                        if ($transaction->member) {
+                            $renewal = $transaction->renewalTransaction;
+                            if ($renewal) {
+                                $renewal->update(['status' => 'completed', 'paid_at' => now()]);
+                                $transaction->member->update([
+                                    'membership_expiry'  => $renewal->end_date,
+                                    'membership_plan_id' => $renewal->membership_plan_id ?? $transaction->member->membership_plan_id,
+                                    'status'             => 'active',
+                                ]);
+                            }
+                        }
+                        break;
+
+                    case 'daily_visitor':
+                        if ($transaction->dailyVisitor) {
+                            $transaction->dailyVisitor->update([
+                                'payment_status' => 'paid',
+                                'status'         => 'completed',
+                                'is_active'      => true,
+                                'active_until'   => now()->addHours(24),
+                            ]);
+                        }
+                        break;
+                }
+
             } elseif ($newStatus === 'pending') {
                 // Reset ke pending
                 if ($transaction->member && $transaction->member->status === 'active') {
@@ -255,6 +306,151 @@ class PaymentHistoryController extends Controller
         }
     }
 
+    /**
+     * Sinkronkan status transaksi Midtrans yang masih pending
+     * dengan mengecek langsung ke Midtrans API.
+     */
+    public function syncMidtrans($id)
+    {
+        $transaction = Transaction::with(['member', 'membershipPlan', 'dailyVisitor', 'renewalTransaction'])
+            ->findOrFail($id);
+
+        if ($transaction->status !== 'pending') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya transaksi Pending yang bisa disinkronkan.',
+            ], 422);
+        }
+
+        // Setup Midtrans config
+        Config::$serverKey    = config('services.midtrans.server_key');
+        Config::$clientKey    = config('services.midtrans.client_key');
+        Config::$isProduction = config('services.midtrans.is_production', false);
+        Config::$isSanitized  = true;
+        Config::$is3ds        = true;
+
+        if (!config('services.midtrans.is_production', false)) {
+            Config::$curlOptions = [
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYHOST => false,
+                CURLOPT_HTTPHEADER     => [],
+            ];
+        }
+
+        try {
+            $orderId = $transaction->gateway_order_id ?? $transaction->transaction_code;
+            $status  = MidtransTransaction::status($orderId);
+            $txStatus = $status->transaction_status ?? null;
+
+            Log::info('Admin sync Midtrans status:', [
+                'order_id'           => $orderId,
+                'midtrans_status'    => $txStatus,
+                'transaction_id'     => $transaction->id,
+            ]);
+
+            if (in_array($txStatus, ['settlement', 'capture'])) {
+                DB::beginTransaction();
+                try {
+                    // 1. Update transaksi utama
+                    $transaction->update([
+                        'status'                 => 'completed',
+                        'paid_at'                => now(),
+                        'gateway_transaction_id' => $status->transaction_id ?? null,
+                        'gateway_payment_type'   => $status->payment_type ?? null,
+                    ]);
+
+                    // 2. Update model terkait berdasarkan tipe
+                    switch ($transaction->type) {
+                        case 'member_registration':
+                            if ($transaction->member) {
+                                $duration   = $transaction->membershipPlan?->duration_days ?? 30;
+                                $transaction->member->update([
+                                    'status'             => 'active',
+                                    'payment_status'     => 'paid',
+                                    'join_date'          => now(),
+                                    'membership_expiry'  => now()->addDays($duration),
+                                    'membership_plan_id' => $transaction->membership_plan_id,
+                                ]);
+                            }
+                            break;
+
+                        case 'member_renewal':
+                            if ($transaction->renewalTransaction) {
+                                $renewal = $transaction->renewalTransaction;
+                                $renewal->update(['status' => 'completed', 'paid_at' => now()]);
+                                if ($transaction->member) {
+                                    $transaction->member->update([
+                                        'membership_expiry'  => $renewal->end_date,
+                                        'membership_plan_id' => $renewal->membership_plan_id ?? $transaction->member->membership_plan_id,
+                                        'status'             => 'active',
+                                    ]);
+                                }
+                                // Update invoice jika ada
+                                $invoice = \App\Models\Invoice::where('renewal_transaction_id', $renewal->id)->first();
+                                if ($invoice) {
+                                    $invoice->update(['status' => 'paid', 'paid_at' => now()]);
+                                }
+                            }
+                            break;
+
+                        case 'daily_visitor':
+                            if ($transaction->dailyVisitor) {
+                                $transaction->dailyVisitor->update([
+                                    'payment_status' => 'paid',
+                                    'status'         => 'completed',
+                                    'is_active'      => true,
+                                    'active_until'   => now()->addHours(24),
+                                ]);
+                            }
+                            break;
+                    }
+
+                    DB::commit();
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => '✅ Status berhasil disinkronkan ke Completed. Pembayaran dikonfirmasi oleh Midtrans.',
+                        'midtrans_status' => $txStatus,
+                    ]);
+
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    Log::error('Sync Midtrans DB error: ' . $e->getMessage());
+                    throw $e;
+                }
+
+            } elseif (in_array($txStatus, ['deny', 'expire', 'cancel', 'failure'])) {
+                $newStatus = match($txStatus) {
+                    'expire' => 'expired',
+                    'cancel' => 'cancelled',
+                    default  => 'failed',
+                };
+                $transaction->update(['status' => $newStatus]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => "Status diperbarui ke {$newStatus} sesuai Midtrans.",
+                    'midtrans_status' => $txStatus,
+                ]);
+
+            } else {
+                // Masih pending di Midtrans juga
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pembayaran belum dikonfirmasi oleh Midtrans (status: ' . ($txStatus ?? 'unknown') . '). Pastikan pembayaran sudah diselesaikan.',
+                    'midtrans_status' => $txStatus,
+                ]);
+            }
+
+        } catch (\Exception $e) {
+            Log::error('Sync Midtrans error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal terhubung ke Midtrans: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
     private function formatPaymentMethod($method)
     {
         return match($method) {
@@ -270,10 +466,10 @@ class PaymentHistoryController extends Controller
     {
         return match($status) {
             'completed' => ['label' => 'Success', 'class' => 'bg-green-100 text-green-800'],
-            'pending' => ['label' => 'Pending', 'class' => 'bg-yellow-100 text-yellow-800'],
-            'failed' => ['label' => 'Failed', 'class' => 'bg-red-100 text-red-800'],
+            'pending'   => ['label' => 'Pending', 'class' => 'bg-yellow-100 text-yellow-800'],
+            'failed'    => ['label' => 'Failed',  'class' => 'bg-red-100 text-red-800'],
             'cancelled' => ['label' => 'Cancelled', 'class' => 'bg-gray-100 text-gray-800'],
-            default => ['label' => $status, 'class' => 'bg-gray-100 text-gray-800'],
+            default     => ['label' => $status, 'class' => 'bg-gray-100 text-gray-800'],
         };
     }
 }

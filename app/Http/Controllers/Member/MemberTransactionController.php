@@ -15,7 +15,7 @@ class MemberTransactionController extends Controller
      */
     public function index(Request $request)
     {
-        $user = auth()->user();
+        $user   = auth()->user();
         $member = $user->member;
 
         if (!$member) {
@@ -23,187 +23,68 @@ class MemberTransactionController extends Controller
                 ->with('error', 'Member data not found');
         }
 
-        // Filter parameters
-        $startDate = $request->get('start_date') 
-            ? Carbon::parse($request->start_date)->startOfDay() 
-            : Carbon::now()->subMonths(3)->startOfDay();
-        
-        $endDate = $request->get('end_date') 
-            ? Carbon::parse($request->end_date)->endOfDay() 
-            : Carbon::now()->endOfDay();
-        
-        $type = $request->get('type', 'all');
-        $search = $request->get('search', '');
+        // Filter: status
+        $status = $request->get('status') ?? 'all';
 
-        // Query transaksi member
+        // Filter: periode (preset) — fallback ke 'all' jika null
+        $period = $request->get('period') ?? 'all';
+        [$startDate, $endDate] = $this->resolvePeriod($period);
+
+        // Query
         $query = Transaction::where('member_id', $member->id)
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->when($startDate, fn($q) => $q->where('created_at', '>=', $startDate))
+            ->when($endDate,   fn($q) => $q->where('created_at', '<=', $endDate))
             ->orderBy('created_at', 'desc');
 
-        // Filter by type
-        if ($type !== 'all') {
-            $query->where('type', $type);
+        if ($status !== 'all') {
+            $query->where('status', $status);
         }
 
-        // Search by transaction code
-        if ($search) {
-            $query->where('transaction_code', 'like', "%{$search}%");
-        }
-
-        $transactions = $query->paginate(10)
+        $transactions = $query->paginate(15)
             ->through(function ($transaction) {
                 return [
-                    'id' => $transaction->id,
-                    'code' => $transaction->transaction_code,
-                    'type' => $transaction->type,
-                    'type_label' => $this->formatType($transaction->type),
-                    'amount' => $transaction->total_amount,
-                    'amount_formatted' => 'Rp ' . number_format($transaction->total_amount, 0, ',', '.'),
-                    'payment_method' => $this->formatPaymentMethod($transaction->payment_method),
-                    'status' => $transaction->status,
-                    'status_badge' => $this->getStatusBadge($transaction->status),
-                    'date' => $transaction->created_at->isoFormat('DD MMM YYYY'),
-                    'time' => $transaction->created_at->isoFormat('HH:mm'),
-                    'datetime' => $transaction->created_at->isoFormat('DD MMM YYYY HH:mm'),
+                    'id'                 => $transaction->id,
+                    'code'               => $transaction->transaction_code,
+                    'type'               => $transaction->type,
+                    'type_label'         => $this->formatType($transaction->type),
+                    'amount'             => $transaction->total_amount,
+                    'amount_formatted'   => 'Rp ' . number_format($transaction->total_amount, 0, ',', '.'),
+                    'payment_method'     => $this->formatPaymentMethod($transaction->payment_method),
                     'payment_method_raw' => $transaction->payment_method,
-                    'snap_token' => $transaction->snap_token,
+                    'status'             => $transaction->status,
+                    'status_badge'       => $this->getStatusBadge($transaction->status),
+                    'date'               => $transaction->created_at->isoFormat('DD MMM YYYY'),
+                    'time'               => $transaction->created_at->isoFormat('HH:mm'),
+                    'datetime'           => $transaction->created_at->isoFormat('DD MMM YYYY HH:mm'),
+                    'snap_token'         => $transaction->snap_token,
                 ];
             });
 
         // Ringkasan
         $summary = [
-            'total_transactions' => Transaction::where('member_id', $member->id)->count(),
-            'total_spent' => Transaction::where('member_id', $member->id)
-                ->where('status', 'completed')
-                ->sum('total_amount'),
+            'total_transactions'  => Transaction::where('member_id', $member->id)->count(),
+            'total_spent'         => Transaction::where('member_id', $member->id)->where('status', 'completed')->sum('total_amount'),
             'total_spent_formatted' => 'Rp ' . number_format(
-                Transaction::where('member_id', $member->id)
-                    ->where('status', 'completed')
-                    ->sum('total_amount'), 
+                Transaction::where('member_id', $member->id)->where('status', 'completed')->sum('total_amount'),
                 0, ',', '.'
             ),
-            'last_transaction' => Transaction::where('member_id', $member->id)
-                ->latest()
-                ->first()?->created_at->isoFormat('DD MMM YYYY'),
+            'last_transaction'    => Transaction::where('member_id', $member->id)
+                ->latest()->first()?->created_at->isoFormat('DD MMM YYYY'),
         ];
 
         return Inertia::render('Member/Transactions', [
-            'member' => [
-                'name' => $member->name,
+            'member'       => [
+                'name'        => $member->name,
                 'member_code' => $member->member_code,
-                'photo_url' => $member->photo_url,
+                'photo_url'   => $member->photo_url,
             ],
             'transactions' => $transactions,
-            'summary' => $summary,
-            'filters' => [
-                'start_date' => $startDate->format('Y-m-d'),
-                'end_date' => $endDate->format('Y-m-d'),
-                'type' => $type,
-                'search' => $search,
+            'summary'      => $summary,
+            'filters'      => [
+                'status' => $status,
+                'period' => $period,
             ],
         ]);
-    }
-
-    /**
-     * Tampilkan detail transaksi
-     */
-    public function show($id)
-    {
-        $user = auth()->user();
-        $member = $user->member;
-
-        $transaction = Transaction::with(['member', 'membershipPlan'])
-            ->where('member_id', $member->id)
-            ->where('id', $id)
-            ->firstOrFail();
-
-        $detail = [
-            'id' => $transaction->id,
-            'code' => $transaction->transaction_code,
-            'type' => $transaction->type,
-            'type_label' => $this->formatType($transaction->type),
-            'amount' => $transaction->total_amount,
-            'amount_formatted' => 'Rp ' . number_format($transaction->total_amount, 0, ',', '.'),
-            'payment_method' => $this->formatPaymentMethod($transaction->payment_method),
-            'status' => $transaction->status,
-            'status_badge' => $this->getStatusBadge($transaction->status),
-            'date' => $transaction->created_at->isoFormat('DD MMMM YYYY'),
-            'time' => $transaction->created_at->isoFormat('HH:mm'),
-            'datetime' => $transaction->created_at->isoFormat('DD MMMM YYYY HH:mm'),
-            'payment_method_raw' => $transaction->payment_method,
-            'plan' => $transaction->membershipPlan ? [
-                'name' => $transaction->membershipPlan->name,
-                'price' => $transaction->membershipPlan->price,
-                'duration' => $transaction->membershipPlan->duration_days . ' hari',
-            ] : null,
-            'metadata' => $transaction->metadata,
-            'member' => [
-                'name' => $transaction->member->name,
-                'code' => $transaction->member->member_code,
-                'email' => $transaction->member->email,
-                'phone' => $transaction->member->phone,
-            ],
-        ];
-
-        return Inertia::render('Member/TransactionDetail', [
-            'transaction' => $detail,
-        ]);
-    }
-
-    /**
-     * Download invoice PDF
-     */
-    public function download($id)
-    {
-        $user = auth()->user();
-        $member = $user->member;
-
-        $transaction = Transaction::with(['member', 'membershipPlan'])
-            ->where('member_id', $member->id)
-            ->where('id', $id)
-            ->firstOrFail();
-
-        // Generate PDF (akan diimplementasikan nanti)
-        // $pdf = Pdf::loadView('exports.invoice', ['transaction' => $transaction]);
-        
-        // return $pdf->download('invoice-' . $transaction->transaction_code . '.pdf');
-        
-        return response()->json([
-            'success' => true,
-            'message' => 'Download feature coming soon',
-        ]);
-    }
-
-    private function formatType($type)
-    {
-        return match($type) {
-            'member_registration' => 'Registrasi',
-            'member_renewal' => 'Perpanjangan',
-            'daily_visitor' => 'Visitor',
-            default => $type,
-        };
-    }
-
-    private function formatPaymentMethod($method)
-    {
-        return match($method) {
-            'midtrans' => 'Online',
-            'cash' => 'Cash',
-            'transfer' => 'Transfer',
-            'qris' => 'QRIS',
-            default => $method ?? 'Cash',
-        };
-    }
-
-    private function getStatusBadge($status)
-    {
-        return match($status) {
-            'completed' => ['label' => 'Completed', 'class' => 'bg-green-100 text-green-800'],
-            'pending' => ['label' => 'Pending', 'class' => 'bg-yellow-100 text-yellow-800'],
-            'failed' => ['label' => 'Failed', 'class' => 'bg-red-100 text-red-800'],
-            'expired' => ['label' => 'Expired', 'class' => 'bg-gray-100 text-gray-800'],
-            default => ['label' => $status, 'class' => 'bg-gray-100 text-gray-800'],
-        };
     }
 
     /**
@@ -211,7 +92,7 @@ class MemberTransactionController extends Controller
      */
     public function cancel(Transaction $transaction)
     {
-        $user = auth()->user();
+        $user   = auth()->user();
         $member = $user->member;
 
         if (!$member || $transaction->member_id !== $member->id) {
@@ -224,10 +105,8 @@ class MemberTransactionController extends Controller
 
         \DB::beginTransaction();
         try {
-            // Update status transaksi
             $transaction->update(['status' => 'cancelled']);
 
-            // Jika tipe perpanjangan, batalkan RenewalTransaction terkait
             if ($transaction->type === 'member_renewal') {
                 $renewal = $transaction->renewalTransaction;
                 if ($renewal) {
@@ -239,8 +118,108 @@ class MemberTransactionController extends Controller
             return back()->with('success', 'Transaksi berhasil dibatalkan.');
         } catch (\Exception $e) {
             \DB::rollBack();
-            \Illuminate\Support\Facades\Log::error('Cancel transaction by member error: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Cancel transaction error: ' . $e->getMessage());
             return back()->with('error', 'Gagal membatalkan transaksi: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Hapus transaksi (bulk atau single) — hanya non-completed/non-pending
+     */
+    public function bulkDelete(Request $request)
+    {
+        $request->validate([
+            'ids'   => 'required|array|min:1',
+            'ids.*' => 'integer|exists:transactions,id',
+        ]);
+
+        $user   = auth()->user();
+        $member = $user->member;
+
+        if (!$member) {
+            return back()->withErrors(['ids' => 'Member data not found.']);
+        }
+
+        // Pastikan semua transaksi milik member ini dan status bukan completed/pending
+        $transactions = Transaction::whereIn('id', $request->ids)
+            ->where('member_id', $member->id)
+            ->whereNotIn('status', ['completed', 'pending'])
+            ->get();
+
+        if ($transactions->count() !== count($request->ids)) {
+            return back()->withErrors([
+                'ids' => 'Beberapa transaksi tidak dapat dihapus (bukan milik Anda, masih pending, atau sudah selesai).',
+            ]);
+        }
+
+        $transactions->each->delete();
+
+        return back()->with('success', $transactions->count() . ' transaksi berhasil dihapus.');
+    }
+
+    /**
+     * Download invoice
+     */
+    public function download($id)
+    {
+        $user   = auth()->user();
+        $member = $user->member;
+
+        $transaction = Transaction::with(['member', 'membershipPlan'])
+            ->where('member_id', $member->id)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Download feature coming soon',
+        ]);
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+
+    private function resolvePeriod(?string $period): array
+    {
+        return match ($period) {
+            'today'      => [Carbon::today()->startOfDay(), Carbon::today()->endOfDay()],
+            'this_week'  => [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()],
+            'last_week'  => [Carbon::now()->subWeek()->startOfWeek(), Carbon::now()->subWeek()->endOfWeek()],
+            'this_month' => [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()],
+            'last_month' => [Carbon::now()->subMonth()->startOfMonth(), Carbon::now()->subMonth()->endOfMonth()],
+            default      => [null, null], // 'all'
+        };
+    }
+
+    private function formatType($type)
+    {
+        return match ($type) {
+            'member_registration' => 'Registrasi',
+            'member_renewal'      => 'Perpanjangan',
+            'daily_visitor'       => 'Visitor',
+            default               => $type,
+        };
+    }
+
+    private function formatPaymentMethod($method)
+    {
+        return match ($method) {
+            'midtrans' => 'Online',
+            'cash'     => 'Cash',
+            'transfer' => 'Transfer',
+            'qris'     => 'QRIS',
+            default    => $method ?? 'Cash',
+        };
+    }
+
+    private function getStatusBadge($status)
+    {
+        return match ($status) {
+            'completed'  => ['label' => 'Completed',  'class' => 'bg-green-100 text-green-800'],
+            'pending'    => ['label' => 'Pending',     'class' => 'bg-yellow-100 text-yellow-800'],
+            'failed'     => ['label' => 'Failed',      'class' => 'bg-red-100 text-red-800'],
+            'expired'    => ['label' => 'Expired',     'class' => 'bg-gray-100 text-gray-800'],
+            'cancelled'  => ['label' => 'Dibatalkan',  'class' => 'bg-slate-100 text-slate-800'],
+            default      => ['label' => $status,       'class' => 'bg-gray-100 text-gray-800'],
+        };
     }
 }

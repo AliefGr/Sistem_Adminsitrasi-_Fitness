@@ -33,8 +33,7 @@ interface MemberLayoutProps {
 
 const navigation = [
     { name: 'Dashboard', href: '/member/dashboard', icon: Home },
-    { name: 'Profile Saya', href: '/member/profile', icon: User },
-    { name: 'Membership Saya', href: '/member/membership', icon: CreditCard },
+    { name: 'Pengaturan', href: '/settings', icon: User },
     { name: 'Riwayat Transaksi', href: '/member/transactions', icon: History },
     { name: 'Riwayat Check-in', href: '/member/checkins', icon: Calendar },
     { name: 'Perpanjangan', href: '/member/renew', icon: RefreshCw },
@@ -183,25 +182,25 @@ export default function MemberLayout({
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem asChild>
                                         <Link
-                                            href="/member/profile"
+                                            href="/settings"
                                             className="cursor-pointer"
                                         >
                                             <User className="mr-2 h-4 w-4" />
-                                            Profile
+                                            Pengaturan
                                         </Link>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem asChild>
                                         <Link
-                                            href="/member/membership"
+                                            href="/member/renew"
                                             className="cursor-pointer"
                                         >
                                             <CreditCard className="mr-2 h-4 w-4" />
-                                            Membership
+                                            Perpanjangan
                                         </Link>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem asChild>
                                         <Link
-                                            href="/member/download-card"
+                                            href="/settings/member-card/download"
                                             className="cursor-pointer"
                                         >
                                             <Download className="mr-2 h-4 w-4" />

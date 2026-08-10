@@ -9,7 +9,7 @@ const Hero: React.FC = () => {
     const { auth } = usePage<SharedData>().props;
     const headline1 = 'PUSH BEYOND';
     const headline2 = 'LIMITS.';
-    const description = 'Transform your body and mind with expert coaching, brutal training, and a community built to forge champions. This is where weakness dies.';
+    const description = 'Setiap latihan adalah langkah menuju tubuh yang lebih kuat, kesehatan yang lebih baik, dan rasa percaya diri yang lebih tinggi. Mulailah hari ini dan jadilah versi terbaik dari dirimu.';
 
     return (
         <section className="relative w-full min-h-screen flex flex-col justify-center items-center pt-24 pb-32 md:pb-36 overflow-hidden bg-[#010104]">
@@ -121,7 +121,7 @@ const Hero: React.FC = () => {
             </Wrapper>
 
             {/* Stats Overlay at Bottom of Hero (Layout matches code.html exactly: left-aligned absolute container) */}
-            <motion.div
+            {/* <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.8 }}
@@ -139,7 +139,7 @@ const Hero: React.FC = () => {
                         </div>
                     ))}
                 </Wrapper>
-            </motion.div>
+            </motion.div> */}
         </section>
     );
 };

@@ -29,7 +29,7 @@ class MemberProfileController extends Controller
                 ->with('error', 'Member data not found');
         }
 
-        return Inertia::render('Member/Profile', [
+        return Inertia::render('Member/Settings', [
             'member' => [
                 'id' => $member->id,
                 'name' => $member->name,

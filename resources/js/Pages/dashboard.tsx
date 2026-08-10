@@ -101,7 +101,7 @@ export default function Dashboard({
                                         <div>
                                             <p className="text-sm font-medium text-gray-500">Revenue Today</p>
                                             <p className="text-2xl font-bold">
-                                                Rp {stats.revenue?.today?.toLocaleString() || '0'}
+                                                Rp {Number(stats.revenue?.today ?? 0).toLocaleString('id-ID') || '0'}
                                             </p>
                                             <p className="mt-1 text-xs text-green-600">
                                                 ↑ {stats.revenue?.growth || 0}% from last month
@@ -112,9 +112,9 @@ export default function Dashboard({
                                         </div>
                                     </div>
                                     <div className="mt-4 flex gap-2 text-xs text-gray-500">
-                                        <span>Month: Rp {stats.revenue?.month?.toLocaleString()}</span>
+                                        <span>Month: Rp {Number(stats.revenue?.month ?? 0).toLocaleString('id-ID')}</span>
                                         <span>•</span>
-                                        <span>Year: Rp {stats.revenue?.year?.toLocaleString()}</span>
+                                        <span>Year: Rp {Number(stats.revenue?.year ?? 0).toLocaleString('id-ID')}</span>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -188,7 +188,7 @@ export default function Dashboard({
                                                 <CartesianGrid strokeDasharray="3 3" />
                                                 <XAxis dataKey="month" />
                                                 <YAxis />
-                                                <Tooltip formatter={(value) => `Rp ${value.toLocaleString()}`} />
+                                                <Tooltip formatter={(value) => `Rp ${Number(value).toLocaleString('id-ID')}`} />
                                                 <Legend />
                                                 <Line
                                                     type="monotone"
@@ -360,7 +360,7 @@ export default function Dashboard({
                                                 </p>
                                             </div>
                                             <p className="font-semibold">
-                                                Rp {transaction.total_amount?.toLocaleString()}
+                                                Rp {Number(transaction.total_amount ?? 0).toLocaleString('id-ID')}
                                             </p>
                                         </div>
                                     ))}

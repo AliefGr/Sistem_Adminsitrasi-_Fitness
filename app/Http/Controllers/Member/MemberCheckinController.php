@@ -41,29 +41,13 @@ class MemberCheckinController extends Controller
         }
 
         $checkins = $query->orderBy('created_at', 'desc')
-            ->get()
-            ->map(function ($checkin) {
-                $checkoutTime = $checkin->check_out_time 
-                    ? Carbon::parse($checkin->check_out_time) 
-                    : null;
-                
-                $duration = null;
-                if ($checkoutTime) {
-                    $durationMinutes = $checkoutTime->diffInMinutes(Carbon::parse($checkin->check_in_time));
-                    $hours = floor($durationMinutes / 60);
-                    $minutes = $durationMinutes % 60;
-                    $duration = $hours > 0 ? "{$hours} jam {$minutes} menit" : "{$minutes} menit";
-                }
-
+            ->paginate(15)
+            ->through(function ($checkin) {
                 return [
                     'id' => $checkin->id,
                     'date' => $checkin->created_at->isoFormat('DD MMMM YYYY'),
                     'day' => $checkin->created_at->isoFormat('dddd'),
                     'check_in_time' => $checkin->created_at->isoFormat('HH:mm'),
-                    'check_out_time' => $checkoutTime?->isoFormat('HH:mm'),
-                    'duration' => $duration,
-                    'duration_minutes' => $durationMinutes ?? 0,
-                    'status' => $checkoutTime ? 'completed' : 'active',
                 ];
             });
 
@@ -121,19 +105,19 @@ class MemberCheckinController extends Controller
             ->toArray();
 
         $months = [
-            ['value' => 'all', 'label' => 'All Months'],
-            ['value' => 1, 'label' => 'January'],
-            ['value' => 2, 'label' => 'February'],
-            ['value' => 3, 'label' => 'March'],
-            ['value' => 4, 'label' => 'April'],
-            ['value' => 5, 'label' => 'May'],
-            ['value' => 6, 'label' => 'June'],
-            ['value' => 7, 'label' => 'July'],
-            ['value' => 8, 'label' => 'August'],
-            ['value' => 9, 'label' => 'September'],
-            ['value' => 10, 'label' => 'October'],
+            ['value' => 'all', 'label' => 'Semua Bulan'],
+            ['value' => 1,  'label' => 'Januari'],
+            ['value' => 2,  'label' => 'Februari'],
+            ['value' => 3,  'label' => 'Maret'],
+            ['value' => 4,  'label' => 'April'],
+            ['value' => 5,  'label' => 'Mei'],
+            ['value' => 6,  'label' => 'Juni'],
+            ['value' => 7,  'label' => 'Juli'],
+            ['value' => 8,  'label' => 'Agustus'],
+            ['value' => 9,  'label' => 'September'],
+            ['value' => 10, 'label' => 'Oktober'],
             ['value' => 11, 'label' => 'November'],
-            ['value' => 12, 'label' => 'December'],
+            ['value' => 12, 'label' => 'Desember'],
         ];
 
         return Inertia::render('Member/Checkins', [
@@ -144,17 +128,12 @@ class MemberCheckinController extends Controller
             ],
             'checkins' => $checkins,
             'summary' => [
-                'total_checkins' => $totalCheckins,
+                'total_checkins'      => $totalCheckins,
                 'checkins_this_month' => $checkinsThisMonth,
-                'last_checkin' => $lastCheckin?->created_at->isoFormat('DD MMMM YYYY, HH:mm'),
-                'total_hours' => $totalHours,
-                'total_minutes' => $remainingMinutes,
-                'total_hours_formatted' => $totalHours > 0 
-                    ? "{$totalHours} jam {$remainingMinutes} menit" 
-                    : "{$totalMinutes} menit",
-                'avg_duration' => $avgHours > 0 
-                    ? "{$avgHours} jam {$avgRemainingMinutes} menit" 
-                    : "{$avgMinutes} menit",
+                'checkins_this_year'  => MemberCheckin::where('member_id', $member->id)
+                    ->whereYear('created_at', Carbon::now()->year)
+                    ->count(),
+                'last_checkin'        => $lastCheckin?->created_at->isoFormat('DD MMMM YYYY, HH:mm'),
             ],
             'chartData' => $chartData,
             'filters' => [

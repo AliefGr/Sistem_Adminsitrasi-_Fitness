@@ -10,23 +10,18 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { BRAND } from '@/lib/brand';
 import { useForm } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Calendar, CheckCircle, Crown, DollarSign, Printer, School, User, Users } from 'lucide-react';
+import { Banknote, CheckCircle, CreditCard, Crown, Loader2, Printer, School, User, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { route } from 'ziggy-js';
+
+const fmt = (n: number | string) => 'Rp ' + Number(n ?? 0).toLocaleString('id-ID');
 
 interface DailyPlan {
     id: number;
@@ -141,7 +136,7 @@ export default function DailyVisitorTab({
                         name: submittedName,
                         type: submittedPlan?.name ?? 'Visitor',
                         price: submittedPlan
-                            ? `Rp ${submittedPlan.price.toLocaleString('id-ID')}`
+                            ? fmt(submittedPlan.price)
                             : '-',
                         receiptNumber: generatedReceipt,
                     });
@@ -156,9 +151,9 @@ export default function DailyVisitorTab({
             onError: (errors) =>
                 toast.error(
                     'Proses gagal: ' +
-                        (errors.visitor_name?.[0] ||
-                            errors.visitor_type_id?.[0] ||
-                            'Terjadi kesalahan'),
+                    (errors.visitor_name?.[0] ||
+                        errors.visitor_type_id?.[0] ||
+                        'Terjadi kesalahan'),
                 ),
         });
     };
@@ -206,99 +201,99 @@ export default function DailyVisitorTab({
         dailyPlans.find((p) => p.id.toString() === data.visitor_type_id) ||
         (dailyPlans.length > 0 ? dailyPlans[0] : null);
 
+    const paymentMethods = [
+        { value: 'cash', label: 'Cash', desc: 'Bayar tunai', icon: Banknote },
+        { value: 'midtrans', label: 'Online', desc: 'Kartu/E-Wallet/VA', icon: CreditCard },
+    ];
+
     return (
-        <form onSubmit={handleSubmit} className="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
-            {/* Brand Header — konsisten dengan tab lain */}
+        <div className="mx-auto flex h-full max-w-6xl flex-1 flex-col gap-4 p-4">
+            {/* Header */}
             <motion.div
-                initial={{ opacity: 0, y: -20 }}
+                initial={{ opacity: 0, y: -12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="rounded-xl border bg-card px-5 py-4"
-                
+                className="flex items-center justify-between rounded-xl border bg-card px-5 py-3.5"
             >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-100">
-                            <Users className="h-5 w-5 text-orange-500" />
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-bold">
-                                Pengunjung Harian
-                            </h1>
-                            <p className="text-sm text-muted-foreground">
-                                Bandy Gym · Registrasi daily visitor &
-                                pembayaran
-                            </p>
-                        </div>
+                <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-100">
+                        <Users className="h-5 w-5 text-orange-500" />
                     </div>
-                    <div className="text-center">
-                        <div className="text-xl font-bold">
-                            {summary.total ?? summary.total_visitors ?? 0}
-                        </div>
-                        <div className="text-sm text-muted-foreground">Hari Ini</div>
+                    <div>
+                        <h1 className="text-lg font-bold leading-tight">
+                            Pengunjung Harian
+                        </h1>
+                        <p className="text-xs text-muted-foreground">
+                            Bandy Gym · Registrasi daily visitor & pembayaran
+                        </p>
                     </div>
+                </div>
+                <div className="text-center">
+                    <div className="text-lg font-bold">
+                        {summary.total ?? summary.total_visitors ?? 0}
+                    </div>
+                    <div className="text-xs text-muted-foreground">Hari Ini</div>
                 </div>
             </motion.div>
 
             {/* Flash messages */}
             {flash.success && (
-                <div className="rounded-lg border border-orange-400 bg-orange-50 px-4 py-3 text-orange-800">
-                    <strong>✓ {flash.success}</strong>
+                <div className="rounded-lg border border-orange-300 bg-orange-50 px-4 py-2.5 text-sm text-orange-800">
+                    <strong>{flash.success}</strong>
                     {flash.receipt_number && (
-                        <p className="mt-1">
-                            Receipt: <strong>{flash.receipt_number}</strong>
-                        </p>
+                        <span className="ml-2 font-mono text-xs">
+                            {flash.receipt_number}
+                        </span>
                     )}
                     {flash.amount && (
-                        <p>Harga: Rp {flash.amount.toLocaleString('id-ID')}</p>
+                        <span className="ml-2">
+                            · {fmt(flash.amount)}
+                        </span>
                     )}
                 </div>
             )}
             {flash.error && (
-                <div className="rounded-lg border border-red-400 bg-red-50 px-4 py-3 text-red-700">
+                <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-sm text-red-700">
                     {flash.error}
                 </div>
             )}
 
-            {/* ✅ Success banner — muncul 5 detik setelah registrasi berhasil */}
+            {/* Success banner */}
             <AnimatePresence>
                 {lastSuccess && (
                     <motion.div
-                        initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                        initial={{ opacity: 0, y: -10, scale: 0.97 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                        transition={{ duration: 0.3 }}
-                        className="flex items-center gap-4 rounded-lg border-2 px-5 py-4"
+                        exit={{ opacity: 0, y: -10, scale: 0.97 }}
+                        transition={{ duration: 0.25 }}
+                        className="flex items-center gap-3 rounded-xl border-2 px-4 py-3"
                         style={{
                             borderColor: BRAND.primary,
-                            backgroundColor: `${BRAND.primary}15`,
+                            backgroundColor: `${BRAND.primary}12`,
                         }}
                     >
-                        <div
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100"
-                        >
-                            <CheckCircle className="h-6 w-6 text-emerald-600" />
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100">
+                            <CheckCircle className="h-5 w-5 text-emerald-600" />
                         </div>
-                        <div className="flex-1">
-                            <p className="font-semibold">
-                                ✅ {lastSuccess.name} berhasil bayar!
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold">
+                                {lastSuccess.name} berhasil bayar
                             </p>
-                            <p className="text-sm text-gray-600">
-                                {lastSuccess.type} Pass · {lastSuccess.price}
-                            </p>
-                            <p className="mt-1 font-mono text-xs text-gray-500">
-                                🧭 {lastSuccess.receiptNumber}
+                            <p className="text-xs text-muted-foreground">
+                                {lastSuccess.type} Pass · {lastSuccess.price} ·{' '}
+                                <span className="font-mono">{lastSuccess.receiptNumber}</span>
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <button
+                        <div className="flex shrink-0 items-center gap-2">
+                            <Button
                                 type="button"
+                                size="sm"
+                                variant="outline"
                                 onClick={() => handlePrintStruk(lastSuccess)}
-                                className="flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm font-medium hover:bg-white/50"
-                                title="Cetak struk"
+                                className="gap-1"
                             >
-                                <Printer className="h-4 w-4" />
+                                <Printer className="h-3.5 w-3.5" />
                                 Cetak
-                            </button>
+                            </Button>
                             <button
                                 type="button"
                                 onClick={() => setLastSuccess(null)}
@@ -311,360 +306,301 @@ export default function DailyVisitorTab({
                 )}
             </AnimatePresence>
 
-            {/* Visitor Information */}
-            <Card>
-                <CardHeader>
-                    <div className="flex items-center gap-3">
-                        <div
-                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
-                        >
-                            <Users className="h-4.5 w-4.5 text-orange-500" />
-                        </div>
-                        <div>
-                            <CardTitle>Informasi Pengunjung</CardTitle>
-                            <CardDescription>
-                                Input data pengunjung harian
-                            </CardDescription>
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="visitorName">Nama Pengunjung *</Label>
-                        <Input
-                            id="visitorName"
-                            ref={nameInputRef}
-                            autoFocus
-                            value={data.visitor_name}
-                            onChange={(e) =>
-                                setData('visitor_name', e.target.value)
-                            }
-                            placeholder="Nama lengkap pengunjung..."
-                            className={
-                                errors.visitor_name ? 'border-red-500' : ''
-                            }
-                        />
-                        {errors.visitor_name && (
-                            <p className="text-sm text-red-600">
-                                {errors.visitor_name}
-                            </p>
-                        )}
-                    </div>
+            <form onSubmit={handleSubmit} className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-3">
+                {/* ================= LEFT: visitor + type ================= */}
+                <div className="space-y-4 lg:col-span-2">
+                    <Card>
+                        <CardContent className="space-y-4 p-5">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="visitorName">Nama Pengunjung *</Label>
+                                <Input
+                                    id="visitorName"
+                                    ref={nameInputRef}
+                                    autoFocus
+                                    value={data.visitor_name}
+                                    onChange={(e) =>
+                                        setData('visitor_name', e.target.value)
+                                    }
+                                    placeholder="Nama lengkap pengunjung..."
+                                    className={errors.visitor_name ? 'border-red-500' : ''}
+                                />
+                                {errors.visitor_name && (
+                                    <p className="text-xs text-red-600">
+                                        {errors.visitor_name}
+                                    </p>
+                                )}
+                            </div>
 
-                    <div className="space-y-3">
-                        <Label>Tipe Pengunjung *</Label>
-                        {dailyPlans.length === 0 ? (
-                            <p className="text-sm text-yellow-600">
-                                Data harga belum tersedia. Silakan hubungi
-                                admin.
-                            </p>
-                        ) : (
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                                {dailyPlans.map((plan) => {
-                                    const Icon = getIcon(plan.name);
-                                    const isSelected =
-                                        data.visitor_type_id ===
-                                        plan.id.toString();
-                                    return (
-                                        <div
-                                            key={plan.id}
-                                            className="cursor-pointer rounded-lg border-2 p-4 transition-all hover:border-gray-300"
-                                            style={
-                                                isSelected
-                                                    ? {
-                                                          borderColor:
-                                                              BRAND.primary,
-                                                          backgroundColor: `${BRAND.primary}12`,
-                                                      }
-                                                    : {
-                                                          borderColor:
-                                                              'transparent',
-                                                      }
-                                            }
-                                            onClick={() =>
-                                                setData(
-                                                    'visitor_type_id',
-                                                    plan.id.toString(),
-                                                )
-                                            }
-                                        >
-                                            <div className="mb-2 flex items-center gap-2">
-                                                <div
-                                                    className="rounded-md p-1.5"
+                            <div className="space-y-2">
+                                <Label>Tipe Pengunjung *</Label>
+                                {dailyPlans.length === 0 ? (
+                                    <p className="text-sm text-yellow-600">
+                                        Data harga belum tersedia. Silakan hubungi admin.
+                                    </p>
+                                ) : (
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                        {dailyPlans.map((plan) => {
+                                            const Icon = getIcon(plan.name);
+                                            const isSelected =
+                                                data.visitor_type_id === plan.id.toString();
+                                            return (
+                                                <button
+                                                    type="button"
+                                                    key={plan.id}
+                                                    onClick={() =>
+                                                        setData('visitor_type_id', plan.id.toString())
+                                                    }
+                                                    className="rounded-lg border-2 p-3 text-left transition-all hover:shadow-sm"
                                                     style={
                                                         isSelected
                                                             ? {
-                                                                  backgroundColor:
-                                                                      BRAND.primary,
-                                                              }
-                                                            : {
-                                                                  backgroundColor:
-                                                                      '#f3f4f6',
-                                                              }
+                                                                borderColor: BRAND.primary,
+                                                                backgroundColor: `${BRAND.primary}12`,
+                                                            }
+                                                            : { borderColor: '#e5e7eb' }
                                                     }
                                                 >
-                                                    <Icon
-                                                        className="h-4 w-4"
-                                                        style={
-                                                            isSelected
-                                                                ? {
-                                                                      color: 'white',
-                                                                  }
-                                                                : {
-                                                                      color: '#6b7280',
-                                                                  }
-                                                        }
-                                                    />
-                                                </div>
-                                                <span className="font-semibold">
-                                                    {plan.name}
-                                                </span>
-                                            </div>
-                                            <p className="mb-1 text-2xl font-bold">
-                                                Rp{' '}
-                                                {plan.price.toLocaleString(
-                                                    'id-ID',
-                                                )}
-                                            </p>
-                                            <p className="text-sm text-gray-500">
-                                                {plan.features ||
-                                                    'Daily pass 1 hari'}
-                                            </p>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                        {errors.visitor_type_id && (
-                            <p className="text-sm text-red-600">
-                                {errors.visitor_type_id}
-                            </p>
-                        )}
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* Payment */}
-            <Card>
-                <CardHeader>
-                    <div className="flex items-center gap-3">
-                        <div
-                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
-                        >
-                            <DollarSign className="h-4.5 w-4.5 text-orange-500" />
-                        </div>
-                        <div>
-                            <CardTitle>Detail Pembayaran</CardTitle>
-                            {selectedPlan && (
-                                <CardDescription>
-                                    Total: Rp{' '}
-                                    {selectedPlan.price.toLocaleString('id-ID')}
-                                </CardDescription>
-                            )}
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {selectedPlan && (
-                        <div
-                            className="rounded-lg border p-4 text-center"
-                            style={{
-                                borderColor: BRAND.primary,
-                                backgroundColor: `${BRAND.primary}12`,
-                            }}
-                        >
-                            <p className="text-2xl font-bold">
-                                Rp {selectedPlan.price.toLocaleString('id-ID')}
-                            </p>
-                            <p
-                                className="font-semibold"
-                            >
-                                {selectedPlan.name} Pass
-                            </p>
-                            <p className="mt-1 text-sm text-gray-500">
-                                {selectedPlan.features || 'Daily pass 1 hari'}
-                            </p>
-                        </div>
-                    )}
-                    {/* === Metode Pembayaran — hanya Cash & Midtrans, konsisten dengan backend === */}
-                    <div className="space-y-3">
-                        <Label>Metode Pembayaran *</Label>
-                        <div className="grid grid-cols-2 gap-3">
-                            {[
-                                { value: 'cash',     label: 'Cash',           desc: 'Bayar tunai di tempat',         icon: '💵' },
-                                { value: 'midtrans', label: 'Online (Midtrans)', desc: 'Kartu/E-Wallet/VA',          icon: '💳' },
-                            ].map((m) => {
-                                const isSelected = data.payment_method === m.value;
-                                return (
-                                    <button
-                                        key={m.value}
-                                        type="button"
-                                        onClick={() => setData('payment_method', m.value)}
-                                        className="rounded-lg border-2 p-3 text-left transition-all"
-                                        style={isSelected
-                                            ? { borderColor: BRAND.primary, backgroundColor: `${BRAND.primary}12` }
-                                            : { borderColor: '#e5e7eb' }
-                                        }
-                                    >
-                                        <div className="mb-1 text-lg">{m.icon}</div>
-                                        <p className="font-semibold text-sm">{m.label}</p>
-                                        <p className="text-xs text-gray-500">{m.desc}</p>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* Submit — satu tombol, dalam satu form */}
-            <Button
-                type="submit"
-                disabled={
-                    processing ||
-                    !data.visitor_name.trim() ||
-                    !data.visitor_type_id
-                }
-                className="w-full"
-                size="lg"
-                style={{ backgroundColor: BRAND.primary, color: 'white', fontWeight: 600 }}
-            >
-                {processing
-                    ? '⏳ Memproses...'
-                    : selectedPlan
-                      ? `Bayar Sekarang · ${selectedPlan.name} Pass · Rp ${selectedPlan.price.toLocaleString('id-ID')}`
-                      : 'Pilih Tipe Pengunjung'}
-            </Button>
-
-            {/* Summary */}
-            <Card>
-                <CardHeader>
-                    <div className="flex items-center gap-3">
-                        <div
-                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 ring-1 ring-orange-200"
-                        >
-                            <Calendar className="h-4.5 w-4.5 text-orange-500" />
-                        </div>
-                        <CardTitle>Ringkasan Hari Ini</CardTitle>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-3 gap-4">
-                        <div className="text-center">
-                            <p
-                                className="text-2xl font-bold"
-                                style={{ color: BRAND.primary }}
-                            >
-                                {summary.total ?? summary.total_visitors ?? 0}
-                            </p>
-                            <p className="text-sm text-gray-600">
-                                Total Pengunjung
-                            </p>
-                        </div>
-                        <div className="text-center">
-                            <p className="text-2xl font-bold text-orange-600">
-                                Rp{' '}
-                                {summary.revenue_formatted ??
-                                    (typeof summary.revenue === 'number'
-                                        ? summary.revenue.toLocaleString(
-                                              'id-ID',
-                                          )
-                                        : '0')}
-                            </p>
-                            <p className="text-sm text-gray-600">
-                                Total Revenue
-                            </p>
-                        </div>
-                        <div className="space-y-1 text-center text-sm">
-                            <p>
-                                Pelajar:{' '}
-                                {summary.by_type?.pelajar?.count ??
-                                    summary.by_type?.pelajar ??
-                                    0}
-                            </p>
-                            <p>
-                                Umum:{' '}
-                                {summary.by_type?.umum?.count ??
-                                    summary.by_type?.umum ??
-                                    0}
-                            </p>
-                            <p>
-                                Executive:{' '}
-                                {summary.by_type?.executive?.count ??
-                                    summary.by_type?.executive ??
-                                    0}
-                            </p>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-sm">
-                        Pengunjung Hari Ini ({todayVisitors.length})
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    {todayVisitors.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-8 text-center">
-                            <div
-                                className="mb-3 flex h-14 w-14 items-center justify-center rounded-full"
-                                style={{ backgroundColor: `${BRAND.primary}20` }}
-                            >
-                                <Users className="h-7 w-7" style={{ color: BRAND.primary }} />
-                            </div>
-                            <p className="font-semibold text-muted-foreground">
-                                Belum ada pengunjung hari ini
-                            </p>
-                            {/* <p className="mt-1 text-sm text-muted-foreground">
-                                Daftarkan pengunjung pertama menggunakan form di atas
-                            </p> */}
-                        </div>
-                    ) : (
-                        <div className="max-h-60 space-y-2 overflow-y-auto">
-                            {todayVisitors.map((visitor) => (
-                                <div
-                                    key={visitor.id}
-                                    className="flex items-center justify-between border-b pb-2 last:border-0"
-                                >
-                                    <div>
-                                        <p className="font-medium">
-                                            {visitor.visitor_name}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            <span
-                                                className={`rounded px-2 py-1 text-xs ${getPlanBadgeClass(visitor.visitor_type)}`}
-                                            >
-                                                {visitor.visitor_type}
-                                            </span>
-                                            {' · '}
-                                            {new Date(
-                                                visitor.check_in_time,
-                                            ).toLocaleTimeString([], {
-                                                hour: '2-digit',
-                                                minute: '2-digit',
-                                            })}
-                                        </p>
+                                                    <div className="mb-1.5 flex items-center gap-2">
+                                                        <div
+                                                            className="flex h-6 w-6 items-center justify-center rounded-md"
+                                                            style={{
+                                                                backgroundColor: isSelected
+                                                                    ? BRAND.primary
+                                                                    : '#f3f4f6',
+                                                            }}
+                                                        >
+                                                            <Icon
+                                                                className="h-3.5 w-3.5"
+                                                                style={{
+                                                                    color: isSelected
+                                                                        ? 'white'
+                                                                        : '#6b7280',
+                                                                }}
+                                                            />
+                                                        </div>
+                                                        <span className="text-sm font-semibold">
+                                                            {plan.name}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-lg font-bold">
+                                                        {fmt(plan.price)}
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {plan.features || 'Daily pass 1 hari'}
+                                                    </p>
+                                                </button>
+                                            );
+                                        })}
                                     </div>
-                                    <div className="text-right">
-                                        <p className="font-bold">
-                                            Rp{' '}
-                                            {visitor.price?.toLocaleString(
-                                                'id-ID',
-                                            )}
-                                        </p>
-                                        <p className="font-mono text-xs text-muted-foreground">
-                                            {visitor.receipt_number}
-                                        </p>
+                                )}
+                                {errors.visitor_type_id && (
+                                    <p className="text-xs text-red-600">
+                                        {errors.visitor_type_id}
+                                    </p>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Pengunjung hari ini */}
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm">
+                                Pengunjung Hari Ini ({todayVisitors.length})
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {todayVisitors.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
+                                    <div
+                                        className="flex h-11 w-11 items-center justify-center rounded-full"
+                                        style={{ backgroundColor: `${BRAND.primary}15` }}
+                                    >
+                                        <Users className="h-5 w-5" style={{ color: BRAND.primary }} />
+                                    </div>
+                                    <p className="text-sm text-muted-foreground">
+                                        Belum ada pengunjung hari ini
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                                    {todayVisitors.map((visitor) => (
+                                        <div
+                                            key={visitor.id}
+                                            className="flex items-center justify-between rounded-lg border px-3 py-2"
+                                        >
+                                            <div>
+                                                <p className="text-sm font-medium">
+                                                    {visitor.visitor_name}
+                                                </p>
+                                                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                    <span
+                                                        className={`rounded px-1.5 py-0.5 text-[10px] ${getPlanBadgeClass(visitor.visitor_type)}`}
+                                                    >
+                                                        {visitor.visitor_type}
+                                                    </span>
+                                                    {new Date(visitor.check_in_time).toLocaleTimeString([], {
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                    })}
+                                                </p>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="text-sm font-bold">
+                                                    {fmt(visitor.price)}
+                                                </p>
+                                                <p className="font-mono text-[10px] text-muted-foreground">
+                                                    {visitor.receipt_number}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* ================= RIGHT: payment + summary (sticky) ================= */}
+                <div className="lg:col-span-1">
+                    <div className="sticky top-4 space-y-4">
+                        {/* Payment method */}
+                        <Card>
+                            <CardContent className="space-y-3 p-5">
+                                <p className="text-sm font-semibold">
+                                    Metode Pembayaran
+                                </p>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {paymentMethods.map((method) => {
+                                        const Icon = method.icon;
+                                        const isSelected =
+                                            data.payment_method === method.value;
+                                        return (
+                                            <button
+                                                type="button"
+                                                key={method.value}
+                                                onClick={() =>
+                                                    setData('payment_method', method.value)
+                                                }
+                                                className="flex flex-col items-center gap-1 rounded-lg border-2 px-2 py-3 text-center transition-all"
+                                                style={
+                                                    isSelected
+                                                        ? {
+                                                            borderColor: BRAND.primary,
+                                                            backgroundColor: `${BRAND.primary}10`,
+                                                        }
+                                                        : { borderColor: '#e5e7eb' }
+                                                }
+                                            >
+                                                <Icon
+                                                    className="h-4 w-4"
+                                                    style={{
+                                                        color: isSelected
+                                                            ? BRAND.primaryDark
+                                                            : '#9ca3af',
+                                                    }}
+                                                />
+                                                <span className="text-xs font-medium">
+                                                    {method.label}
+                                                </span>
+                                                <span className="text-[10px] text-muted-foreground">
+                                                    {method.desc}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        {/* Summary + submit */}
+                        <Card style={{ borderColor: BRAND.primary }}>
+                            <CardContent className="space-y-3 p-5">
+                                <p className="text-sm font-semibold">Ringkasan</p>
+                                <div className="space-y-1.5 text-sm">
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">Tipe</span>
+                                        <span className="font-medium">
+                                            {selectedPlan ? `${selectedPlan.name} Pass` : '—'}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between border-t pt-1.5">
+                                        <span className="text-muted-foreground">Total</span>
+                                        <span
+                                            className="font-bold"
+                                            style={{ color: BRAND.primary }}
+                                        >
+                                            {selectedPlan
+                                                ? fmt(selectedPlan.price)
+                                                : '—'}
+                                        </span>
                                     </div>
                                 </div>
-                            ))}
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
 
+                                <Button
+                                    type="submit"
+                                    disabled={
+                                        processing ||
+                                        !data.visitor_name.trim() ||
+                                        !data.visitor_type_id
+                                    }
+                                    size="lg"
+                                    className="w-full"
+                                    style={{ backgroundColor: BRAND.primary, color: 'white' }}
+                                >
+                                    {processing ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Memproses...
+                                        </>
+                                    ) : (
+                                        'Bayar Sekarang'
+                                    )}
+                                </Button>
+                            </CardContent>
+                        </Card>
+
+                        {/* Ringkasan hari ini — stats ringkas */}
+                        <Card>
+                            <CardContent className="space-y-3 p-5">
+                                <p className="text-sm font-semibold">Statistik Hari Ini</p>
+                                <div className="grid grid-cols-2 gap-3 text-sm">
+                                    <div>
+                                        <p
+                                            className="text-lg font-bold"
+                                            style={{ color: BRAND.primary }}
+                                        >
+                                            {summary.total ?? summary.total_visitors ?? 0}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">Pengunjung</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-lg font-bold text-orange-600">
+                                            Rp{' '}
+                                            {summary.revenue_formatted ??
+                                                (typeof summary.revenue === 'number'
+                                                    ? Number(summary.revenue).toLocaleString('id-ID')
+                                                    : '0')}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">Revenue</p>
+                                    </div>
+                                </div>
+                                <div className="flex justify-between border-t pt-2 text-xs text-muted-foreground">
+                                    <span>
+                                        Pelajar: {summary.by_type?.pelajar?.count ?? summary.by_type?.pelajar ?? 0}
+                                    </span>
+                                    <span>
+                                        Umum: {summary.by_type?.umum?.count ?? summary.by_type?.umum ?? 0}
+                                    </span>
+                                    <span>
+                                        Exec: {summary.by_type?.executive?.count ?? summary.by_type?.executive ?? 0}
+                                    </span>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+                </div>
+            </form>
 
             {/* ========== KONFIRMASI DIALOG ========== */}
             <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
@@ -686,7 +622,7 @@ export default function DailyVisitorTab({
                                         </span>
                                         <span className="text-muted-foreground">Harga</span>
                                         <span className="font-bold" style={{ color: BRAND.primary }}>
-                                            Rp {selectedPlan?.price?.toLocaleString('id-ID') ?? '0'}
+                                            {fmt(selectedPlan?.price ?? 0)}
                                         </span>
                                         <span className="text-muted-foreground">Pembayaran</span>
                                         <span className="font-semibold capitalize">{data.payment_method}</span>
@@ -709,6 +645,6 @@ export default function DailyVisitorTab({
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </form>
+        </div>
     );
 }

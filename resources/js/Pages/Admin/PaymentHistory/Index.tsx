@@ -35,12 +35,14 @@ import {
     CreditCard,
     Eye,
     Filter,
+    Loader2,
     MoreHorizontal,
     RefreshCw,
     Search,
     Trash2,
     X,
     XCircle,
+    Zap,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -174,6 +176,7 @@ export default function PaymentHistory({
     const [endDate, setEndDate] = useState(filters.end_date || '');
     const [showFilter, setShowFilter] = useState(false);
     const [updating, setUpdating] = useState(false);
+    const [syncing, setSyncing] = useState<string | null>(null);
     const [deleteId, setDeleteId] = useState<string | null>(null);
 
     // Checkbox state
@@ -243,6 +246,24 @@ export default function PaymentHistory({
             toast.error(e.response?.data?.error ?? 'Gagal memperbarui status.');
         } finally {
             setUpdating(false);
+        }
+    };
+
+    const syncMidtrans = async (id: string) => {
+        setSyncing(id);
+        const toastId = toast.loading('Mengecek status ke Midtrans...');
+        try {
+            const res = await axios.post(`/admin/payments/${id}/sync-midtrans`);
+            if (res.data.success) {
+                toast.success(res.data.message, { id: toastId, duration: 6000 });
+                router.reload();
+            } else {
+                toast.warning(res.data.message ?? 'Belum dikonfirmasi Midtrans.', { id: toastId, duration: 6000 });
+            }
+        } catch (e: any) {
+            toast.error(e.response?.data?.message ?? 'Gagal terhubung ke Midtrans.', { id: toastId });
+        } finally {
+            setSyncing(null);
         }
     };
 
@@ -575,7 +596,7 @@ export default function PaymentHistory({
                                         Invoice
                                     </th>
                                     <th className="px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                        Member
+                                        Nama
                                     </th>
                                     <th className="hidden px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase md:table-cell">
                                         Tipe
@@ -691,6 +712,22 @@ export default function PaymentHistory({
                                                                 Lihat Detail
                                                             </DropdownMenuItem>
                                                             <DropdownMenuSeparator />
+                                                            {/* Tombol Sinkron Midtrans — hanya untuk pending + midtrans */}
+                                                            {tx.status === 'pending' && (tx.payment_method === 'midtrans' || tx.payment_method === 'online') && (
+                                                                <>
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => syncMidtrans(tx.id)}
+                                                                        disabled={syncing === tx.id}
+                                                                        className="text-blue-600 focus:text-blue-700 font-medium"
+                                                                    >
+                                                                        {syncing === tx.id
+                                                                            ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                                            : <Zap className="mr-2 h-4 w-4" />}
+                                                                        Sinkron Status Midtrans
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuSeparator />
+                                                                </>
+                                                            )}
                                                             <p className="px-2 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                                                                 Ubah Status ke:
                                                             </p>

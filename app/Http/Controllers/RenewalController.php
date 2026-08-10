@@ -108,20 +108,7 @@ class RenewalController extends Controller
 
             // Calculate amount
             $subtotal = $plan->price;
-            $tax = 0; // No tax for now
-            $total = $subtotal + $tax;
-
-            // Check for member discounts
-            $discount = 0;
-            $discountReason = '';
-
-            $isPelajarPlan = str_contains(strtolower($plan->name), 'pelajar');
-            if ($isPelajarPlan) {
-                $discount = $subtotal * 0.1; // 10% diskon pelajar
-                $discountReason = 'Diskon Pelajar (10%)';
-            }
-
-            $finalTotal = $total - $discount;
+            $total = $subtotal;
 
             return response()->json([
                 'success' => true,
@@ -147,13 +134,8 @@ class RenewalController extends Controller
                     'pricing' => [
                         'subtotal' => $subtotal,
                         'subtotal_formatted' => 'Rp ' . number_format((float) $subtotal, 0, ',', '.'),
-                        'tax' => $tax,
-                        'tax_formatted' => 'Rp ' . number_format($tax, 0, ',', '.'),
-                        'discount' => $discount,
-                        'discount_formatted' => 'Rp ' . number_format($discount, 0, ',', '.'),
-                        'discount_reason' => $discountReason,
-                        'total' => $finalTotal,
-                        'total_formatted' => 'Rp ' . number_format($finalTotal, 0, ',', '.'),
+                        'total' => $total,
+                        'total_formatted' => 'Rp ' . number_format($total, 0, ',', '.'),
                     ],
                 ]
             ]);
@@ -204,17 +186,12 @@ class RenewalController extends Controller
 
             // ===== Hitung harga =====
             $subtotal = $plan->price;
-            $discount = 0;
-
-            $isPelajarPlan = str_contains(strtolower($plan->name), 'pelajar');
-            if ($isPelajarPlan) {
-                $discount = $subtotal * 0.1;
-            }
-
-            $total = $subtotal - $discount;
+            $total = $subtotal;
 
             // ===== Invoice & status =====
             $invoiceNumber = $this->generateInvoiceNumber();
+            // Normalisasi: 'online' → 'midtrans' agar konsisten di DB
+            $paymentMethodDb = $request->payment_method === 'online' ? 'midtrans' : $request->payment_method;
             $status = $request->payment_method === 'online' ? 'pending' : 'completed';
 
             // ===== ⭐⭐ CREATE TRANSACTION (NEW!) ⭐⭐ =====
@@ -228,7 +205,7 @@ class RenewalController extends Controller
                 'member_id' => $member->id,
                 'user_id' => auth()->id(),
                 'membership_plan_id' => $plan->id,
-                'payment_method' => $request->payment_method,
+                'payment_method' => $paymentMethodDb,
                 'customer_name' => $member->name,
                 'customer_email' => $member->email,
                 'customer_phone' => $member->phone,
@@ -236,8 +213,6 @@ class RenewalController extends Controller
                     'renewal_months' => floor($plan->duration_days / 30),
                     'old_expiry_date' => $currentExpiry->format('Y-m-d'),
                     'new_expiry_date' => $newExpiry->format('Y-m-d'),
-                    'discount_amount' => $discount,
-                    'discount_reason' => $member->member_type === 'pelajar' ? 'Pelajar 10%' : null,
                 ],
                 'expired_at' => now()->addHours(24),
             ]);
@@ -250,7 +225,7 @@ class RenewalController extends Controller
                 'start_date' => $startDate,
                 'end_date' => $newExpiry,
                 'amount' => $total,
-                'payment_method' => $request->payment_method,
+                'payment_method' => $paymentMethodDb,
                 'status' => $status,
                 'invoice_number' => $invoiceNumber,
                 'notes' => $request->notes,
@@ -272,7 +247,7 @@ class RenewalController extends Controller
                     ],
                 ]),
                 'subtotal' => $subtotal,
-                'discount' => $discount,
+                'discount' => 0,
                 'tax' => 0,
                 'total' => $total,
                 'status' => $status === 'completed' ? 'paid' : 'pending',
@@ -388,8 +363,7 @@ class RenewalController extends Controller
                     'new_expiry' => $newExpiry->isoFormat('D MMMM YYYY'),
                     'payment_method_formatted' => strtoupper($request->payment_method),
                     'staff_name' => auth()->user()?->name,
-                    'discount' => (float) $discount,
-                    'discount_formatted' => $discount > 0 ? ('Rp ' . number_format($discount, 0, ',', '.')) : 'Rp 0',
+                    'discount' => 0,
                     'total_formatted' => 'Rp ' . number_format($total, 0, ',', '.'),
                 ]);
 
@@ -415,11 +389,20 @@ class RenewalController extends Controller
     {
         try {
             // FIX: Gunakan path 'services.midtrans' yang benar (sesuai config/services.php)
-            \Midtrans\Config::$serverKey = config('services.midtrans.server_key');
-            \Midtrans\Config::$clientKey = config('services.midtrans.client_key');
+            \Midtrans\Config::$serverKey    = config('services.midtrans.server_key');
+            \Midtrans\Config::$clientKey    = config('services.midtrans.client_key');
             \Midtrans\Config::$isProduction = config('services.midtrans.is_production', false);
-            \Midtrans\Config::$isSanitized = true;
-            \Midtrans\Config::$is3ds = true;
+            \Midtrans\Config::$isSanitized  = true;
+            \Midtrans\Config::$is3ds        = true;
+
+            // Fix SSL di localhost/development
+            if (!config('services.midtrans.is_production', false)) {
+                \Midtrans\Config::$curlOptions = [
+                    CURLOPT_SSL_VERIFYPEER => false,
+                    CURLOPT_SSL_VERIFYHOST => false,
+                    CURLOPT_HTTPHEADER     => [],
+                ];
+            }
 
             // Gunakan transaction_code sebagai order_id
             $orderId = $transaction->transaction_code;
@@ -449,8 +432,16 @@ class RenewalController extends Controller
 
             $snapToken = \Midtrans\Snap::getSnapToken([
                 'transaction_details' => $transactionDetails,
-                'customer_details' => $customerDetails,
-                'item_details' => $itemDetails,
+                'customer_details'    => $customerDetails,
+                'item_details'        => $itemDetails,
+                'callbacks'           => [
+                    'finish' => route('payment.finish'),
+                ],
+                'custom_expiry'       => [
+                    'order_time'      => now()->format('Y-m-d H:i:s O'),
+                    'expiry_duration' => 15,
+                    'unit'            => 'minute',
+                ],
             ]);
 
             return [

@@ -23,17 +23,17 @@ const footerLinks = {
 
 const Footer: React.FC = () => {
     return (
-        <footer id="contact" className="w-full bg-black pt-24 pb-12 border-t border-white/5">
+        <footer className="w-full bg-black pt-24 pb-12 border-t border-white/5">
             <Wrapper>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-16 mb-20">
                     {/* Brand Info */}
                     <div className="col-span-1 lg:col-span-1">
                         <div className="flex items-center gap-2 mb-6">
                             <div className="w-8 h-8 bg-[#F97316] rounded-sm flex items-center justify-center">
-                                <span className="text-white text-xl" style={{ fontFamily: "'Bebas Neue', cursive" }}>F</span>
+                                <span className="text-white text-xl" style={{ fontFamily: "'Bebas Neue', cursive" }}>B</span>
                             </div>
                             <span className="text-2xl tracking-tighter" style={{ fontFamily: "'Bebas Neue', cursive" }}>
-                                FIT<span className="text-[#F97316]">ADMIN</span>
+                                BANDY<span className="text-[#F97316]">GYM</span>
                             </span>
                         </div>
                         <p className="text-xs text-gray-500 leading-relaxed max-w-xs mb-8" style={{ fontFamily: "'Inter', sans-serif" }}>
@@ -103,24 +103,10 @@ const Footer: React.FC = () => {
                     </div>
                 </div>
 
-                {/* Google Maps Section */}
-                <div className="w-full mb-16 rounded-2xl overflow-hidden border border-white/10 shadow-2xl relative h-[320px]">
-                    <iframe
-                        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3954.4404168794317!2d109.57100507482934!3d-7.635694575519307!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e7ab50070356b1b%3A0x7190c060acbb2aa!2sBANDY%20GYM%2FFITNESS%20KARANGANYAR!5e0!3m2!1sid!2sid!4v1783221689195!5m2!1sid!2sid"
-                        width="100%"
-                        height="100%"
-                        style={{ border: 0 }}
-                        allowFullScreen={true}
-                        loading="lazy"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        title="Bandy Gym Google Maps Location"
-                    />
-                </div>
-
                 {/* Bottom bar */}
                 <div className="pt-12 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6">
                     <p className="text-[10px] text-gray-600 uppercase tracking-widest" style={{ fontFamily: "'Inter', sans-serif" }}>
-                        © {new Date().getFullYear()} FITADMIN. ALL RIGHTS RESERVED.
+                        © {new Date().getFullYear()} BANDY GYM. ALL RIGHTS RESERVED.
                     </p>
                     <div className="flex gap-8">
                         <a className="text-[10px] text-gray-600 uppercase tracking-widest hover:text-white transition-colors" href="#" style={{ fontFamily: "'Inter', sans-serif" }}>

@@ -8,6 +8,7 @@ import Capabilities from '@/components/landing/Capabilities';
 import Pricing from '@/components/landing/Pricing';
 import Testimonials from '@/components/landing/Testimonials';
 import CTA from '@/components/landing/CTA';
+import Contact from '@/components/landing/Contact';
 import Footer from '@/components/landing/Footer';
 import ChatBot from '@/components/landing/ChatBot';
 
@@ -18,17 +19,34 @@ export default function Welcome({
 }) {
     return (
         <>
-            <Head title="Sistem Administrasi Fitness">
+        <Head title="Sistem Administrasi Fitness">
                 <meta name="description" content="BandyGym — Platform administrasi fitness modern untuk mengelola member, pembayaran, dan jadwal latihan gym Anda dalam satu sistem terpadu." />
+                {/* Preconnect agar Google Fonts lebih cepat */}
                 <link rel="preconnect" href="https://fonts.googleapis.com" />
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+                {/* Font dengan font-display=swap agar fallback aktif saat offline */}
                 <link
                     href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800;900&family=Caveat:wght@400;500;600;700&display=swap"
                     rel="stylesheet"
                 />
+                {/* Fallback font stack via style tag — berlaku saat Google Fonts tidak bisa diakses */}
+                <style>{`
+                    @font-face {
+                        font-family: 'Bebas Neue';
+                        font-style: normal;
+                        font-weight: 400;
+                        font-display: swap;
+                        src: local('Bebas Neue'), local('BebasNeue');
+                    }
+                    body, html {
+                        --font-sans: 'Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+                        --font-display: 'Bebas Neue', 'Arial Black', 'Impact', 'Franklin Gothic Medium', sans-serif;
+                    }
+                `}</style>
             </Head>
 
-            <div className="landing-dark min-h-screen overflow-x-hidden" style={{ fontFamily: "'Inter', sans-serif" }}>
+
+            <div className="landing-dark min-h-screen overflow-x-hidden" style={{ fontFamily: "'Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif" }}>
                 {/* Background dot grid */}
                 <div
                     className="fixed inset-0 z-0 pointer-events-none"
@@ -50,6 +68,7 @@ export default function Welcome({
                     <Pricing />
                     <Testimonials />
                     <CTA />
+                    <Contact />
                 </main>
 
                 <Footer />

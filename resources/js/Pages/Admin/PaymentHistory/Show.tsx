@@ -221,7 +221,7 @@ export default function PaymentHistoryShow({ transaction }) {
                                             </p>
                                             <p>
                                                 Rp{' '}
-                                                {transaction.plan.price?.toLocaleString()}
+                                                {Number(transaction.plan.price ?? 0).toLocaleString('id-ID')}
                                             </p>
                                         </div>
                                         <div>
