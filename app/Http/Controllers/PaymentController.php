@@ -38,6 +38,13 @@ class PaymentController extends Controller
                 CURLOPT_SSL_VERIFYPEER => false,
                 CURLOPT_SSL_VERIFYHOST => false,
                 CURLOPT_HTTPHEADER     => [],
+                CURLOPT_TIMEOUT        => 8,  // Max 8 detik per request (default ~21s → melebihi PHP timeout 30s)
+            ];
+        } else {
+            // Production: tetap beri timeout aman
+            Config::$curlOptions = [
+                CURLOPT_HTTPHEADER => [],
+                CURLOPT_TIMEOUT    => 10,
             ];
         }
     }
@@ -48,32 +55,40 @@ class PaymentController extends Controller
     public function createPayment(Request $request)
     {
         $request->validate([
-            'type' => 'required|in:member_registration,member_renewal,daily_visitor',
-            'payable_id' => 'required|integer',
+            'type'           => 'required|in:member_registration,member_renewal,daily_visitor',
+            'payable_id'     => 'required|integer',
             'payment_method' => 'required|in:cash,midtrans,transfer,e_money',
-            'amount' => 'required|numeric|min:1000',
+            'amount'         => 'required|numeric|min:1000',
         ]);
-        
+
+        DB::beginTransaction();
+
         try {
             // Find the payable model
             $payable = $this->getPayableModel($request->type, $request->payable_id);
-            
+
             if (!$payable) {
+                DB::rollBack();
                 return back()->withErrors(['message' => 'Data tidak ditemukan']);
             }
-            
+
             // Create transaction
             $transaction = $this->createTransaction($request->type, $payable, $request->all());
-            
+
             // Process based on payment method
             if ($request->payment_method === 'cash') {
+                // processCashPayment handles its own commit
+                DB::commit();
                 return $this->processCashPayment($transaction, $payable);
             }
-            
-            // For online payment (Midtrans)
-            return $this->processOnlinePayment($transaction, $payable);
-            
+
+            // For online payment (Midtrans) — token harus berhasil sebelum commit
+            $result = $this->processOnlinePayment($transaction, $payable);
+            DB::commit();
+            return $result;
+
         } catch (\Exception $e) {
+            DB::rollBack();
             Log::error('Payment creation error: ' . $e->getMessage());
             return back()->withErrors(['message' => 'Gagal membuat pembayaran: ' . $e->getMessage()]);
         }
@@ -281,65 +296,77 @@ class PaymentController extends Controller
 
    private function generateMidtransToken($transaction)
 {
-    try {
-        $orderId = $transaction->transaction_code;
+    $orderId    = $transaction->transaction_code;
+    $expiredAt  = now()->addMinutes(15);
+    $orderTime  = now()->format('Y-m-d H:i:s O');
 
-        // Expiry 15 menit dari sekarang
-        $expiredAt = now()->addMinutes(15);
-        $orderTime = now()->format('Y-m-d H:i:s O');
-        
-        $params = [
-            'transaction_details' => [
-                'order_id' => $orderId,
-                'gross_amount' => (int) $transaction->total_amount,
-            ],
-            'customer_details' => [
-                'first_name' => $transaction->customer_name,
-                'email'      => $transaction->customer_email ?? 'customer@example.com',
-                'phone'      => $transaction->customer_phone ?? '081234567890',
-            ],
-            'item_details' => [
-                [
-                    'id'       => $transaction->id,
-                    'price'    => (int) $transaction->total_amount,
-                    'quantity' => 1,
-                    'name'     => $this->getItemName($transaction->type),
-                ]
-            ],
-            // ✅ FIX: Gunakan finish_redirect_url agar "Return to merchant" mengarah ke site kita
-            'callbacks' => [
-                'finish' => route('payment.finish'),
-            ],
-            // ✅ FIX: Batasi waktu bayar 15 menit via custom_expiry Midtrans
-            'custom_expiry' => [
-                'order_time'      => $orderTime,
-                'expiry_duration' => 15,
-                'unit'            => 'minute',
-            ],
-        ];
-        
-        $snapToken = Snap::getSnapToken($params);
-        
-        // ✅ FIX: Simpan expired_at 15 menit di database
-        $transaction->update([
-            'snap_token'       => $snapToken,
-            'gateway_order_id' => $orderId,
-            'expired_at'       => $expiredAt,
-        ]);
-        
-        Log::info('Midtrans token created:', [
-            'transaction_id' => $transaction->id,
-            'order_id'       => $orderId,
-            'expired_at'     => $expiredAt->toDateTimeString(),
-            'finish_url'     => route('payment.finish'),
-        ]);
-        
-        return $snapToken;
-        
-    } catch (\Exception $e) {
-        Log::error('Midtrans token error: ' . $e->getMessage());
-        return null;
+    $params = [
+        'transaction_details' => [
+            'order_id'     => $orderId,
+            'gross_amount' => (int) $transaction->total_amount,
+        ],
+        'customer_details' => [
+            'first_name' => $transaction->customer_name,
+            'email'      => $transaction->customer_email ?? 'customer@example.com',
+            'phone'      => $transaction->customer_phone ?? '081234567890',
+        ],
+        'item_details' => [
+            [
+                'id'       => $transaction->id,
+                'price'    => (int) $transaction->total_amount,
+                'quantity' => 1,
+                'name'     => $this->getItemName($transaction->type),
+            ]
+        ],
+        'callbacks' => [
+            'finish' => route('payment.finish'),
+        ],
+        'custom_expiry' => [
+            'order_time'      => $orderTime,
+            'expiry_duration' => 15,
+            'unit'            => 'minute',
+        ],
+    ];
+
+    // Retry 3x dengan delay 1 detik
+    // Dengan CURLOPT_TIMEOUT=8: max = 3*8 + 2*1 = 26 detik < PHP limit 30 detik
+    $snapToken = null;
+    $lastError = null;
+    $maxRetries = 3;
+
+    for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+        try {
+            $snapToken = Snap::getSnapToken($params);
+            break; // berhasil
+        } catch (\Exception $e) {
+            $lastError = $e;
+            Log::warning("Midtrans token attempt {$attempt}/{$maxRetries} failed: " . $e->getMessage());
+            if ($attempt < $maxRetries) {
+                sleep(1);
+            }
+        }
     }
+
+    if (!$snapToken) {
+        // Throw agar DB transaction di createPayment bisa rollback
+        throw new \Exception('Gagal membuat token pembayaran Midtrans: ' . ($lastError?->getMessage() ?? 'Unknown error'));
+    }
+
+    // Update expired_at setelah token berhasil
+    $transaction->update([
+        'snap_token'       => $snapToken,
+        'gateway_order_id' => $orderId,
+        'expired_at'       => $expiredAt,
+    ]);
+
+    Log::info('Midtrans token created:', [
+        'transaction_id' => $transaction->id,
+        'order_id'       => $orderId,
+        'expired_at'     => $expiredAt->toDateTimeString(),
+        'finish_url'     => route('payment.finish'),
+    ]);
+
+    return $snapToken;
 }
     
     /**
@@ -884,7 +911,7 @@ public function success(Transaction $transaction)
      * Verify payment status via Midtrans API sebelum auto-complete.
      * Ini AMAN karena hanya complete jika Midtrans konfirmasi settlement/capture.
      */
-    private function verifyMidtransStatus(Transaction $transaction, int $maxRetries = 3)
+    private function verifyMidtransStatus(Transaction $transaction, int $maxRetries = 2)
     {
         $orderId = $transaction->gateway_order_id ?? $transaction->transaction_code;
 
@@ -948,8 +975,8 @@ public function success(Transaction $transaction)
                 Log::warning("Midtrans status check failed (attempt {$attempt}/{$maxRetries}): " . $e->getMessage());
 
                 if ($attempt < $maxRetries) {
-                    // Tunggu 2 detik sebelum retry
-                    sleep(2);
+                    // Tunggu 1 detik sebelum retry (bukan 2, untuk hemat waktu)
+                    sleep(1);
                 } else {
                     Log::error("Midtrans status check failed after {$maxRetries} attempts for order: {$orderId}");
                 }

@@ -244,6 +244,12 @@ class MemberRenewalController extends Controller
                     CURLOPT_SSL_VERIFYPEER => false,
                     CURLOPT_SSL_VERIFYHOST => false,
                     CURLOPT_HTTPHEADER     => [],
+                    CURLOPT_TIMEOUT        => 8,  // Batas waktu 8 detik — cegah PHP timeout 30s
+                ];
+            } else {
+                \Midtrans\Config::$curlOptions = [
+                    CURLOPT_HTTPHEADER => [],
+                    CURLOPT_TIMEOUT    => 10,
                 ];
             }
 

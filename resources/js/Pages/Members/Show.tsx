@@ -135,7 +135,7 @@ export default function MemberShow({ member }: { member: Member }) {
     const isActive = member.status === 'active' && !isExpired;
     const daysLeft = Math.ceil(
         (new Date(member.membership_expiry).getTime() - Date.now()) /
-            86_400_000,
+        86_400_000,
     );
 
     const memberStatus = () => {
@@ -218,7 +218,7 @@ export default function MemberShow({ member }: { member: Member }) {
                                                 member.gender
                                                     ?.charAt(0)
                                                     .toUpperCase() +
-                                                    member.gender?.slice(1) ||
+                                                member.gender?.slice(1) ||
                                                 '—',
                                         },
                                         {
@@ -349,9 +349,9 @@ export default function MemberShow({ member }: { member: Member }) {
                                         <p className="mt-1 text-sm font-medium">
                                             {member.checkins?.[0]
                                                 ? fmt(
-                                                      member.checkins[0]
-                                                          .check_in_time,
-                                                  )
+                                                    member.checkins[0]
+                                                        .check_in_time,
+                                                )
                                                 : '—'}
                                         </p>
                                     </div>
@@ -429,7 +429,7 @@ export default function MemberShow({ member }: { member: Member }) {
                                     </Button>
                                 </div>
 
-                                {/* Print status notice */}
+                                Print status notice
                                 {member.card_printed_at ? (
                                     <p className="text-center text-xs text-muted-foreground">
                                         ✅ Terakhir dicetak{' '}
@@ -437,7 +437,7 @@ export default function MemberShow({ member }: { member: Member }) {
                                     </p>
                                 ) : (
                                     <p className="text-center text-xs text-yellow-600">
-                                        ⚠️ Kartu fisik belum pernah dicetak
+                                        {/* ⚠️ Kartu fisik belum pernah dicetak */}
                                     </p>
                                 )}
                             </CardContent>
@@ -480,7 +480,7 @@ export default function MemberShow({ member }: { member: Member }) {
                         <Card>
                             <CardContent className="p-0">
                                 {member.transactions &&
-                                member.transactions.length > 0 ? (
+                                    member.transactions.length > 0 ? (
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
@@ -514,12 +514,12 @@ export default function MemberShow({ member }: { member: Member }) {
                                                         </TableCell>
                                                         <TableCell className="text-sm capitalize">
                                                             {tx.payment_method ===
-                                                            'midtrans'
+                                                                'midtrans'
                                                                 ? 'Online'
                                                                 : tx.payment_method ===
                                                                     'cash'
-                                                                  ? 'Tunai'
-                                                                  : tx.payment_method}
+                                                                    ? 'Tunai'
+                                                                    : tx.payment_method}
                                                         </TableCell>
                                                         <TableCell className="text-sm whitespace-nowrap">
                                                             {fmt(tx.created_at)}
@@ -562,7 +562,7 @@ export default function MemberShow({ member }: { member: Member }) {
                         <Card>
                             <CardContent className="p-0">
                                 {member.checkins &&
-                                member.checkins.length > 0 ? (
+                                    member.checkins.length > 0 ? (
                                     <Table>
                                         <TableHeader>
                                             <TableRow>

@@ -401,6 +401,12 @@ class RenewalController extends Controller
                     CURLOPT_SSL_VERIFYPEER => false,
                     CURLOPT_SSL_VERIFYHOST => false,
                     CURLOPT_HTTPHEADER     => [],
+                    CURLOPT_TIMEOUT        => 8,
+                ];
+            } else {
+                \Midtrans\Config::$curlOptions = [
+                    CURLOPT_HTTPHEADER => [],
+                    CURLOPT_TIMEOUT    => 10,
                 ];
             }
 

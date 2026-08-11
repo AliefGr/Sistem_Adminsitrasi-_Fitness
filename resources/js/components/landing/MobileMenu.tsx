@@ -8,11 +8,11 @@ interface MobileMenuProps {
 }
 
 const NAV_LINKS = [
-    { label: 'Programs', href: '#features' },
-    { label: 'Trainers', href: '#testimonials' },
-    { label: 'Transformations', href: '#workflow' },
+    { label: 'Home', href: '#' },
     { label: 'About', href: '#capabilities' },
-    { label: 'Pricing', href: '#pricing' },
+    { label: 'Gallery', href: '#gallery' },
+    { label: 'Harga', href: '#pricing' },
+    { label: 'Kontak', href: '#contact' },
 ];
 
 const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, setIsOpen, auth }) => {

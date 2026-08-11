@@ -22,7 +22,7 @@ import {
     Users,
     Zap,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 
 interface Plan {
@@ -58,6 +58,34 @@ export default function MemberRenew({ member, plans }: Props) {
     const [isCalculating, setIsCalculating] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('midtrans');
+    const [loadingStep, setLoadingStep] = useState(0);
+    const loadingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    const LOADING_MESSAGES = [
+        'Menghubungi server pembayaran...',
+        'Membuat sesi pembayaran...',
+        'Menunggu konfirmasi gateway...',
+        'Hampir selesai, mohon tunggu...',
+    ];
+
+    // Rotasi pesan loading setiap 8 detik saat isProcessing
+    useEffect(() => {
+        if (isProcessing) {
+            setLoadingStep(0);
+            loadingTimerRef.current = setInterval(() => {
+                setLoadingStep(prev => (prev + 1) % LOADING_MESSAGES.length);
+            }, 8000);
+        } else {
+            if (loadingTimerRef.current) {
+                clearInterval(loadingTimerRef.current);
+                loadingTimerRef.current = null;
+            }
+            setLoadingStep(0);
+        }
+        return () => {
+            if (loadingTimerRef.current) clearInterval(loadingTimerRef.current);
+        };
+    }, [isProcessing]);
 
     // Tentukan tab aktif berdasarkan member_type
     const memberCategory = member.member_type === 'pelajar' ? 'pelajar' : 'umum';
@@ -106,6 +134,7 @@ export default function MemberRenew({ member, plans }: Props) {
         }
 
         setIsProcessing(true);
+        toast.loading('Membuat sesi pembayaran...', { id: 'renew-process', duration: 90000 });
 
         try {
             const response = await axios.post('/member/renew/process', {
@@ -115,6 +144,7 @@ export default function MemberRenew({ member, plans }: Props) {
             });
 
             if (response.data.success) {
+                toast.dismiss('renew-process');
                 const transactionId = response.data.transaction_id;
 
                 // Jika ada snap_token: buka popup Midtrans langsung
@@ -151,6 +181,7 @@ export default function MemberRenew({ member, plans }: Props) {
                 }
             }
         } catch (error: any) {
+            toast.dismiss('renew-process');
             toast.error(
                 error.response?.data?.message || 'Gagal memproses perpanjangan',
             );
@@ -573,13 +604,18 @@ export default function MemberRenew({ member, plans }: Props) {
                                     <Button
                                         onClick={handleRenew}
                                         disabled={isProcessing}
-                                        className="w-full bg-orange-600 hover:bg-orange-700 h-12 rounded-xl text-base font-bold shadow-lg shadow-orange-200"
+                                        className="w-full bg-orange-600 hover:bg-orange-700 h-12 rounded-xl text-base font-bold shadow-lg shadow-orange-200 transition-all"
                                     >
                                         {isProcessing ? (
-                                            <>
-                                                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                                                Memproses...
-                                            </>
+                                            <span className="flex flex-col items-center gap-0.5">
+                                                <span className="flex items-center gap-2">
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                    {LOADING_MESSAGES[loadingStep]}
+                                                </span>
+                                                <span className="text-[10px] font-normal opacity-70">
+                                                    Jangan tutup halaman ini
+                                                </span>
+                                            </span>
                                         ) : (
                                             'Bayar Sekarang'
                                         )}

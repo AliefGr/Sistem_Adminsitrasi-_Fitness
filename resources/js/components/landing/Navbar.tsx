@@ -7,11 +7,11 @@ import MobileMenu from './MobileMenu';
 import type { SharedData } from '@/types';
 
 const NAV_LINKS = [
-    { label: 'Programs', href: '#features' },
-    { label: 'Trainers', href: '#testimonials' },
-    { label: 'Transformations', href: '#workflow' },
+    { label: 'Home', href: '#' },
     { label: 'About', href: '#capabilities' },
-    { label: 'Pricing', href: '#pricing' },
+    { label: 'Gallery', href: '#gallery' },
+    { label: 'Harga', href: '#pricing' },
+    { label: 'Kontak', href: '#contact' },
 ];
 
 const Navbar: React.FC = () => {
