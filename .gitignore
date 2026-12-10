@@ -26,3 +26,15 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Credentials & secrets
+*credential*
+*credentials*
+*.pem
+*.key
+auth.json
+service-account*.json
+
+# Local test scripts
+/test_groq.php
+/test_email.php
